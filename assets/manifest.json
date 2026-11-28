@@ -1,0 +1,736 @@
+{
+ "version": 1,
+ "total_bytes": 1263870,
+ "assets": [
+  {
+   "id": "favicon",
+   "file": "favicon.png",
+   "width": 64,
+   "height": 64,
+   "bytes": 9708,
+   "status": "real",
+   "what": "Favicon 64 px: the panda's face, rounded square",
+   "source": "images/card-trump.png"
+  },
+  {
+   "id": "favicon-32",
+   "file": "favicon-32.png",
+   "width": 32,
+   "height": 32,
+   "bytes": 3030,
+   "status": "real",
+   "what": "Favicon 32 px",
+   "source": "images/card-trump.png"
+  },
+  {
+   "id": "favicon-180",
+   "file": "favicon-180.png",
+   "width": 180,
+   "height": 180,
+   "bytes": 56215,
+   "status": "real",
+   "what": "Apple touch icon 180 px",
+   "source": "images/card-trump.png"
+  },
+  {
+   "id": "favicon-ico",
+   "file": "favicon.ico",
+   "width": 48,
+   "height": 48,
+   "bytes": 10029,
+   "status": "real",
+   "what": "Favicon .ico (16, 32, 48)",
+   "source": "images/card-trump.png"
+  },
+  {
+   "id": "card-teapot-1",
+   "file": "cards/card-teapot-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16106,
+   "status": "real",
+   "what": "Teapot 1",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-2",
+   "file": "cards/card-teapot-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16690,
+   "status": "real",
+   "what": "Teapot 2",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-3",
+   "file": "cards/card-teapot-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16764,
+   "status": "real",
+   "what": "Teapot 3",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-4",
+   "file": "cards/card-teapot-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16448,
+   "status": "real",
+   "what": "Teapot 4",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-5",
+   "file": "cards/card-teapot-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16692,
+   "status": "real",
+   "what": "Teapot 5",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-6",
+   "file": "cards/card-teapot-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16966,
+   "status": "real",
+   "what": "Teapot 6 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-7",
+   "file": "cards/card-teapot-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16300,
+   "status": "real",
+   "what": "Teapot 7",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-8",
+   "file": "cards/card-teapot-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16808,
+   "status": "real",
+   "what": "Teapot 8",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-9",
+   "file": "cards/card-teapot-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17002,
+   "status": "real",
+   "what": "Teapot 9 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-10",
+   "file": "cards/card-teapot-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17100,
+   "status": "real",
+   "what": "Teapot 10",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-11",
+   "file": "cards/card-teapot-11.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16396,
+   "status": "real",
+   "what": "Teapot 11 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-12",
+   "file": "cards/card-teapot-12.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17012,
+   "status": "real",
+   "what": "Teapot 12 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-1",
+   "file": "cards/card-umbrella-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 14340,
+   "status": "real",
+   "what": "Umbrella 1",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-2",
+   "file": "cards/card-umbrella-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15022,
+   "status": "real",
+   "what": "Umbrella 2",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-3",
+   "file": "cards/card-umbrella-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15140,
+   "status": "real",
+   "what": "Umbrella 3",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-4",
+   "file": "cards/card-umbrella-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 14776,
+   "status": "real",
+   "what": "Umbrella 4",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-5",
+   "file": "cards/card-umbrella-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15014,
+   "status": "real",
+   "what": "Umbrella 5",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-6",
+   "file": "cards/card-umbrella-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15328,
+   "status": "real",
+   "what": "Umbrella 6 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-7",
+   "file": "cards/card-umbrella-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 14656,
+   "status": "real",
+   "what": "Umbrella 7",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-8",
+   "file": "cards/card-umbrella-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15158,
+   "status": "real",
+   "what": "Umbrella 8",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-9",
+   "file": "cards/card-umbrella-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15292,
+   "status": "real",
+   "what": "Umbrella 9 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-10",
+   "file": "cards/card-umbrella-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15404,
+   "status": "real",
+   "what": "Umbrella 10",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-11",
+   "file": "cards/card-umbrella-11.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 14812,
+   "status": "real",
+   "what": "Umbrella 11 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-12",
+   "file": "cards/card-umbrella-12.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15496,
+   "status": "real",
+   "what": "Umbrella 12 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-1",
+   "file": "cards/card-watch-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16018,
+   "status": "real",
+   "what": "Watch 1",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-2",
+   "file": "cards/card-watch-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16648,
+   "status": "real",
+   "what": "Watch 2",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-3",
+   "file": "cards/card-watch-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16716,
+   "status": "real",
+   "what": "Watch 3",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-4",
+   "file": "cards/card-watch-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16558,
+   "status": "real",
+   "what": "Watch 4",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-5",
+   "file": "cards/card-watch-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16742,
+   "status": "real",
+   "what": "Watch 5",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-6",
+   "file": "cards/card-watch-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17024,
+   "status": "real",
+   "what": "Watch 6 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-7",
+   "file": "cards/card-watch-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16358,
+   "status": "real",
+   "what": "Watch 7",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-8",
+   "file": "cards/card-watch-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16910,
+   "status": "real",
+   "what": "Watch 8",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-9",
+   "file": "cards/card-watch-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17038,
+   "status": "real",
+   "what": "Watch 9 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-10",
+   "file": "cards/card-watch-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17108,
+   "status": "real",
+   "what": "Watch 10",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-11",
+   "file": "cards/card-watch-11.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16532,
+   "status": "real",
+   "what": "Watch 11 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-12",
+   "file": "cards/card-watch-12.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17202,
+   "status": "real",
+   "what": "Watch 12 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-1",
+   "file": "cards/card-pen-1.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15550,
+   "status": "real",
+   "what": "Pen 1",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-2",
+   "file": "cards/card-pen-2.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16290,
+   "status": "real",
+   "what": "Pen 2",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-3",
+   "file": "cards/card-pen-3.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16396,
+   "status": "real",
+   "what": "Pen 3",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-4",
+   "file": "cards/card-pen-4.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16108,
+   "status": "real",
+   "what": "Pen 4",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-5",
+   "file": "cards/card-pen-5.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16398,
+   "status": "real",
+   "what": "Pen 5",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-6",
+   "file": "cards/card-pen-6.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16606,
+   "status": "real",
+   "what": "Pen 6 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-7",
+   "file": "cards/card-pen-7.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15870,
+   "status": "real",
+   "what": "Pen 7",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-8",
+   "file": "cards/card-pen-8.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16422,
+   "status": "real",
+   "what": "Pen 8",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-9",
+   "file": "cards/card-pen-9.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16630,
+   "status": "real",
+   "what": "Pen 9 (printed with a dot)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-10",
+   "file": "cards/card-pen-10.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16760,
+   "status": "real",
+   "what": "Pen 10",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-11",
+   "file": "cards/card-pen-11.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15956,
+   "status": "real",
+   "what": "Pen 11 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-12",
+   "file": "cards/card-pen-12.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16568,
+   "status": "real",
+   "what": "Pen 12 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-back",
+   "file": "cards/card-back.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 24212,
+   "status": "real",
+   "what": "Card back: the panda's shop",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-trump",
+   "file": "cards/card-trump.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 13620,
+   "status": "real",
+   "what": "The Trump card (panda with TRUMP banner)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "icon-teapot",
+   "file": "icon-teapot.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 2542,
+   "status": "real",
+   "what": "Teapot suit icon, tinted with keyline and light halo (works on light and dark)",
+   "source": "images/suit-icon-teapot.png"
+  },
+  {
+   "id": "badge-teapot",
+   "file": "badge-teapot.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 3450,
+   "status": "real",
+   "what": "Teapot suit badge: dark icon on a suit-colour disc (colour-blind cue)",
+   "source": "images/suit-icon-teapot.png"
+  },
+  {
+   "id": "icon-umbrella",
+   "file": "icon-umbrella.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 3408,
+   "status": "real",
+   "what": "Umbrella suit icon, tinted with keyline and light halo (works on light and dark)",
+   "source": "images/suit-icon-umbrella.png"
+  },
+  {
+   "id": "badge-umbrella",
+   "file": "badge-umbrella.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 3494,
+   "status": "real",
+   "what": "Umbrella suit badge: dark icon on a suit-colour disc (colour-blind cue)",
+   "source": "images/suit-icon-umbrella.png"
+  },
+  {
+   "id": "icon-watch",
+   "file": "icon-watch.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5018,
+   "status": "real",
+   "what": "Watch suit icon, tinted with keyline and light halo (works on light and dark)",
+   "source": "images/suit-icon-watch.png"
+  },
+  {
+   "id": "badge-watch",
+   "file": "badge-watch.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 4816,
+   "status": "real",
+   "what": "Watch suit badge: dark icon on a suit-colour disc (colour-blind cue)",
+   "source": "images/suit-icon-watch.png"
+  },
+  {
+   "id": "icon-pen",
+   "file": "icon-pen.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 2938,
+   "status": "real",
+   "what": "Pen suit icon, tinted with keyline and light halo (works on light and dark)",
+   "source": "images/suit-icon-pen.png"
+  },
+  {
+   "id": "badge-pen",
+   "file": "badge-pen.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 3418,
+   "status": "real",
+   "what": "Pen suit badge: dark icon on a suit-colour disc (colour-blind cue)",
+   "source": "images/suit-icon-pen.png"
+  },
+  {
+   "id": "avatar-1",
+   "file": "avatar-1.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 9086,
+   "status": "real",
+   "what": "Avatar 1: fox, round with suit-colour ring",
+   "source": "images/suit-bg-umbrella.png"
+  },
+  {
+   "id": "avatar-2",
+   "file": "avatar-2.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 9236,
+   "status": "real",
+   "what": "Avatar 2: tabby cat, round with suit-colour ring",
+   "source": "images/suit-bg-watch.png"
+  },
+  {
+   "id": "avatar-3",
+   "file": "avatar-3.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 9852,
+   "status": "real",
+   "what": "Avatar 3: poodle, round with suit-colour ring",
+   "source": "images/suit-bg-pen.png"
+  },
+  {
+   "id": "avatar-4",
+   "file": "avatar-4.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 7906,
+   "status": "real",
+   "what": "Avatar 4: rabbit, round with suit-colour ring",
+   "source": "images/suit-bg-teapot.png"
+  },
+  {
+   "id": "avatar-5",
+   "file": "avatar-5.webp",
+   "width": 192,
+   "height": 192,
+   "bytes": 9028,
+   "status": "real",
+   "what": "Avatar 5: panda (the house, not a seat), round with suit-colour ring",
+   "source": "images/card-trump.png"
+  },
+  {
+   "id": "table-texture",
+   "file": "table-texture.webp",
+   "width": 512,
+   "height": 512,
+   "bytes": 888,
+   "status": "real",
+   "what": "Seamless 512 px dark aubergine table tile from the Teapot damask",
+   "source": "images/suit-bg-teapot.png"
+  },
+  {
+   "id": "trump-banner",
+   "file": "trump-banner.webp",
+   "width": 300,
+   "height": 90,
+   "bytes": 5920,
+   "status": "real",
+   "what": "Cream TRUMP ribbon cropped from the Trump card (trump marker)",
+   "source": "images/card-trump.png"
+  },
+  {
+   "id": "curio-marker",
+   "file": "curio-marker.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 5906,
+   "status": "real",
+   "what": "Curio marker: the blue teapot from the panda's counter, round",
+   "source": "images/card-back-panda.png"
+  },
+  {
+   "id": "stock-icon",
+   "file": "stock-icon.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 4300,
+   "status": "real",
+   "what": "Stock icon: three fanned card backs",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "hero",
+   "file": "hero-web.webp",
+   "width": 1600,
+   "height": 1195,
+   "bytes": 139354,
+   "status": "real",
+   "what": "Landing hero, 4:3 (phones): the panda behind his counter, title on a cream ribbon",
+   "source": "AI-Art/pandas-parlour-key-art-main-v3.png"
+  },
+  {
+   "id": "hero-wide",
+   "file": "hero-wide-web.webp",
+   "width": 2000,
+   "height": 848,
+   "bytes": 139366,
+   "status": "real",
+   "what": "Landing hero, wide (desktop): the panda behind his counter, title on a cream ribbon",
+   "source": "AI-Art/pandas-parlour-key-art-wide-v2.png"
+  }
+ ]
+}

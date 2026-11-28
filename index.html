@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panda's Parlour</title>
+  <meta name="description" content="Panda's Parlour is a trick-taking card game for 2 to 4 players. The panda plays a card into every trick, and you can see what he will play before you lead.">
+  <meta name="theme-color" content="#2a1c2b">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/favicon.png">
+  <link rel="canonical" href="https://www.wombatgamefactory.com/pandas-parlour-game/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://www.wombatgamefactory.com/pandas-parlour-game/">
+  <meta property="og:site_name" content="Wombat Game Factory">
+  <meta property="og:title" content="Panda's Parlour">
+  <meta property="og:description" content="Everyone's first win decides something.">
+  <meta property="og:image" content="https://www.wombatgamefactory.com/pandas-parlour-game/assets/hero-wide-web.webp">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="848">
+  <meta property="og:image:alt" content="Panda's Parlour: a panda in spectacles behind his counter in his lamplit shop">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Panda's Parlour">
+  <meta name="twitter:description" content="Everyone's first win decides something.">
+  <meta name="twitter:image" content="https://www.wombatgamefactory.com/pandas-parlour-game/assets/hero-wide-web.webp">
+
+  <!-- Consent banner (CookieYes) then Google tag (gtag.js). Both ids are the shared Wombat Game Factory
+       ones; change them only if this game gets its own property. Injected here so that localhost and
+       127.0.0.1 (development and the automated tests) neither load the banner nor send hits to GA.
+       window.gtag always exists and just queues on dataLayer, exactly as in the standard snippet. -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-FNNQF917JJ');
+    (function () {
+      var h = location.hostname;
+      if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || location.protocol === 'file:') return;
+      function add(id, src, next) {
+        var s = document.createElement('script');
+        if (id) s.id = id;
+        s.src = src;
+        s.async = false;
+        if (next) { s.onload = next; s.onerror = next; }
+        document.head.appendChild(s);
+      }
+      add('cookieyes', 'https://cdn-cookieyes.com/client_data/b4b72588ac323168ef2bca929b5e5cd9/script.js', function () {
+        add('', 'https://www.googletagmanager.com/gtag/js?id=G-FNNQF917JJ');
+      });
+    })();
+  </script>
+
+  <!-- No web fonts: system fonts keep the console clean and the first paint fast. -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="landing">
+  <main id="app"><noscript>Panda's Parlour needs JavaScript to run in the browser.</noscript></main>
+  <div id="dialog-root"></div>
+  <div id="live" class="sr-only" role="status" aria-live="polite"></div>
+  <script type="module" src="src/ui/main.js"></script>
+</body>
+</html>

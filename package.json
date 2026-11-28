@@ -1,0 +1,16 @@
+{
+  "name": "pandas-parlour-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Panda's Parlour: a trick-taking card game for 2 to 4 players, played in the browser",
+  "scripts": {
+    "dev": "npx http-server -p 8080 -c-1",
+    "test": "node tests/run-all.mjs",
+    "sim": "node tests/sim.mjs",
+    "test:ui": "node tests/ui-browser.mjs --require",
+    "test:browser": "node tests/ui-browser.mjs --require && node tests/stats-browser.mjs --require",
+    "qa": "node tests/qa/qa-run.mjs",
+    "sweep": "node tests/qa/sweep.mjs --strict"
+  }
+}

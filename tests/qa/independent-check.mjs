@@ -13,7 +13,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadPlaywright } from '../browser-lib.mjs';
+import { loadPlaywright } from '../kit/browser-lib.mjs';
 import { makeSite, OBSERVER, playBrowserGame } from './qa-lib.mjs';
 
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };

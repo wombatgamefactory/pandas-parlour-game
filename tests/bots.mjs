@@ -199,10 +199,10 @@ lap('medium');
   const nfAll = position({ hands: [cards('U1 U2'), cards('U3 W1'), cards('U5 W2'), cards('U6 W4')], counter: cards('U9') });
   check('never-feed: when every card feeds the panda it plays one anyway', ['umbrella-1', 'umbrella-2'].includes(botOf('never-feed-fast').chooseAction(viewFor(nfAll, 0), { s: 1 }).card));
 
-  // The Web Worker path: bot-worker.js answers { id, level, view, rng } with the same action and the advanced rng a direct call gives.
+  // The Web Worker path: the kit's bot-worker.js answers { id, level, view, rng } with the same action and the advanced rng a direct call gives.
   const posted = [];
   globalThis.self = { postMessage: (m) => posted.push(m) };
-  await import('../src/ui/bot-worker.js');
+  await import('../src/kit/bot-worker.js');
   let workerOk = true;
   const mid = createGame({ seed: 8, players: 4 });
   for (let i = 0; i < 6; i++) applyAction(mid, legalActionsFromView(viewFor(mid, mid.toAct))[0], { silent: true });

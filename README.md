@@ -59,19 +59,26 @@ Two URL options are handy while testing: `?seed=7` makes the deals repeatable, a
 npm test
 ```
 
-Runs every Node test suite: the engine's purity, the rules (one check per rule), the worked example from the rule book, a replay of recorded games, a smoke test that plays thousands of bot games, the game controller, the bots, the simulator, the stats store, the analytics whitelist and the interface helpers. It needs only Node.js.
+Runs every Node test suite: the shared kit's checks first (who may import whom, that the kit files are unchanged, the game's port, a smoke test that plays thousands of bot games, the game controller, the bot driver, the stats store, the analytics whitelist, the bug report and the page), then the game's own: the rules (one check per rule), the worked example from the rule book, a replay of recorded games, the bots, the simulator, the game's stats and the interface helpers. It needs only Node.js.
+
+```sh
+npm run test:engine
+```
+
+The engine and bots only: purity, the port, the smoke test, the rules, the worked example, the replay, the bots and the simulator check.
 
 ```sh
 npm run test:browser
 ```
 
-Drives the real page in headless Chromium. This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable. It takes several minutes.
+Drives the real page in headless Chromium: the shared page checks first, then this game's own (the panda's side of the table, the seats, the reply marker, the staged trick, its stats and its wording). This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable. It takes several minutes.
 
 Two more scripts are for people preparing a release:
 
 ```sh
 npm run qa       # a longer browser run from a sub-path, with screenshots in your temp folder
 npm run sweep    # checks that nothing private or oversized is in the files that would be published
+npm run sweep:plant   # proves the sweep catches each kind of leak, by planting one at a time in a scratch copy
 ```
 
 ## The bots and the simulator
@@ -94,16 +101,21 @@ By default the seats rotate between games so that a bot's result is not a seat e
 ## Project layout
 
 ```text
-index.html, style.css      the page and its styles
+index.html, style.css      the page and this game's styles (kit.css, the shared shell styles, loads first)
+kit.css                    the shared shell stylesheet: setup page, buttons, dialogs, cover, stats screen, bug reporter
 src/engine/                the rules: pure functions on a plain-JSON game state (no DOM, no clock)
 src/bots/                  Easy, Medium and Hard bots (and fixed-policy players for the simulator)
-src/ui/                    the interface: setup page, game screen, stats, bug reporter, analytics
+src/game/                  what this game tells the shared kit: port.js (names, engine, bots, art, analytics, bug-report entries) and stats.js (its stored record, CSV columns and stats section)
+src/kit/                   the shared kit, the same files in every game built on it: the page shell (src/kit/app.js is the page's entry), game controller, bot driver and Web Worker, setup page, dialogs, stats store and screen, analytics, bug reporter, art plumbing
+src/ui/                    this game's contents for the page: the table model and staged trick (board.js), the sentences (text.js), the table, hand, side panels and end-of-round count (components.js), the hints, the reply marker, the How to play text and hero
 assets/                    runtime art, and manifest.json listing every image
 rules/                     the printed rule book (PDF)
-tests/                     Node suites, Playwright suites, the simulator and tests/qa (QA run and sweep)
+tests/                     the game's Node suites, its own Playwright suites, the simulator, tests/qa (its QA scenarios and independent check), and tests/game-support.mjs (what the kit's tests need to know about this game)
+tests/kit/                 the kit's own tests (Node and Playwright suites, the QA run) and the publication sweep, the same files in every game built on the kit
+kit-lock.json              the fingerprint of every kit file; a test fails if one changes
 ```
 
-The engine never touches the page, so the same code runs in the browser, in the Node tests and in the simulator.
+The engine never touches the page, so the same code runs in the browser, in the Node tests and in the simulator. The files in `src/kit/` and `tests/kit/` are shared and never edited here: this game's own details go in `src/game/` and `tests/game-support.mjs`.
 
 ## Credits
 

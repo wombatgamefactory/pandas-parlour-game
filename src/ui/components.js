@@ -1,8 +1,10 @@
 // components.js - HTML string builders for the game screen: the panda's side of the table (the counter, the
 // stock, the Trump card, the back room), the seats, the staged trick with the steps that follow it, the hand
-// with its reply guide, the score pad and the log, and the overlays (pass-and-play cover, the count at the end
-// of a round, the end of the game). Pure string functions of a view-model `vm` built in viewmodel.js; no DOM
-// access, no game logic: every rule answer comes from the engine through the board, the preview and the view.
+// with its reply guide, the score pad and the log, and the bodies of the kit's deal-end and game-end frames (the
+// count at the end of a round, a ranking row's total, the final score pad). The pass-and-play cover, the frames
+// themselves and the end bar are the kit's (src/kit/overlays.js). Pure string functions of a view-model `vm` (the
+// kit's, plus this game's additions from vm-extra.js); no DOM access, no game logic: every rule answer comes from
+// the engine through the board, the preview and the view.
 //
 // vm = { board, names, types, humanSeats, me, shown, hand, reasons, hints, myTurn, leading, replies, view,
 //        ui, log, state (a public slice: phase, rules, params, roundLog, tricks, result), frame ({ kind } or null) }
@@ -20,7 +22,7 @@
 
 import { SUIT_NAMES, SUIT_ANIMALS, DISPLAY_SUIT_ORDER, CONSTANTS, cardSuit, cardValue, cardName } from '../engine/index.js';
 import { esc, cardImg, cardBackImg, badgeImg, iconImg, pileImg, trumpCardImg, img, avatarId, PANDA_AVATAR } from './assets.js';
-import { turnPrompt, waitingText, winnerBanner, whyText, tiebreakText, stepText, points, variantNote } from './text.js';
+import { turnPrompt, waitingText, winnerBanner, whyText, stepText, points } from './text.js';
 
 export { esc };
 
@@ -38,7 +40,7 @@ function badge(vm, s) {
   return `<span class="badge badge--${t === 'human' ? 'human' : 'bot'}">${esc(typeLabel(t))}</span>`;
 }
 
-function avatar(s, cls = 'seat__avatar') {
+export function avatar(s, cls = 'seat__avatar') {
   return img(avatarId(s), { cls, alt: '', label: '', w: 96, h: 96, fallback: `<span class="${esc(cls)} avatar-chip avatar-chip--${(s % 4) + 1}" aria-hidden="true">${s + 1}</span>` });
 }
 
@@ -376,24 +378,13 @@ export function sideHtml(vm) {
   </aside>`;
 }
 
-// ---------- overlays ----------
+// ---------- the bodies of the kit's deal-end and game-end frames ----------
+// The kit writes the frames (the overlay, the kicker, the title, the Continue button, the ranking, the four end buttons);
+// this game gives the contents: the count at the end of a round, what goes inside each ranking row, and the score pad.
 
-/** Pass-and-play cover: nothing from the game is in the DOM while it is up. */
-export function coverHtml(vm, seat) {
-  const name = vm.names[seat];
-  return `<div class="cover" id="cover" role="dialog" aria-modal="true" aria-labelledby="cover-title">
-    <div class="cover__card">
-      ${avatar(seat, 'cover__avatar')}
-      <p class="cover__kicker">Pass the device</p>
-      <h2 id="cover-title">Pass to ${esc(name)}</h2>
-      <p class="cover__msg">It is your turn to play. Everyone else look away.</p>
-      <button type="button" class="btn btn--primary btn--big" data-action="reveal" data-seat="${seat}">I am ${esc(name)}: show my hand</button>
-    </div>
-  </div>`;
-}
-
-/** The end-of-round count (R7.1, Q10): each seat's suit, kept cards, curios with their cards, score and total. */
-export function roundSummaryHtml(vm, modal) {
+/** The end-of-round count (R7.1, Q10): each seat's suit, kept cards, curios with their cards, score and total. For ui.dealEndPanel. */
+export function dealEndPanel(vm, modal) {
+  if (!modal) return null;
   const ev = modal.event;
   const rec = ev.record;
   const names = vm.names;
@@ -412,54 +403,24 @@ export function roundSummaryHtml(vm, modal) {
       <div class="reck__total">Total <b>${ev.totals[s]}</b></div>
     </li>`;
   }).join('');
-  const title = `Round ${modal.roundNo + 1} of ${vm.board.roundsPerGame} is over`;
   const left = rec.counterLeft || [];
   const leftover = `<p class="end__note reck__left" id="leftover">${left.length ? `Left on the counter: ${esc(left.map(cardName).join(', '))}. ` : 'The counter is empty. '}${plural(rec.stockLeftCount, 'card', 'cards')} left in the stock and ${plural(rec.backRoomCount, 'card', 'cards')} in the back room: they score for nobody.</p>`;
   const trumpNote = rec.trump ? `Trumps were ${esc(SUIT_NAMES[rec.trump])}.` : 'The panda never won: no trumps this round.';
-  return `<div class="overlay" data-overlay="round"><div class="end end--round" role="dialog" aria-modal="true" aria-labelledby="round-title">
-    <p class="end__kicker">The count</p>
-    <h2 id="round-title">${esc(title)}</h2>
-    <ol class="reck" aria-label="Scores this round">${rows}</ol>
+  const html = `<ol class="reck" aria-label="Scores this round">${rows}</ol>
     ${leftover}
-    <p class="end__note">Score = 1 point for each card of your suit you kept, plus ${points(cv)} for each curio. Nothing is subtracted. ${trumpNote}</p>
-    <div class="end__buttons"><button type="button" class="btn btn--primary btn--big" data-action="continue" id="continue">${last ? 'See the final result' : 'Deal the next round'}</button></div>
-  </div></div>`;
+    <p class="end__note">Score = 1 point for each card of your suit you kept, plus ${points(cv)} for each curio. Nothing is subtracted. ${trumpNote}</p>`;
+  return { kicker: 'The count', title: `Round ${modal.roundNo + 1} of ${vm.board.roundsPerGame} is over`, html, last };
 }
 
-export function gameEndHtml(vm) {
+/** What goes inside .rank__total on the game-end frame. For ui.rankTotalHtml. */
+export function rankTotalHtml(vm, entry) {
+  return `<b>${entry.total}</b> pts <small>${plural(entry.curios, 'curio', 'curios')}</small>`;
+}
+
+/** The score pad on the game-end frame. For ui.scorePadHtml. */
+export function scorePadHtml(vm) {
   const result = vm.state.result;
   const names = vm.names;
-  const winners = result.winners;
-  const wName = winners.map((s) => names[s]);
-  let headline;
-  if (result.shared) headline = `Shared win: ${wName.slice(0, -1).join(', ')}${wName.length > 1 ? ' and ' : ''}${wName[wName.length - 1]}`;
-  else headline = `${wName[0]} ${youName(wName[0]) ? 'win' : 'wins'}!`;
-  const rows = result.ranking.map((r) => {
-    const win = winners.includes(r.seat);
-    const eq = result.ranking.filter((x) => x.rank === r.rank).length > 1 ? '=' : '';
-    return `<li class="rank${win ? ' is-winner' : ''}"><span class="rank__pos">${eq}${r.rank}</span>${avatar(r.seat, 'rank__avatar')}<span class="rank__who"><b>${esc(names[r.seat])}</b>${badge(vm, r.seat)}${win ? `<i class="crown">${result.shared ? 'Shared win' : 'Winner'}</i>` : ''}</span><span class="rank__total"><b>${r.total}</b> pts <small>${plural(r.curios, 'curio', 'curios')}</small></span></li>`;
-  }).join('');
-  const tb = tiebreakText(result, names);
-  const code = vm.state.rulesCode;
   const padRows = vm.state.roundLog.map((h, i) => `<tr><th scope="row">Round ${i + 1}</th>${h.scores.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('');
-  return `<div class="overlay" data-overlay="end"><div class="end end--game" role="dialog" aria-modal="true" aria-labelledby="end-title">
-    <p class="end__kicker">Game over</p>
-    <h2 id="end-title">${esc(headline)}</h2>
-    ${tb ? `<p class="end__tiebreak" id="tiebreak">${esc(tb)}</p>` : ''}
-    <ol class="ranking" aria-label="Final ranking">${rows}</ol>
-    <details class="panel"><summary>Score pad</summary><table class="pad pad--end"><thead><tr><th></th>${names.map((n) => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${padRows}</tbody><tfoot><tr><th>Total</th>${result.totals.map((t) => `<td>${t}</td>`).join('')}</tr><tr class="pad__curios"><th>Curios</th>${result.curioTotals.map((c) => `<td>${c}</td>`).join('')}</tr></tfoot></table></details>
-    <p class="end__rules">${code === 'std' ? 'Standard rules.' : `Playtest rules were on: ${esc(variantNote(vm.state.rules))}`}</p>
-    <div class="end__buttons" id="end-buttons">
-      <button type="button" class="btn btn--primary btn--big" data-action="again">Play again</button>
-      <button type="button" class="btn" data-action="new">Change setup</button>
-      <button type="button" class="btn btn--quiet" data-action="review">Look at the table</button>
-      <button type="button" class="btn btn--quiet" data-action="open-stats">Stats</button>
-    </div>
-  </div></div>`;
-}
-
-export function endBarHtml(vm) {
-  const result = vm.state.result;
-  const w = result.winners.map((s) => vm.names[s]).join(' and ');
-  return `<div class="endbar" role="status"><span><b>Game over.</b> ${esc(result.shared ? `Shared win: ${w}.` : `${w} ${youName(w) ? 'win' : 'wins'}.`)}</span><button type="button" class="btn btn--primary" data-action="again">Play again</button><button type="button" class="btn" data-action="show-end">Show result</button><button type="button" class="btn btn--quiet" data-action="open-stats">Stats</button></div>`;
+  return `<details class="panel"><summary>Score pad</summary><table class="pad pad--end"><thead><tr><th></th>${names.map((n) => `<th>${esc(n)}</th>`).join('')}</tr></thead><tbody>${padRows}</tbody><tfoot><tr><th>Total</th>${result.totals.map((t) => `<td>${t}</td>`).join('')}</tr><tr class="pad__curios"><th>Curios</th>${result.curioTotals.map((c) => `<td>${c}</td>`).join('')}</tr></tfoot></table></details>`;
 }

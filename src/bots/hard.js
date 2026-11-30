@@ -163,6 +163,7 @@ export function searchAction(view, rng, {
 export const hardBot = {
   id: 'hard',
   label: 'Hard',
+  fallback: 'medium',
   chooseAction(view, rng) {
     return searchAction(view, rng).action;
   },

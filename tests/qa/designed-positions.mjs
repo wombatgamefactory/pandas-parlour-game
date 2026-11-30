@@ -14,8 +14,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { createController } from '../../src/ui/controller.js';
-import { loadPlaywright } from '../browser-lib.mjs';
+import { createController } from '../../src/kit/controller.js';
+import { loadPlaywright } from '../kit/browser-lib.mjs';
 import { makeSite, OBSERVER, playBrowserGame } from './qa-lib.mjs';
 
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };

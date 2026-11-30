@@ -1,0 +1,123 @@
+// stats.js - Panda's Parlour's stats spec: its record fields, CSV columns, summary sums and its own
+// section of the stats screen. The kit's stats modules (src/kit/stats-store.js and stats-view.js) write
+// everything else: the record head and tail, the seat columns, the common tables, the store.
+// This file is imported by port.js; it may import src/kit/stats-fields.js and nothing else from the kit.
+//
+// The stored record is { v, id, date, players, seed, rules, rules_code, seats, <recordFields below>,
+// seconds }. The word is "round" throughout, never "hand". A record is JSON, so every value is too.
+
+import { VARIANTS } from '../engine/index.js';
+import { resultFields, RESULT_COLUMNS, scoresCell, joinCell } from '../kit/stats-fields.js';
+
+/** One round's breakdown from a state.roundLog entry (counts only: no card lists). */
+export function roundRecord(r) {
+  const m = r.measures;
+  const tricks = Array.isArray(r.tricks) ? r.tricks : [];
+  return {
+    round: r.roundNo + 1,
+    tricks: tricks.length,
+    panda_tricks: m.pandaTricks,
+    trump: r.trump || '',
+    trump_trick: m.trumpTrick === undefined ? null : m.trumpTrick,
+    curios: m.curios,
+    zero_score_seats: m.zeroScoreSeats,
+    shared_suit: !!m.sharedSuit,
+    stock_out: m.stockOutTrick !== null && m.stockOutTrick !== undefined,
+    seats: r.seats.map((s) => ({ suit: s.suit || '', kept: s.kept, curios: s.curioCount, score: s.score })),
+  };
+}
+
+/** Every rules_code the switches can make, so a record with any other code is known to be foreign. */
+function knownCodes() {
+  let combos = [[]];
+  for (const v of VARIANTS) combos = combos.flatMap((c) => v.values.map((val) => [...c, [v, val]]));
+  return new Set(combos.map((c) => {
+    const parts = c.filter(([v, val]) => val !== v.default).map(([v, val]) => `${v.code}-${val}`);
+    return parts.length ? parts.join('+') : 'std';
+  }));
+}
+const CODES = knownCodes();
+
+/** The <p> and <ul> of the panda's section over s.all (the kit supplies the <h3> and the line breaks around it). */
+function pandaSection(s, h) {
+  const a = s.all;
+  const x = a.sums;
+  return `<p class="st__muted">Over ${h.plural(a.deals, 'round', 'rounds')} and ${h.plural(x.tricks, 'trick', 'tricks')}.${h.small(a.games)}</p>
+    <ul class="st__list">
+      <li>The panda won <b>${x.pandaTricks}</b> of ${x.tricks} tricks (${h.pct(x.pandaTricks, x.tricks)}).</li>
+      <li>Trumps were set in <b>${x.trumpsSet}</b> of ${a.deals} rounds (${h.pct(x.trumpsSet, a.deals)}); ${x.trumpTricks} tricks were won by a trump (${h.pct(x.trumpTricks, x.tricks)}).</li>
+      <li>Curios taken: <b>${x.curios}</b>, ${h.per(x.curios, a.games)} a game.</li>
+      <li>Scored nothing in a round: <b>${x.zero}</b> of ${a.seatDeals} seat-rounds (${h.pct(x.zero, a.seatDeals)}).</li>
+      <li>Two players shared a suit in <b>${x.sharedSuitRounds}</b> rounds (${h.pct(x.sharedSuitRounds, a.deals)}); the stock ran out in <b>${x.stockOutRounds}</b> (${h.pct(x.stockOutRounds, a.deals)}).</li>
+    </ul>`;
+}
+
+export const stats = {
+  /** The record's field names for the per-deal score lists and for the deal count. */
+  keys: { scores: 'round_scores', deals: 'rounds' },
+
+  /** Every record field between `seats` and `seconds`, in order. `res` is the engine's game result (state.result). */
+  recordFields(st, res) {
+    const m = st.measures;
+    return {
+      round_scores: st.roundLog.map((r) => [...r.scores]),
+      round_log: st.roundLog.map(roundRecord),
+      totals: [...res.totals],
+      curio_totals: [...res.curioTotals],
+      ...resultFields(res, 'curios'),
+      rounds: st.roundLog.length,
+      tricks: m.tricks,
+      trump_tricks: m.pandaTrumpWins + m.playerTrumpWins,
+      panda_tricks: m.pandaTricks,
+      curios: m.curios,
+      trumps_set: m.roundsWithTrumps,
+      zero_rounds: m.zeroScoreSeatRounds,
+      shared_suit_rounds: m.sharedSuitRounds,
+      stock_out_rounds: m.stockOutRounds,
+    };
+  },
+
+  /** The game's CSV columns, between the seat columns and duration_seconds. */
+  csvColumns: [
+    ['rounds', (r) => r.rounds],
+    ['round_scores', (r) => scoresCell(r.round_scores)],
+    ['totals', (r) => joinCell(r.totals)],
+    ['curio_totals', (r) => joinCell(r.curio_totals)],
+    ...RESULT_COLUMNS, // ranks, winner_seats, shared_win, tiebreak_used, tied_on_total, winning_score, margin
+    ['tricks', (r) => r.tricks], ['trump_tricks', (r) => r.trump_tricks], ['panda_tricks', (r) => r.panda_tricks],
+    ['curios', (r) => r.curios], ['trumps_set', (r) => r.trumps_set], ['zero_rounds', (r) => r.zero_rounds],
+    ['shared_suit_rounds', (r) => r.shared_suit_rounds], ['stock_out_rounds', (r) => r.stock_out_rounds],
+    ['round_trump_tricks', (r) => (r.round_log || []).map((h) => (h.trump_trick === null || h.trump_trick === undefined ? '-' : h.trump_trick)).join(' ')],
+  ],
+
+  /** A stored record read back is trusted only as far as the summary needs; a foreign or older shape is dropped. */
+  isRecord: (g) => g.v === 1 && Array.isArray(g.round_log) && Array.isArray(g.round_scores)
+    && CODES.has(g.rules_code) && Number.isInteger(g.rounds) && Number.isInteger(g.tricks),
+
+  tiebreak: { rule: 'The tiebreak is the most curios over the game; if that is level too, the win is shared.', decided: 'Curios decided it' },
+
+  /** What one record adds to the summary's sums. */
+  sums: (g) => ({
+    curios: g.curios || 0, tricks: g.tricks || 0, pandaTricks: g.panda_tricks || 0, trumpsSet: g.trumps_set || 0,
+    zero: g.zero_rounds || 0, sharedSuitRounds: g.shared_suit_rounds || 0, stockOutRounds: g.stock_out_rounds || 0, trumpTricks: g.trump_tricks || 0,
+  }),
+
+  lead: (s, h) => `Average score per round <b>${h.num(h.ratio(s.all.scoreSum, s.all.seatDeals))}</b>, average curios per player per game <b>${h.num(h.ratio(s.all.sums.curios, s.all.seatGames))}</b>, average winning margin <b>${h.num(s.avgMargin)}</b>.`,
+
+  columns: {
+    players: [
+      ['Players', (p) => `${p.n} players`], ['Games', (p) => p.games], ['Avg score per round', (p, h) => h.per(p.scoreSum, p.seatDeals)],
+      ['Avg curios per player', (p, h) => h.per(p.sums.curios, p.seatGames)], ['Avg margin', (p, h) => h.per(p.marginSum, p.games)], ['Avg winning score', (p, h) => h.per(p.winSum, p.games)],
+    ],
+    rules: [
+      ['Rules', (r, h) => h.esc(h.codeLabel(r.code))], ['Games', (r) => r.games], ['Avg score per round', (r, h) => h.per(r.scoreSum, r.seatDeals)],
+      ['Avg curios per player', (r, h) => h.per(r.sums.curios, r.seatGames)], ['Panda tricks', (r, h) => h.pct(r.sums.pandaTricks, r.sums.tricks)],
+      ['Trumps set', (r, h) => h.pct(r.sums.trumpsSet, r.deals)], ['Scored nothing', (r, h) => h.pct(r.sums.zero, r.seatDeals)],
+      ['Level on top', (r, h) => h.pct(r.tied, r.games)], ['Curios decided', (r, h) => h.pct(r.tiebreak, r.games)], ['Shared win', (r, h) => h.pct(r.shared, r.games)],
+    ],
+  },
+
+  section: { title: 'The panda and the shop', html: (s, h) => pandaSection(s, h) },
+
+  rulesNote: 'pt-off: the panda never trumps. cur-3: a curio is worth 3.',
+};

@@ -1,26 +1,10 @@
-// lib.mjs - a tiny check harness shared by the suites (no framework), plus game helpers.
+// lib.mjs - this game's test helpers (position, play, conservation, the short card codes). The check
+// harness itself (suite, roundTrip, same, throws) is the kit's, tests/kit/lib.mjs, and is re-exported
+// below so a game suite keeps importing everything from './lib.mjs'.
 
 import { createGame, applyAction, fullDeck, sortCards } from '../src/engine/index.js';
 
-export function suite(name) {
-  let pass = 0;
-  const failures = [];
-  function check(label, cond, detail = '') {
-    if (cond) pass++;
-    else failures.push(`${label}${detail ? ` -- ${detail}` : ''}`);
-  }
-  function done() {
-    for (const f of failures) console.log(`  FAIL ${f}`);
-    console.log(`${name}: ${pass} passed, ${failures.length} failed`);
-    if (failures.length) process.exitCode = 1;
-    return failures.length === 0;
-  }
-  return { check, done };
-}
-
-export const roundTrip = (x) => JSON.parse(JSON.stringify(x));
-export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-export const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re ? re.test(e.message) : true; } };
+export { suite, roundTrip, same, throws } from './kit/lib.mjs';
 
 /** Card ids from short codes: 'P10 T4' -> ['pen-10', 'teapot-4'] (U W P T = umbrella, watch, pen, teapot). */
 const LETTER = { U: 'umbrella', W: 'watch', P: 'pen', T: 'teapot' };

@@ -19,8 +19,10 @@ export const card = (x) => cards(x)[0];
  * @param {string[][]} o.hands       cards in hand by seat (any sizes)
  * @param {string[]} [o.counter]     the panda's face-up cards (default none)
  * @param {string[]} [o.stock]       the stock, top first (default none)
- * @param {string|null} [o.trump]    trump suit already set (its Trump card is `trumpCard`, default any unplaced card of it)
- * @param {string|null} [o.trumpCard]
+ * @param {string|null} [o.trump]    the round's trump suit. Null is a test device (a position with no trumps): in play
+ *                                   every round has trumps from the deal (R3.1 step 5).
+ * @param {string|null} [o.trumpCard] the card on the counter that named trumps (a record only; default any unplaced card of the
+ *                                   suit, which stays where it is: in the back room, as if played earlier)
  * @param {(string|null)[]} [o.suits]      by seat
  * @param {(string|null)[]} [o.firstWins]  by seat (default: a placeholder card of the suit is taken from the unplaced cards)
  * @param {string[][]} [o.piles]     by seat
@@ -43,13 +45,11 @@ export function position({
   g.piles = piles ? piles.map((p) => [...p]) : Array.from({ length: n }, () => []);
   g.curios = curios ? curios.map((p) => [...p]) : Array.from({ length: n }, () => []);
   const used = new Set([...g.hands.flat(), ...g.counter, ...g.stock, ...g.piles.flat(), ...g.curios.flat()]);
-  if (trumpCard) used.add(trumpCard);
   if (firstWins) for (const c of firstWins) if (c) used.add(c);
   const spare = fullDeck(g.params.deckRanks).filter((c) => !used.has(c));
   const take = (suit) => { const i = spare.findIndex((c) => c.startsWith(`${suit}-`)); return i >= 0 ? spare.splice(i, 1)[0] : null; };
   g.trump = trump;
-  g.trumpCard = trump ? (trumpCard || take(trump)) : null;
-  g.trumpTrick = trump ? 1 : null;
+  g.trumpCard = trump ? (trumpCard || spare.find((c) => c.startsWith(`${trump}-`)) || null) : null;
   g.firstWins = firstWins ? [...firstWins] : g.suits.map((s) => (s ? take(s) : null));
   g.backRoom = spare;
   g.handSize = trickNo + Math.max(...g.hands.map((h) => h.length));
@@ -80,8 +80,9 @@ export function play(state, ...moves) {
 
 /**
  * Every card's location (R10.6): returns { ok, problem }. Each card of the deck in play is in exactly one
- * of the ten places: a hand, the current trick (players' cards), the panda's card in the trick, the
- * counter, the stock, the Trump card, a first winning card, a pile, a curio list, the back room.
+ * of the nine places: a hand, the current trick (players' cards), the panda's card in the trick, the
+ * counter, the stock, a first winning card, a pile, a curio list, the back room. (The four Trump cards are
+ * markers, not cards of the deck; state.trumpCard only records which card on the counter named trumps.)
  */
 export function conservation(state) {
   const seen = new Map();
@@ -93,7 +94,6 @@ export function conservation(state) {
   }
   state.counter.forEach((c) => places.push([c, 'counter']));
   state.stock.forEach((c) => places.push([c, 'stock']));
-  if (state.trumpCard) places.push([state.trumpCard, 'Trump card']);
   state.firstWins.forEach((c, s) => { if (c) places.push([c, `first win ${s}`]); });
   state.piles.forEach((p, s) => p.forEach((c) => places.push([c, `pile ${s}`])));
   state.curios.forEach((p, s) => p.forEach((c) => places.push([c, `curios ${s}`])));
@@ -108,6 +108,6 @@ export function conservation(state) {
     return { ok: false, problem: `${seen.size} cards placed, deck has ${deck.size}; missing ${missing.slice(0, 5).join(' ')}` };
   }
   for (const c of seen.keys()) if (!deck.has(c)) return { ok: false, problem: `${c} is not in the deck` };
-  if (state.trump !== null && (state.trumpCard === null || !state.trumpCard.startsWith(`${state.trump}-`))) return { ok: false, problem: 'trump suit without its card on the Trump card' };
+  if (state.trumpCard !== null && (state.trump === null || !state.trumpCard.startsWith(`${state.trump}-`))) return { ok: false, problem: 'the card that named trumps is not of the trump suit' };
   return { ok: true, problem: '' };
 }

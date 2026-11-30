@@ -12,15 +12,16 @@
 // The table in short:
 //   * the panda's side runs along the top: his avatar, the counter (up to four face-up cards; when you are to
 //     lead, each card says which suits it would answer), the stock (a face-down pile and its size), the Trump
-//     card (empty, then the panda's first winning card laid on it with TRUMP showing, and the suit named) and
-//     the back room (a face-down pile and its size);
+//     card (the one of the four that shows the round's trump suit, put down straight after the deal, with the
+//     suit named and the card that decided it) and the back room (a face-down pile and its size);
 //   * every seat shows its cards in hand, its suit (once set) with the first winning card face up, the cards it
 //     has kept, its curios face up, this round's points so far and its total;
 //   * the trick is staged by board.js frames: the lead, the panda's card (or "sits out"), the follows, the
-//     winner and why, then each consequence as a line under the trick (trumps set, a first win, what is kept,
-//     what goes to the back room, the curio, the restock).
+//     winner and why, then each consequence as a line under the trick (a first win, what is kept, what goes
+//     to the back room, the curio, the restock). Straight after a deal one frame says which card on the counter
+//     is highest and so which suit is trumps.
 
-import { SUIT_NAMES, SUIT_ANIMALS, DISPLAY_SUIT_ORDER, CONSTANTS, cardSuit, cardValue, cardName } from '../engine/index.js';
+import { SUIT_NAMES, SUIT_ANIMALS, DISPLAY_SUIT_ORDER, CONSTANTS, cardSuit, cardValue, cardName, describeEvent } from '../engine/index.js';
 import { esc, cardImg, cardBackImg, badgeImg, iconImg, pileImg, trumpCardImg, img, avatarId, PANDA_AVATAR } from './assets.js';
 import { turnPrompt, waitingText, winnerBanner, whyText, stepText, points } from './text.js';
 
@@ -61,7 +62,11 @@ const byDisplay = (cards) => [...cards].sort((a, b) => DISPLAY_SUIT_ORDER.indexO
 
 // ---------- the panda's side of the table ----------
 
-/** The counter: always four slots, the cards in display order. `vm.replies` (when you lead) says which suits each answers. */
+/**
+ * The counter: always four slots, the cards in display order. `vm.replies` (when you lead) says which suits each answers.
+ * `data-turned` is each card's place in the order the cards came onto the counter (0 = the first turned), which is what
+ * decides a tie for the highest card at the deal.
+ */
 function counterHtml(vm) {
   const b = vm.board;
   const cards = byDisplay(b.counter);
@@ -74,7 +79,7 @@ function counterHtml(vm) {
     const note = forSuits.length
       ? `<span class="counter__for" aria-label="He answers a lead of ${esc(forSuits.map((s) => SUIT_NAMES[s]).join(' or '))} with this card"><i>answers</i>${forSuits.map((s) => iconImg(s, 'counter__icon')).join('')}</span>`
       : '<span class="counter__for"></span>';
-    items.push(`<li class="counter__card" data-counter="${esc(c)}">${cardImg(c, { alt: cardName(c) })}${note}</li>`);
+    items.push(`<li class="counter__card" data-counter="${esc(c)}" data-turned="${b.counter.indexOf(c)}">${cardImg(c, { alt: cardName(c) })}${note}</li>`);
   }
   if (b.fx && b.fx.panda) items.push(`<li class="counter__ghost" aria-hidden="true"><span>played</span></li>`);
   while (items.length < slots) items.push('<li class="counter__slot" aria-hidden="true"></li>');
@@ -90,11 +95,14 @@ function pileSlot(kind, count, title, sub, extra = '') {
 export function shopHtml(vm) {
   const b = vm.board;
   const fx = b.fx || {};
-  const trumpSet = !!b.trumpCard;
+  const trumpSet = !!b.trump;
   const sit = vm.leading ? [...vm.replies].filter(([, c]) => !c).map(([s]) => s) : [];
   const sitNote = sit.length ? `<span class="shop__sit" id="sitnote">He would sit out for ${sit.map((s) => suitLabel(s, 'suitlabel--small')).join(' and ')}.</span>` : '';
-  const trumpSub = trumpSet ? `Trumps: ${suitLabel(b.trump, 'suitlabel--small')}` : 'empty: no trumps yet';
-  const trump = `<figure class="pile pile--trump${trumpSet ? ' is-set' : ''}${fx.trumps ? ' fx-pop' : ''}" data-trump="${trumpSet ? esc(b.trump) : 'none'}"><div class="pile__card pile__card--trump">${trumpCardImg(b.trumpCard, 'slot__img')}</div><figcaption><b>Trump card</b><span id="trumpnote">${trumpSub}</span></figcaption></figure>`;
+  // The round's Trump card. Between the deal and the frame that names trumps the place is empty for a moment.
+  const trumpSub = trumpSet ? `Trumps: ${suitLabel(b.trump, 'suitlabel--small')}` : 'the highest card decides';
+  const trumpFrom = trumpSet && b.trumpCard ? `<small class="pile__from" id="trumpfrom" data-trump-from="${esc(b.trumpCard)}" title="${esc(`${cardName(b.trumpCard)} was the highest card on the counter at the deal`)}">from ${esc(cardName(b.trumpCard))}</small>` : '';
+  const trumpFace = trumpSet ? trumpCardImg(b.trump, 'slot__img') : '<span class="slot__empty">Trump card</span>';
+  const trump = `<figure class="pile pile--trump${trumpSet ? ' is-set' : ''}${fx.trumps ? ' fx-pop' : ''}" data-trump="${trumpSet ? esc(b.trump) : 'none'}"><div class="pile__card pile__card--trump">${trumpFace}</div><figcaption><b>Trump card</b><span id="trumpnote">${trumpSub}</span>${trumpFrom}</figcaption></figure>`;
   return `<section class="shop area-shop" aria-label="The panda's counter" data-sitout="${vm.leading && sit.length ? 1 : 0}">
     <div class="shop__panda">${pandaAvatar()}<div class="shop__id"><b>The panda</b><small>plays second in every trick</small></div></div>
     <div class="shop__counter">
@@ -175,7 +183,7 @@ export function statusHtml(vm) {
   else {
     const round = `Round ${Math.min(b.roundNo + 1, b.roundsPerGame)} of ${b.roundsPerGame}`;
     const trick = `Trick ${Math.min(b.trickNo + 1, b.handSize)} of ${b.handSize}`;
-    const trumps = b.trump ? `Trumps: ${suitLabel(b.trump, 'suitlabel--small')}` : 'No trumps yet';
+    const trumps = b.trump ? `Trumps: ${suitLabel(b.trump, 'suitlabel--small')}` : 'Finding trumps';
     line1 = `${round} &middot; ${trick} &middot; Dealer: ${esc(names[b.dealer])} &middot; <span id="trumpline">${trumps}</span>`;
   }
   let prompt = '';
@@ -260,8 +268,10 @@ export function trickHtml(vm) {
     msg = `The panda answers ${cardName(t.panda)}.`;
   } else if (t && t.pandaSatOut && t.plays.length === 1) {
     msg = 'The panda sits out: nothing in his counter answers that lead.';
+  } else if (!t && vm.frame && vm.frame.kind === 'trumps-set' && b.fx && b.fx.trumpsEvent) {
+    msg = describeEvent(b.fx.trumpsEvent, names); // the frame straight after the deal: why this suit is trumps
   } else if (!t && b.toAct !== null) {
-    msg = `${names[b.toAct]} ${youName(names[b.toAct]) ? 'lead' : 'leads'} the next trick.`;
+    msg = `${names[b.toAct]} ${youName(names[b.toAct]) ? 'lead' : 'leads'} the ${b.trickNo === 0 ? 'first' : 'next'} trick.`;
   }
   const body = t ? playsHtml(vm, t) : '';
   return `<div class="trick"><p class="trick__title">${title}</p>${body}<p class="trick__msg${dec && dec.done ? ' is-banner' : ''}" id="trick-msg">${esc(msg)}</p>${why ? `<p class="trick__why" id="trick-why">${esc(why)}</p>` : ''}${stepsHtml(vm)}${!t && !vm.frame ? recapHtml(vm) : ''}</div>`;
@@ -405,7 +415,7 @@ export function dealEndPanel(vm, modal) {
   }).join('');
   const left = rec.counterLeft || [];
   const leftover = `<p class="end__note reck__left" id="leftover">${left.length ? `Left on the counter: ${esc(left.map(cardName).join(', '))}. ` : 'The counter is empty. '}${plural(rec.stockLeftCount, 'card', 'cards')} left in the stock and ${plural(rec.backRoomCount, 'card', 'cards')} in the back room: they score for nobody.</p>`;
-  const trumpNote = rec.trump ? `Trumps were ${esc(SUIT_NAMES[rec.trump])}.` : 'The panda never won: no trumps this round.';
+  const trumpNote = rec.trump ? `Trumps were ${esc(SUIT_NAMES[rec.trump])}${rec.trumpCard ? `, from the ${esc(cardName(rec.trumpCard))} on the counter at the deal` : ''}.` : '';
   const html = `<ol class="reck" aria-label="Scores this round">${rows}</ol>
     ${leftover}
     <p class="end__note">Score = 1 point for each card of your suit you kept, plus ${points(cv)} for each curio. Nothing is subtracted. ${trumpNote}</p>`;

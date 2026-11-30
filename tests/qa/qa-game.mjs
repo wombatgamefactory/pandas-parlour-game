@@ -228,7 +228,7 @@ await scenario('Accessibility: suits are named in words wherever they matter', a
     hand: [...document.querySelectorAll('.hand .card')].every((c) => /(Teapot|Umbrella|Watch|Pen) \d+/.test(c.getAttribute('aria-label') || '')),
     counter: [...document.querySelectorAll('.counter__card img')].every((i) => /(Teapot|Umbrella|Watch|Pen) \d+/.test(i.alt)),
     chips: [...document.querySelectorAll('.schip--suit:not(.schip--none)')].every((c) => /(Teapots|Umbrellas|Watches|Pens)/.test(c.textContent)),
-    trumpline: /Trumps:|No trumps/.test(document.querySelector('.status__line').textContent),
+    trumpline: /Trumps:/.test(document.querySelector('.status__line').textContent),
   }));
   check('suits are named in words wherever they matter (hand, counter, suit chips, trump line)', suits.hand && suits.counter && suits.chips && suits.trumpline, JSON.stringify(suits));
   await page.close();

@@ -8,6 +8,9 @@
 // ONE implementation of the panda's rule: pandaReply() (R4.4, R4.5, RV1). The engine, the bots and the
 // UI's preview all call it, so nobody re-derives his rule.
 //
+// ONE implementation of "which suit is trumps": trumpFromCounter() (R3.1 step 5), called once a round at
+// the deal.
+//
 // Actions (the acting seat is always state.toAct; actions carry no seat):
 //   { type: 'play', card }    a card to the trick (the only decision in the game, R5.9)
 
@@ -31,12 +34,26 @@ export function legalCards(hand, ledSuit) {
 }
 
 /**
+ * The card on the counter that names trumps at the deal (R3.1 step 5): the highest card on the counter; of two or
+ * more cards of that number, the one turned first (earliest in the array: furthest left on a table).
+ * @param {string[]} counter  the counter in the order the cards were turned
+ * @returns {{ card:string, suit:string, tied:string[] }|null}  tied: the OTHER cards on the counter of the same
+ *   number, in the order turned. Null for an empty counter.
+ */
+export function trumpFromCounter(counter) {
+  let best = null;
+  for (const c of counter) if (best === null || cardValue(c) > cardValue(best)) best = c;
+  if (best === null) return null;
+  return { card: best, suit: cardSuit(best), tied: counter.filter((c) => c !== best && cardValue(c) === cardValue(best)) };
+}
+
+/**
  * The panda's reply to a lead of `ledSuit` (R4.4): his highest card of that suit on the counter; otherwise,
- * if trumps are set and he may trump (PANDA_TRUMPS on), his highest trump; otherwise null (he sits
- * out). An empty counter always gives null (R4.5).
+ * if he may trump (PANDA_TRUMPS on), his highest trump; otherwise null (he sits out). An empty counter
+ * always gives null (R4.5).
  * @param {string[]} counter
  * @param {string} ledSuit
- * @param {string|null} trump       the trump suit at the START of the trick
+ * @param {string|null} trump       the trump suit of the round
  * @param {boolean} pandaTrumps     params.pandaTrumps (RV1)
  * @returns {string|null}
  */
@@ -78,7 +95,7 @@ export function feedsPanda(stateOrView, card) {
 }
 
 /**
- * The winner of a (possibly partial) trick (R5.5, R4.8). The trump is the suit set BEFORE this trick.
+ * The winner of a (possibly partial) trick (R5.5, R4.8). The trump is the round's trump suit.
  * @param {{seat:number, card:string}[]} plays  the players' cards in play order
  * @param {string|null} panda    the panda's card in this trick, or null
  * @param {string|null} ledSuit

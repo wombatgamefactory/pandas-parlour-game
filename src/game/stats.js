@@ -18,7 +18,6 @@ export function roundRecord(r) {
     tricks: tricks.length,
     panda_tricks: m.pandaTricks,
     trump: r.trump || '',
-    trump_trick: m.trumpTrick === undefined ? null : m.trumpTrick,
     curios: m.curios,
     zero_score_seats: m.zeroScoreSeats,
     shared_suit: !!m.sharedSuit,
@@ -45,7 +44,7 @@ function pandaSection(s, h) {
   return `<p class="st__muted">Over ${h.plural(a.deals, 'round', 'rounds')} and ${h.plural(x.tricks, 'trick', 'tricks')}.${h.small(a.games)}</p>
     <ul class="st__list">
       <li>The panda won <b>${x.pandaTricks}</b> of ${x.tricks} tricks (${h.pct(x.pandaTricks, x.tricks)}).</li>
-      <li>Trumps were set in <b>${x.trumpsSet}</b> of ${a.deals} rounds (${h.pct(x.trumpsSet, a.deals)}); ${x.trumpTricks} tricks were won by a trump (${h.pct(x.trumpTricks, x.tricks)}).</li>
+      <li>A trump won <b>${x.trumpTricks}</b> of ${x.tricks} tricks (${h.pct(x.trumpTricks, x.tricks)}).</li>
       <li>Curios taken: <b>${x.curios}</b>, ${h.per(x.curios, a.games)} a game.</li>
       <li>Scored nothing in a round: <b>${x.zero}</b> of ${a.seatDeals} seat-rounds (${h.pct(x.zero, a.seatDeals)}).</li>
       <li>Two players shared a suit in <b>${x.sharedSuitRounds}</b> rounds (${h.pct(x.sharedSuitRounds, a.deals)}); the stock ran out in <b>${x.stockOutRounds}</b> (${h.pct(x.stockOutRounds, a.deals)}).</li>
@@ -70,7 +69,6 @@ export const stats = {
       trump_tricks: m.pandaTrumpWins + m.playerTrumpWins,
       panda_tricks: m.pandaTricks,
       curios: m.curios,
-      trumps_set: m.roundsWithTrumps,
       zero_rounds: m.zeroScoreSeatRounds,
       shared_suit_rounds: m.sharedSuitRounds,
       stock_out_rounds: m.stockOutRounds,
@@ -85,20 +83,24 @@ export const stats = {
     ['curio_totals', (r) => joinCell(r.curio_totals)],
     ...RESULT_COLUMNS, // ranks, winner_seats, shared_win, tiebreak_used, tied_on_total, winning_score, margin
     ['tricks', (r) => r.tricks], ['trump_tricks', (r) => r.trump_tricks], ['panda_tricks', (r) => r.panda_tricks],
-    ['curios', (r) => r.curios], ['trumps_set', (r) => r.trumps_set], ['zero_rounds', (r) => r.zero_rounds],
+    ['curios', (r) => r.curios], ['zero_rounds', (r) => r.zero_rounds],
     ['shared_suit_rounds', (r) => r.shared_suit_rounds], ['stock_out_rounds', (r) => r.stock_out_rounds],
-    ['round_trump_tricks', (r) => (r.round_log || []).map((h) => (h.trump_trick === null || h.trump_trick === undefined ? '-' : h.trump_trick)).join(' ')],
+    ['round_trumps', (r) => (r.round_log || []).map((h) => h.trump || '-').join(' ')],
   ],
 
-  /** A stored record read back is trusted only as far as the summary needs; a foreign or older shape is dropped. */
+  /**
+   * A stored record read back is trusted only as far as the summary needs; a foreign or older shape is dropped.
+   * A record that carries `trumps_set` was played under the first rules (trumps set by the panda's first win): its
+   * figures do not compare with the game as it is now (trumps fixed at the deal), so it is dropped too.
+   */
   isRecord: (g) => g.v === 1 && Array.isArray(g.round_log) && Array.isArray(g.round_scores)
-    && CODES.has(g.rules_code) && Number.isInteger(g.rounds) && Number.isInteger(g.tricks),
+    && CODES.has(g.rules_code) && Number.isInteger(g.rounds) && Number.isInteger(g.tricks) && g.trumps_set === undefined,
 
   tiebreak: { rule: 'The tiebreak is the most curios over the game; if that is level too, the win is shared.', decided: 'Curios decided it' },
 
   /** What one record adds to the summary's sums. */
   sums: (g) => ({
-    curios: g.curios || 0, tricks: g.tricks || 0, pandaTricks: g.panda_tricks || 0, trumpsSet: g.trumps_set || 0,
+    curios: g.curios || 0, tricks: g.tricks || 0, pandaTricks: g.panda_tricks || 0,
     zero: g.zero_rounds || 0, sharedSuitRounds: g.shared_suit_rounds || 0, stockOutRounds: g.stock_out_rounds || 0, trumpTricks: g.trump_tricks || 0,
   }),
 
@@ -112,7 +114,7 @@ export const stats = {
     rules: [
       ['Rules', (r, h) => h.esc(h.codeLabel(r.code))], ['Games', (r) => r.games], ['Avg score per round', (r, h) => h.per(r.scoreSum, r.seatDeals)],
       ['Avg curios per player', (r, h) => h.per(r.sums.curios, r.seatGames)], ['Panda tricks', (r, h) => h.pct(r.sums.pandaTricks, r.sums.tricks)],
-      ['Trumps set', (r, h) => h.pct(r.sums.trumpsSet, r.deals)], ['Scored nothing', (r, h) => h.pct(r.sums.zero, r.seatDeals)],
+      ['Won by a trump', (r, h) => h.pct(r.sums.trumpTricks, r.sums.tricks)], ['Scored nothing', (r, h) => h.pct(r.sums.zero, r.seatDeals)],
       ['Level on top', (r, h) => h.pct(r.tied, r.games)], ['Curios decided', (r, h) => h.pct(r.tiebreak, r.games)], ['Shared win', (r, h) => h.pct(r.shared, r.games)],
     ],
   },

@@ -10,7 +10,7 @@
 //     hand    its cards
 //     counter the panda's face-up cards NOW (at a lead his reply card is still on it; at a follow his card has
 //             already left it and is trick.panda)
-//     trump   the trump suit (set at the end of the trick that sets it, so it is also the trump of this trick)
+//     trump   the trump suit of the round (fixed at the deal, so it is also the trump of this trick)
 //     suit    the seat's own suit (its first winning card's suit), or null: Medium's "mode" is set / unset
 //     params  the rules in force: pandaTrumps (RV1), curioValue (RV2), deckRanks (RV3)
 //     trick   null at a lead, else { ledSuit, plays: [{seat, card}], panda, seats }
@@ -22,7 +22,7 @@
 //
 //   LEAD   Never lead a card the panda's reply would beat, unless every card is like that. A card is "sure"
 //          when the panda's reply does not beat it, no unseen card of its suit is higher, and it cannot be
-//          ruffed (the suit is not "risky": trumps are set, it is not trumps, a rival has shown a void in it
+//          ruffed (the suit is not "risky": it is not trumps, a rival has shown a void in it
 //          and trumps are still unseen). With no suit yet, lead the lowest sure card of the suit held most of
 //          (a curio first), else play low in another suit. With a suit, lead the lowest sure card of it
 //          (a curio first), else a sure card that takes a curio, else play low in another suit.

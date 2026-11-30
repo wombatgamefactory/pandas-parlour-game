@@ -6,11 +6,11 @@ export const GAME_NAME = 'Panda\'s Parlour';
 /** kebab-case: repo name, storage keys, export file names, the analytics game_name. */
 export const GAME_SLUG = 'pandas-parlour';
 /** One short strap line for the landing page hero. */
-export const GAME_TAGLINE = 'Everyone\'s first win decides something.';
+export const GAME_TAGLINE = 'Your first win decides what you score.';
 /** Where the finished game is published (trailing slash). */
 export const PUBLISH_URL = 'https://www.wombatgamefactory.com/pandas-parlour-game/';
 /** The rule book the landing page and the How to play dialog link to (a file under rules/). */
-export const RULEBOOK_URL = 'rules/pandas-parlour-rule-book-v5.pdf';
+export const RULEBOOK_URL = 'rules/pandas-parlour-rule-book-v7.pdf';
 /** Footer line under the setup form. */
 export const FOOTER_VERSION = 'Prototype';
 

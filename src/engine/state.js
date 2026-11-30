@@ -19,9 +19,9 @@
 //   hands        [seat][cards], kept sorted in engine order (HIDDEN except the viewer's own)
 //   counter      the panda's face-up cards, in the order they arrived (R4.2; public)
 //   stock        the panda's face-down draw pile, index 0 = the top card (HIDDEN order; size public)
-//   trump        the trump suit, or null until the panda's first win (R4.6; public)
-//   trumpCard    the panda's first winning card, lying on the Trump card, or null (R4.6; public)
-//   trumpTrick   the trick number (1-based) that set trumps this round, or null
+//   trump        the trump suit of the round, fixed at the deal (R3.1 step 5, R4.6; public)
+//   trumpCard    the card on the counter that named trumps at the deal: the highest, the first turned of equals
+//                (R3.1 step 5; public). A record only: the card itself is on the counter or wherever play took it.
 //   suits        [seat] each seat's suit (from its first winning card) or null (R6.1; public)
 //   firstWins    [seat] the first winning card, face up, or null (R6.1; public)
 //   piles        [seat][cards] the other kept cards, face down (R6.2; contents HIDDEN, count public)
@@ -43,6 +43,7 @@
 import { resolveVariants, rulesCode, deriveParams } from './rules.js';
 import { makeRng, rngInt, shuffle } from './rng.js';
 import { fullDeck, sortCards } from './cards.js';
+import { trumpFromCounter } from './legality.js';
 
 const filled = (n, f) => Array.from({ length: n }, f);
 
@@ -56,8 +57,7 @@ export function emptyMeasures(n) {
     pandaTrumpWins: 0, // tricks the panda won with a trump (no card of the led suit)
     pandaSitOuts: 0, // tricks in which the panda played no card
     playerTrumpWins: 0, // tricks a player won with a trump when another suit was led
-    roundsWithTrumps: 0, // rounds in which trumps were set
-    trumpTrickSum: 0, // sum of the trick numbers that set trumps (mean = trumpTrickSum / roundsWithTrumps)
+    trumpTieRounds: 0, // rounds in which two or more cards on the counter tied for highest at the deal
     feedingLeads: 0, // leads the panda's reply beat (a higher card of the led suit, or a trump)
     feedingLeadsPandaWon: 0, // ... of which the panda then won the trick
     curios: 0, // curios taken
@@ -95,8 +95,9 @@ function checkDeal(deal, state) {
 /**
  * Deals round `state.roundNo` (R2.4, R2.6, R3): sets the dealer and first leader, gathers everything,
  * shuffles the deck, deals `handSize` to each seat, turns the next COUNTER_SIZE face up as the
- * counter and leaves the rest face down as the stock (top = first). One shuffle per round and nothing
- * else random (R3.4). Pushes a 'round-start' event when `events` is an array.
+ * counter and leaves the rest face down as the stock (top = first), then finds trumps: the suit of the
+ * highest card on the counter (step 5). One shuffle per round and nothing else random (R3.4). Pushes a
+ * 'round-start' and then a 'trumps-set' event when `events` is an array.
  */
 export function dealRound(state, events) {
   const { n, params } = state;
@@ -121,9 +122,10 @@ export function dealRound(state, events) {
   state.hands = hands.map((h) => sortCards(h));
   state.counter = counter;
   state.stock = stock;
-  state.trump = null; // step 5: the Trump card is empty
-  state.trumpCard = null;
-  state.trumpTrick = null;
+  const named = trumpFromCounter(counter); // step 5: the highest card on the counter names trumps for the round
+  state.trump = named ? named.suit : null;
+  state.trumpCard = named ? named.card : null;
+  if (named && named.tied.length) state.measures.trumpTieRounds++;
   state.suits = filled(n, () => null);
   state.firstWins = filled(n, () => null);
   state.piles = filled(n, () => []);
@@ -140,6 +142,8 @@ export function dealRound(state, events) {
       type: 'round-start', roundNo: r, roundsPerGame: params.roundsPerGame, dealer: state.dealer, leader: state.leader,
       handSize: k, counter: [...state.counter], stockCount: state.stock.length,
     });
+    // suit: trumps for the round; card: the card on the counter that named them; tied: the other cards on the counter of its number
+    if (named) events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, tied: [...named.tied] });
   }
 }
 
@@ -192,7 +196,6 @@ export function startGame(opts = {}) {
     stock: [],
     trump: null,
     trumpCard: null,
-    trumpTrick: null,
     suits: filled(n, () => null),
     firstWins: filled(n, () => null),
     piles: filled(n, () => []),

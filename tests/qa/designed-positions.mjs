@@ -4,9 +4,9 @@
 //   node tests/qa/designed-positions.mjs [--shots=<folder>] [--scan=4000] [--only=<tag>]
 //
 // 1. SCAN: all-bot Easy games are played headlessly (seeds 1 up) and each rare position is noted with its seed, round and
-//    trick: the panda's first win on the last trick; a player over-trumping the panda; a first win by trumping; a winner
+//    trick: the panda trumping and winning the first trick; a player over-trumping the panda; a first win by trumping; a winner
 //    who keeps nothing; a curio of the winner's own suit; two seats sharing a suit; the stock running out; the counter
-//    emptying; a round where the panda never wins (no trumps); a game decided by the curio tiebreak; a game still shared.
+//    emptying; a deal where two cards tie for the highest on the counter; a game decided by the curio tiebreak; a game still shared.
 //    (The scan reads the engine's events. It only chooses seeds: the page is judged by tests/qa/qa-lib.mjs.)
 // 2. REPLAY: each seed is played in the page at full speed with the independent rules check, which must see the same
 //    position (its own tag), and then again slowly, with a screenshot at the moment the position is on the table.
@@ -28,7 +28,7 @@ const suitOf = (c) => c.split('-')[0];
 
 // ---------- 1. scan ----------
 const found = {}; // tag -> { seed, n, round (1-based), trick (1-based) | null }
-const WANT = ['panda-first-win-on-last-trick', 'player-over-trumps-panda', 'first-win-by-trumping', 'winner-keeps-nothing', 'curio-of-own-suit', 'two-seats-share-a-suit', 'stock-ran-out', 'counter-empties', 'round-with-no-trumps', 'game-decided-by-curio-tiebreak', 'game-shared-win'];
+const WANT = ['panda-trumps-first-trick', 'player-over-trumps-panda', 'first-win-by-trumping', 'winner-keeps-nothing', 'curio-of-own-suit', 'two-seats-share-a-suit', 'stock-ran-out', 'counter-empties', 'trumps-tie-at-the-deal', 'game-decided-by-curio-tiebreak', 'game-shared-win'];
 function scanGame(seed, n) {
   const ctl = createController({ seats: Array.from({ length: n }, () => ({ type: 'easy' })), seed, rules: {} });
   let ledSuit = null; let pandaCard = null; let trumpAtStart = null; let trickNo = 0; let roundNo = 0;
@@ -38,12 +38,12 @@ function scanGame(seed, n) {
   const handle = (events) => {
     for (const ev of events) {
       if (ev.type === 'round-start') { roundNo = ev.roundNo + 1; curTrump = null; curSuits = []; }
-      if (ev.type === 'trumps-set') curTrump = ev.suit;
+      if (ev.type === 'trumps-set') { curTrump = ev.suit; if (ev.tied.length) mark('trumps-tie-at-the-deal', ev.roundNo + 1, 1); }
       if (ev.type === 'suit-set') curSuits[ev.seat] = ev.suit;
       if (ev.type === 'card-played' && ev.asLeader) { ledSuit = ev.ledSuit; pandaCard = null; trumpAtStart = curTrump; trickNo = ev.trickNo; }
       if (ev.type === 'panda-plays') pandaCard = ev.card;
       if (ev.type === 'trick-won') {
-        if (ev.winner === -1 && trumpAtStart === null && ev.last) mark('panda-first-win-on-last-trick', roundNo, trickNo);
+        if (ev.winner === -1 && trickNo === 1 && pandaCard && suitOf(pandaCard) !== ledSuit) mark('panda-trumps-first-trick', roundNo, trickNo);
         if (ev.winner >= 0 && pandaCard && suitOf(pandaCard) === trumpAtStart && suitOf(pandaCard) !== ledSuit && suitOf(ev.card) === trumpAtStart) mark('player-over-trumps-panda', roundNo, trickNo);
       }
       if (ev.type === 'suit-set' && ev.suit !== ledSuit) mark('first-win-by-trumping', roundNo, trickNo);
@@ -55,7 +55,6 @@ function scanGame(seed, n) {
         if (new Set(suits).size !== suits.length) mark('two-seats-share-a-suit', ev.roundNo + 1, null);
         if (rec.measures.stockOutTrick) mark('stock-ran-out', ev.roundNo + 1, rec.measures.stockOutTrick);
         if (rec.measures.counterEmptyTrick) mark('counter-empties', ev.roundNo + 1, rec.measures.counterEmptyTrick);
-        if (!rec.trump) mark('round-with-no-trumps', ev.roundNo + 1, null);
       }
       if (ev.type === 'game-end') {
         if (ev.tiebreakUsed && !ev.shared) mark('game-decided-by-curio-tiebreak', null, null);
@@ -78,7 +77,7 @@ const missing = WANT.filter((t) => !found[t]);
 for (const t of WANT) console.log(`  ${found[t] ? 'found  ' : 'MISSING'} ${t}${found[t] ? `: seed ${found[t].seed}, ${found[t].n} players${found[t].round ? `, round ${found[t].round}` : ''}${found[t].trick ? `, trick ${found[t].trick}` : ''}` : ''}`);
 
 // ---------- 2. replay in the page ----------
-const ORACLE_TAG = { 'panda-first-win-on-last-trick': 'panda-first-win-on-last-trick', 'player-over-trumps-panda': 'player-over-trumps-panda-trump', 'first-win-by-trumping': 'first-win-by-trumping', 'winner-keeps-nothing': 'winner-keeps-nothing', 'curio-of-own-suit': 'curio-of-own-suit', 'two-seats-share-a-suit': 'two-seats-share-a-suit', 'stock-ran-out': 'stock-ran-out', 'counter-empties': 'counter-empty-panda-sits-out', 'round-with-no-trumps': 'round-with-no-trumps', 'game-decided-by-curio-tiebreak': 'game-decided-by-curio-tiebreak', 'game-shared-win': 'game-shared-win' };
+const ORACLE_TAG = { 'panda-trumps-first-trick': 'panda-trumps-first-trick', 'player-over-trumps-panda': 'player-over-trumps-panda-trump', 'first-win-by-trumping': 'first-win-by-trumping', 'winner-keeps-nothing': 'winner-keeps-nothing', 'curio-of-own-suit': 'curio-of-own-suit', 'two-seats-share-a-suit': 'two-seats-share-a-suit', 'stock-ran-out': 'stock-ran-out', 'counter-empties': 'counter-empty-panda-sits-out', 'trumps-tie-at-the-deal': 'trumps-tie-at-the-deal', 'game-decided-by-curio-tiebreak': 'game-decided-by-curio-tiebreak', 'game-shared-win': 'game-shared-win' };
 const chromium = await loadPlaywright();
 if (!chromium) { console.log('designed-positions: Playwright not found'); process.exit(1); }
 const browser = await chromium.launch();

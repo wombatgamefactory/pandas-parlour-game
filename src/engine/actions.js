@@ -14,7 +14,6 @@
 //   panda-plays        his card, after a lead (R4.3, R4.4)   | panda-sits-out (R4.4, R4.5)
 //   ... the followers' card-played events ...
 //   trick-won          winner (seat, or -1 = the panda), winning card, next leader (R5.5, R4.8, R5.8)
-//   trumps-set         his first win: suit and the card now on the Trump card (R4.6)
 //   suit-set           a seat's first win: its suit and first winning card (R6.1)
 //   kept               the cards of the winner's suit the winner keeps, possibly none (R6.2)
 //   curio-taken        the winner takes the panda's card (R6.3)
@@ -22,11 +21,13 @@
 //   restock            the top of the stock turned onto the counter (R4.9)  | no-restock (reason)
 //   round-end          the round record (R7)
 //   round-start        the next deal (R2.6, R3)               | game-end (the result, R8)
+//   trumps-set         straight after round-start: the round's trump suit and the card on the counter that named it
+//                      (R3.1 step 5; state.js dealRound)
 //
 // A completed trick record (state.tricks, roundLog[r].tricks) is:
 //   { n, leader, seats, ledSuit, plays: [{ seat, card }], panda, pandaSatOut, pandaReason, fed,
 //     trumpAtStart, winner, winningCard, byPanda, byTrump, bestSeat, nextLeader,
-//     setsTrumps, suitSet (seat or null), kept: [cards], keptBy (seat or null), curio, toBackRoom: [cards],
+//     suitSet (seat or null), kept: [cards], keptBy (seat or null), curio, toBackRoom: [cards],
 //     restock (card or null), noRestock (reason or null), stockAfter, counterAfter: [cards], last }
 
 import { cardSuit } from './cards.js';
@@ -130,7 +131,7 @@ function resolveTrick(state, events) {
     panda: t.panda, pandaSatOut: t.pandaSatOut, pandaReason: t.pandaReason, fed: t.fed, trumpAtStart: t.trumpAtStart,
     winner: win.winner, winningCard: win.card, byPanda: win.byPanda, byTrump: win.byTrump, bestSeat: win.bestSeat,
     nextLeader: win.byPanda ? win.bestSeat : win.winner, // R4.8, R5.8
-    setsTrumps: false, suitSet: null, kept: [], keptBy: null, curio: null, toBackRoom: [],
+    suitSet: null, kept: [], keptBy: null, curio: null, toBackRoom: [],
     restock: null, noRestock: null, stockAfter: 0, counterAfter: [], last,
   };
   m.tricks++;
@@ -145,17 +146,7 @@ function resolveTrick(state, events) {
     m.pandaTricks++;
     if (win.byTrump) m.pandaTrumpWins++;
     if (t.fed) m.feedingLeadsPandaWon++;
-    if (state.trump === null) {
-      // R4.6: his first win. His card goes on the Trump card; its suit is trumps; the rest to the back room.
-      state.trump = cardSuit(t.panda);
-      state.trumpCard = t.panda;
-      state.trumpTrick = t.n;
-      rec.setsTrumps = true;
-      toBack.push(...playerCards);
-      if (events) events.push({ type: 'trumps-set', roundNo: r, trickNo: t.n, suit: state.trump, card: t.panda });
-    } else {
-      toBack.push(...playerCards, t.panda); // R4.7: the whole trick, his card too
-    }
+    toBack.push(...playerCards, t.panda); // R4.7: the whole trick, his card too; his wins set nothing (R4.6)
   } else {
     const w = win.winner;
     m.tricksWon[w]++;
@@ -226,7 +217,6 @@ function roundMeasures(state, rk) {
     pandaTricks: tr.filter((t) => t.byPanda).length,
     pandaTrumpWins: tr.filter((t) => t.byPanda && t.byTrump).length,
     pandaSitOuts: tr.filter((t) => t.pandaSatOut).length,
-    trumpTrick: state.trumpTrick,
     feedingLeads: tr.filter((t) => t.fed).length,
     feedingLeadsPandaWon: tr.filter((t) => t.fed && t.byPanda).length,
     curios: rk.seats.reduce((a, s) => a + s.curioCount, 0),
@@ -262,7 +252,6 @@ function endRound(state, events) {
   };
   for (let s = 0; s < n; s++) { state.totals[s] += rk.scores[s]; state.curioTotals[s] += rec.curioCounts[s]; }
   m.rounds++;
-  if (rm.trumpTrick !== null) { m.roundsWithTrumps++; m.trumpTrickSum += rm.trumpTrick; }
   if (rm.stockOutTrick !== null) m.stockOutRounds++;
   if (rm.counterEmptyTrick !== null) m.counterEmptyRounds++;
   m.zeroScoreSeatRounds += rm.zeroScoreSeats;

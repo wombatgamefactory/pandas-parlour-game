@@ -117,7 +117,11 @@ const n0 = (v) => v || 0;
   const page = await newPage();
   await setup(page, { names: ['West'] });
   await page.waitForSelector('.hand .card.is-legal');
-  check('4p: four seats, the counter with four slots, the stock, the Trump card (empty) and the back room', (await page.locator('.seat').count()) === 4 && (await page.locator('.counter > li').count()) === 4 && (await page.locator('.pile--stock').count()) === 1 && (await page.getAttribute('.pile--trump', 'data-trump')) === 'none' && (await page.locator('.pile--back').count()) === 1);
+  const trumpNow = await page.getAttribute('.pile--trump', 'data-trump');
+  check('4p: four seats, the counter with four slots, the stock, the round\'s Trump card and the back room', (await page.locator('.seat').count()) === 4 && (await page.locator('.counter > li').count()) === 4 && (await page.locator('.pile--stock').count()) === 1 && ['teapot', 'umbrella', 'watch', 'pen'].includes(trumpNow) && (await page.locator('.pile--back').count()) === 1);
+  check('4p: trumps are on the table from the first lead: the Trump card of the suit, the card that decided it (on the counter, the highest there) and the line in the log', (await page.locator(`.pile--trump img[data-asset="card-trump-${trumpNow}"]`).count()) === 1
+    && (await page.evaluate(() => { const from = document.getElementById('trumpfrom').dataset.trumpFrom; const cs = [...document.querySelectorAll('.counter__card')].map((e) => e.dataset.counter); const r = (c) => Number(c.split('-')[1]); return cs.includes(from) && cs.every((c) => r(c) <= r(from)) && from.startsWith(document.querySelector('.pile--trump').dataset.trump); }))
+    && /are trumps for this round\./.test(await page.locator('.log__list').innerText()) && /Trumps:/.test(await page.locator('#trumpline').innerText()));
   check('4p: the stock holds 4 cards after the deal and the back room none', (await page.getAttribute('#stockcount', 'data-stock')) === '4' && (await page.getAttribute('#backcount', 'data-backroom')) === '0');
   check('4p: ten cards in the hand', (await page.locator('.hand .card').count()) === 10);
   {
@@ -211,7 +215,7 @@ for (const [label, rules, trumps] of [['the panda never trumps', { PANDA_TRUMPS:
         if (st && window.__stages[window.__stages.length - 1] !== st) {
           window.__stages.push(st);
           const txt = (sel) => (document.querySelector(sel) || {}).textContent || '';
-          if (!window.__snap[st]) window.__snap[st] = { msg: txt('#trick-msg'), why: txt('#trick-why'), steps: [...document.querySelectorAll('#steps .step')].map((e) => e.textContent), pandaCard: !!document.querySelector('.tplay--panda .cardimg'), pandaOut: !!document.querySelector('.tplay--panda.is-out'), ghost: !!document.querySelector('.counter__ghost'), trumpOn: !!document.querySelector('.trumpcard__on'), trick: document.querySelectorAll('.tplays .tplay__card').length, winners: document.querySelectorAll('.tplay.is-winner').length, backroom: (document.getElementById('backcount') || {}).textContent || '', suits: document.querySelectorAll('.schip--suit[data-suit]').length };
+          if (!window.__snap[st]) window.__snap[st] = { msg: txt('#trick-msg'), why: txt('#trick-why'), steps: [...document.querySelectorAll('#steps .step')].map((e) => e.textContent), pandaCard: !!document.querySelector('.tplay--panda .cardimg'), pandaOut: !!document.querySelector('.tplay--panda.is-out'), ghost: !!document.querySelector('.counter__ghost'), trick: document.querySelectorAll('.tplays .tplay__card').length, winners: document.querySelectorAll('.tplay.is-winner').length, backroom: (document.getElementById('backcount') || {}).textContent || '', suits: document.querySelectorAll('.schip--suit[data-suit]').length };
         }
       }).observe(document.body, { childList: true, subtree: true });
     });
@@ -219,7 +223,7 @@ for (const [label, rules, trumps] of [['the panda never trumps', { PANDA_TRUMPS:
   await setup(page, { players: 4, q: 'seed=11', delay: 400 });
   await page.waitForSelector('.hand .card.is-legal');
   await page.locator('.hand .card.is-legal').first().click();
-  const need = ['panda-plays', 'decided', 'resolve', 'trumps-set', 'suit-set', 'kept', 'back-room', 'restock'];
+  const need = ['panda-plays', 'decided', 'resolve', 'suit-set', 'kept', 'back-room', 'restock'];
   const t0 = Date.now();
   while (Date.now() - t0 < 90000 && !(await page.evaluate((n) => n.every((k) => window.__stages.includes(k) || (k === 'panda-plays' && window.__stages.includes('panda-sits-out'))), need))) {
     const legal = page.locator('.hand .card.is-legal');
@@ -234,8 +238,7 @@ for (const [label, rules, trumps] of [['the panda never trumps', { PANDA_TRUMPS:
   check('staged trick: at the panda\'s beat his card is in the trick and his place on the counter is left as "played"', !pp || (pp.pandaCard && pp.ghost), JSON.stringify(pp));
   const dec = snap.decided;
   check('staged trick: the decided beat names the winner and why', dec && /wins with/.test(dec.msg) && /is the highest/.test(dec.why) && dec.winners >= 1, JSON.stringify(dec));
-  const tr = snap['trumps-set'];
-  check('staged trick: the trumps-set beat lays the card on the Trump card and says so under the trick', tr && tr.trumpOn && tr.steps.some((x) => /goes on the Trump card/.test(x)), JSON.stringify(tr));
+  check('staged trick: no step after a trick ever sets trumps (they were fixed at the deal)', Object.values(snap).every((x) => !x.steps.some((y) => /are trumps|Trump card/.test(y))), JSON.stringify(Object.keys(snap)));
   const ss = snap['suit-set'];
   check('staged trick: a first win puts the suit on the seat with the card face up and says so', ss && ss.suits >= 1 && ss.steps.some((x) => /for the first time/.test(x)), JSON.stringify(ss));
   const kp = snap.kept; const br = snap['back-room'];

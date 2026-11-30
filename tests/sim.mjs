@@ -26,7 +26,7 @@
 //   cv (points a curio is worth in this game),
 //   h: one entry per round, every figure PER ROUND:
 //      s scores, k kept cards, c curios, tw tricks won by seat, tp tricks played,
-//      tt tricks won by a trump, pt tricks the panda won, ts trick that set trumps or null,
+//      tt tricks won by a trump, pt tricks the panda won, tr the round's trump suit as one letter (u w p t),
 //      L first leader, pw panda wins by playing a trump, so tricks he sat out,
 //      ld leads by seat, fe leads by seat that his reply beat, fl total leads his reply beat, fw of those he kept,
 //      su suit by seat as one letter (u w p t, '-' = none yet), sh two seats share a suit (0/1),
@@ -143,7 +143,7 @@ export function recordGame(g, levels) {
       for (const t of h.tricks) { ld[t.leader]++; if (t.fed) fe[t.leader]++; }
       return {
         s: h.scores, k: h.seats.map((x) => x.kept), c: h.curioCounts, tw: h.scores.map((_, s) => h.tricks.filter((t) => t.winner === s).length),
-        tp: h.tricks.length, tt: h.tricks.filter((t) => t.byTrump).length, pt: m.pandaTricks, ts: m.trumpTrick,
+        tp: h.tricks.length, tt: h.tricks.filter((t) => t.byTrump).length, pt: m.pandaTricks, tr: h.trump ? h.trump[0] : '-',
         L: h.firstLeader, pw: m.pandaTrumpWins, so: m.pandaSitOuts, ld, fe, fl: m.feedingLeads, fw: m.feedingLeadsPandaWon,
         su: h.seats.map((x) => (x.suit ? x.suit[0] : '-')).join(''), sh: m.sharedSuit ? 1 : 0,
         sk: m.stockOutTrick, rd: m.restocksDenied, ce: m.counterEmptyTrick, st: settledTrick(h, cv, sv),

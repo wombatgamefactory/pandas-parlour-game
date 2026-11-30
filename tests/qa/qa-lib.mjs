@@ -73,13 +73,15 @@ export const OBSERVER = () => {
       stage: centre ? centre.dataset.stage : null,
       status: txt(q('.status__line')), prompt: txt(q('#prompt')),
       counter: qa('.counter__card').map((e) => e.dataset.counter),
+      counterTurned: qa('.counter__card').sort((a, b) => Number(a.dataset.turned) - Number(b.dataset.turned)).map((e) => e.dataset.counter),
       counterFor: qa('.counter__card').map((e) => ({ card: e.dataset.counter, label: (e.querySelector('.counter__for[aria-label]') || { getAttribute: () => null }).getAttribute('aria-label') })),
       ring: qa('.counter__card.is-reply').map((e) => e.dataset.counter),
       reply: txt(q('#reply')), sitnote: txt(q('#sitnote')),
       stock: q('#stockcount') ? Number(q('#stockcount').dataset.stock) : null,
       back: q('#backcount') ? Number(q('#backcount').dataset.backroom) : null,
       trump: q('.pile--trump') ? q('.pile--trump').dataset.trump : null,
-      trumpCard: cardOf(q('.pile--trump .trumpcard__on')),
+      trumpFrom: (q('#trumpfrom') || { dataset: {} }).dataset.trumpFrom || null,
+      trumpAsset: (q('.pile--trump img[data-asset]') || { dataset: {} }).dataset.asset || null,
       trumpNote: txt(q('#trumpnote')),
       title: txt(q('.trick__title')), msg: txt(q('#trick-msg')), why: txt(q('#trick-why')),
       steps: qa('#steps .step').map((e) => e.textContent.trim()),
@@ -132,7 +134,13 @@ export const rankOf = (c) => Number(c.split('-')[1]);
 export const cardLabel = (c) => `${SUIT_ONE[suitOf(c)]} ${rankOf(c)}`;
 const ALL = ['teapot', 'umbrella', 'watch', 'pen'].flatMap((s) => Array.from({ length: 12 }, (_, i) => `${s}-${i + 1}`));
 
-/** The panda's card for a lead of `led`: highest of the led suit; else (trumps set, he may trump) highest trump; else null. */
+/** Trumps at the deal: the suit of the highest card on the counter; of equals, the first turned. `turned` is the counter in the order turned. */
+export function trumpsAtDeal(turned) {
+  const top = Math.max(...turned.map(rankOf));
+  const tied = turned.filter((c) => rankOf(c) === top);
+  return { card: tied[0], suit: suitOf(tied[0]), tie: tied.length > 1 };
+}
+/** The panda's card for a lead of `led`: highest of the led suit; else (he may trump) highest trump; else null. */
 export function pandaPlays(counter, led, trump, pandaMayTrump) {
   const best = (suit) => counter.filter((c) => suitOf(c) === suit).sort((a, b) => (PLANT === 'panda-lowest' ? rankOf(a) - rankOf(b) : rankOf(b) - rankOf(a)))[0] || null;
   return best(led) || (trump && pandaMayTrump ? best(trump) : null);
@@ -170,7 +178,10 @@ export class Oracle {
     this.trickNo = 0;
     this.counter = [...s.counter];
     this.stock = s.stock;
-    this.trump = null; this.trumpCard = null; this.back = 0;
+    // trumps are fixed now, by the highest card on the counter (the first turned of equals), and never change in the round
+    const named = trumpsAtDeal(s.counterTurned && s.counterTurned.length ? s.counterTurned : s.counter);
+    this.trump = named.suit; this.trumpCard = named.card; this.back = 0;
+    if (named.tie) this.tag('trumps-tie-at-the-deal');
     this.suit = Array(n).fill(null); this.first = Array(n).fill(null); this.kept = Array(n).fill(0); this.curios = Array.from({ length: n }, () => []);
     this.seen = new Set(this.counter);
     this.playedAll = new Set();
@@ -186,7 +197,10 @@ export class Oracle {
     if (this.counter.length !== 4 || new Set(this.counter).size !== 4) this.bad('the counter is not four different cards', this.counter.join(','));
     if (this.stock !== 48 - 4 - n * this.hand) this.bad('wrong stock size at the deal', `${this.stock}, expected ${48 - 4 - n * this.hand}`);
     for (const x of s.seats) if (x.cards !== this.hand) this.bad('wrong hand size at the deal', `seat ${x.seat} has ${x.cards}, expected ${this.hand}`);
-    if (s.back !== 0 || s.trump !== 'none' || s.trumpCard) this.bad('the table is not clean at the deal', `back ${s.back} trump ${s.trump}`);
+    if (s.back !== 0) this.bad('the table is not clean at the deal', `back ${s.back}`);
+    // the frame of the deal itself may not show trumps yet; any other first sight of the round must show the right ones
+    if (s.trump !== 'none' && s.trump !== this.trump) this.bad('the wrong trumps at the deal', `${s.trump} v ${this.trump} (counter in the order turned: ${(s.counterTurned || []).map(cardLabel).join('/')})`);
+    if (s.trump === 'none' && s.stage !== 'deal') this.bad('no trumps on the table at the deal');
     if (s.seats.some((x) => x.suit || x.first || x.kept || x.curios.length)) this.bad('a seat holds something at the deal');
     this.dealt = true;
   }
@@ -229,23 +243,19 @@ export class Oracle {
     if (this.hand - t !== s.seats[0].cards || s.seats.some((x) => x.cards !== this.hand - t)) this.bad('a seat does not hold the right number of cards after the trick', s.seats.map((x) => x.cards).join(','));
     // tags for the designed positions
     const isLast = t === this.hand;
-    if (winner.seat === -1 && trumpStart === null && isLast) this.tag('panda-first-win-on-last-trick');
-    if (winner.seat === -1 && trumpStart === null) this.tag('panda-sets-trumps');
+    if (winner.seat === -1 && t === 1 && suitOf(winner.card) !== led) this.tag('panda-trumps-first-trick');
+    if (winner.seat === -1 && pandaCard === this.trumpCard) this.tag('panda-wins-with-the-card-that-named-trumps');
     if (winner.seat >= 0 && pandaCard && suitOf(pandaCard) === trumpStart && suitOf(pandaCard) !== led) this.tag('player-over-trumps-panda-trump');
     if (winner.seat >= 0 && trumpStart && suitOf(winner.card) === trumpStart && suitOf(winner.card) !== led) this.tag('player-trumps-in');
     if (!pandaCard && this.counter.length === 0) this.tag('counter-empty-panda-sits-out');
     if (!pandaCard && this.counter.length > 0) this.tag('panda-sits-out-with-counter');
-    if (winner.seat === -1 && trumpStart !== null) this.tag('panda-later-win-all-to-back-room');
+    if (winner.seat === -1) this.tag('panda-win-all-to-back-room');
     // consequences
     const consequences = { winner: winner.seat, led, trumpStart, pandaCard, isLast, plays };
     let backAdd = 0; let keptNow = 0;
     this.nextLeader = null;
     if (winner.seat === -1) {
-      if (this.trump === null) {
-        if (suitOf(pandaCard) !== led) this.bad('the panda set trumps with a card that is not the led suit');
-        this.trump = suitOf(pandaCard); this.trumpCard = pandaCard;
-        backAdd = plays.length;
-      } else backAdd = plays.length + 1;
+      backAdd = plays.length + 1; // the whole trick, his own card too; his win sets nothing
       this.nextLeader = bestPlayer.seat;
     } else {
       const w = winner.seat;
@@ -302,7 +312,8 @@ export class Oracle {
     if (s.stock !== this.stock) this.bad('the stock count is wrong', `${s.stock} v ${this.stock}`);
     if (s.back !== this.back) this.bad('the back-room count is wrong', `${s.back} v ${this.back}`);
     if ((s.trump === 'none' ? null : s.trump) !== this.trump) this.bad('the trump suit is wrong', `${s.trump} v ${this.trump}`);
-    if ((s.trumpCard || null) !== this.trumpCard) this.bad('the Trump card holds the wrong card', `${s.trumpCard} v ${this.trumpCard}`);
+    if ((s.trumpFrom || null) !== this.trumpCard) this.bad('the Trump card names the wrong deciding card', `${s.trumpFrom} v ${this.trumpCard}`);
+    if (s.trumpAsset !== `card-trump-${this.trump}`) this.bad('the wrong Trump card is on the table', `${s.trumpAsset} v card-trump-${this.trump}`);
     for (const x of s.seats) {
       const q = x.seat;
       if ((x.suit || null) !== this.suit[q]) this.bad('a seat\'s suit is wrong', `${this.names[q]}: ${x.suit} v ${this.suit[q]}`);
@@ -314,17 +325,16 @@ export class Oracle {
     }
     // the 48 cards are all somewhere (no trick is in progress at a settled table)
     const keptAll = this.kept.reduce((a, b) => a + b, 0) + this.curios.reduce((a, c) => a + c.length, 0);
-    const total = s.counter.length + s.stock + (s.trumpCard ? 1 : 0) + s.back + s.seats.reduce((a, x) => a + x.kept + x.curios.length + x.cards, 0);
-    if (total !== 48) this.bad('the 48 cards do not add up on the page', `${total}: counter ${s.counter.length} stock ${s.stock} Trump card ${s.trumpCard ? 1 : 0} back ${s.back} kept+curios ${keptAll} hands ${s.seats.reduce((a, x) => a + x.cards, 0)}`);
+    const total = s.counter.length + s.stock + s.back + s.seats.reduce((a, x) => a + x.kept + x.curios.length + x.cards, 0);
+    if (total !== 48) this.bad('the 48 cards do not add up on the page', `${total}: counter ${s.counter.length} stock ${s.stock} back ${s.back} kept+curios ${keptAll} hands ${s.seats.reduce((a, x) => a + x.cards, 0)}`);
     // who is to act
     if (this.trickNo < this.hand) {
       const turn = s.seats.findIndex((x) => x.turn);
       const playedInTrick = s.plays.length;
       if ((frame || playedInTrick === 0) && turn !== this.leader) this.bad('the wrong seat is to lead', `to act ${turn} v ${this.leader}`);
     }
-    if (this.trump && s.trumpNote && !new RegExp(SUIT_WORD[this.trump]).test(s.trumpNote)) this.bad('the Trump card does not name the trump suit', s.trumpNote);
-    if (!this.trump && s.trumpNote && !/no trumps yet/.test(s.trumpNote)) this.bad('the Trump card should say there are no trumps yet', s.trumpNote);
-    const wantStatus = this.trump ? `Trumps: ${SUIT_WORD[this.trump]}` : 'No trumps yet';
+    if (!s.trumpNote || !new RegExp(SUIT_WORD[this.trump]).test(s.trumpNote)) this.bad('the Trump card does not name the trump suit', s.trumpNote);
+    const wantStatus = `Trumps: ${SUIT_WORD[this.trump]}`;
     if (s.status && !s.status.includes(wantStatus.replace(/\s+/g, ' '))) this.bad('the status line names the wrong trumps', `"${s.status}" v ${wantStatus}`);
   }
 
@@ -335,8 +345,6 @@ export class Oracle {
     const r = s.reck;
     if (!r) return;
     const scores = this.kept.map((k, q) => k + this.curio * this.curios[q].length);
-    const noTrumps = this.trump === null;
-    if (noTrumps) this.tag('round-with-no-trumps');
     const suits = this.suit.filter(Boolean);
     if (new Set(suits).size !== suits.length) this.tag('two-seats-share-a-suit');
     if (this.suit.some((x) => x === null)) this.tag('a-seat-has-no-suit');
@@ -351,7 +359,7 @@ export class Oracle {
       const wantSuit = this.suit[q] ? SUIT_WORD[this.suit[q]] : null;
       if (wantSuit ? row.suit !== wantSuit : !/no suit/.test(row.suit || '')) this.bad('the count names the wrong suit', `${row.name}: ${row.suit} v ${wantSuit}`);
     });
-    if (r.note && !(noTrumps ? /never won: no trumps/.test(r.note) : r.note.includes(`Trumps were ${SUIT_WORD[this.trump]}`))) this.bad('the count says the wrong thing about trumps', r.note);
+    if (r.note && !r.note.includes(`Trumps were ${SUIT_WORD[this.trump]}, from the ${cardLabel(this.trumpCard)} on the counter at the deal`)) this.bad('the count says the wrong thing about trumps', r.note);
     if (r.left) {
       const want = `${this.stock === 1 ? '1 card' : `${this.stock} cards`} left in the stock and ${this.back === 1 ? '1 card' : `${this.back} cards`} in the back room`;
       if (!r.left.includes(want)) this.bad('the count gives the wrong stock and back-room figures', `"${r.left}" v "${want}"`);
@@ -499,7 +507,7 @@ export class Oracle {
       if (!this.doneTricks.has(key)) { this.flush(); this.doneTricks.add(key); this.decideTrick(s, round, trick1); }
       return;
     }
-    if (this.pending && ['resolve', 'trumps-set', 'suit-set', 'kept', 'curio-taken', 'back-room', 'restock', 'no-restock'].includes(s.stage) && s.busy === '1') { this.lastConseq = s; return; }
+    if (this.pending && ['resolve', 'suit-set', 'kept', 'curio-taken', 'back-room', 'restock', 'no-restock'].includes(s.stage) && s.busy === '1') { this.lastConseq = s; return; }
     // frames between the decision and the settled table, and the settled table itself
     if (s.stage === 'idle' && s.busy !== '1') {
       if (s.plays.length === 0 && !(s.panda && !s.panda.empty)) { this.flush(); this.settle(s); }

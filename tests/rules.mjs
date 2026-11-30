@@ -9,7 +9,7 @@
 import {
   startGame, createGame, applyAction, getValidActions, getPlayBlockReason, getActionBlockReason, trickWinner, gameResult,
   viewFor, legalActionsFromView, shownVoids, unknownCards, seenCards, determinise, dealRespectingVoids,
-  pandaReply, pandaReplyFor, feedsPanda, cardKey,
+  pandaReply, pandaReplyFor, feedsPanda, cardKey, trumpFromCounter, cardSuit, cardValue,
   makeRng, rngNext, rngInt, shuffle, deriveSeed, forkRng, hashSeed,
   fullDeck, sortCards, cardName, listCardNames, isCard, cardFace, cardInt,
   VARIANTS, DEFAULT_RULES, CONSTANTS, SUITS, resolveVariants, rulesCode, deriveParams, describeEvent,
@@ -87,7 +87,9 @@ for (const n of [2, 3, 4]) {
   const P = g.params;
   check(`R3.1 ${n}p: ${P.handSize} each, 4 on the counter, the rest (${P.stockSize}) in the stock`, g.hands.every((h) => h.length === P.handSize) && g.counter.length === 4 && g.stock.length === P.stockSize && P.stockSize === 48 - n * P.handSize - 4);
   check(`R1.6/R3.1 ${n}p: every card of the 48 is used, once`, conservation(g).ok && g.backRoom.length === 0);
-  check(`R3.1 ${n}p: the Trump card is empty, nobody has a suit, the left of the dealer leads`, g.trump === null && g.trumpCard === null && g.suits.every((s) => s === null) && g.toAct === (g.dealer + 1) % n);
+  check(`R3.1 ${n}p: nobody has a suit, the left of the dealer leads`, g.suits.every((s) => s === null) && g.toAct === (g.dealer + 1) % n);
+  check(`R3.1 step 5 ${n}p: trumps are fixed at the deal: the suit of the highest card on the counter`, g.trump !== null && g.counter.includes(g.trumpCard) && cardSuit(g.trumpCard) === g.trump
+    && g.counter.every((c) => cardValue(c) <= cardValue(g.trumpCard)) && same(trumpFromCounter(g.counter).card, g.trumpCard));
   check(`R1.4 ${n}p: hands are sorted`, g.hands.every((h) => same(h, sortCards(h))));
 }
 {
@@ -98,15 +100,31 @@ for (const n of [2, 3, 4]) {
   const d = { hands: [fullDeck().slice(0, 14), fullDeck().slice(14, 28)], counter: fullDeck().slice(28, 32), stock: fullDeck().slice(32) };
   const fx = createGame({ seed: 1, players: 2, deals: [d] });
   check('R3.3: a fixed deal is used as given (stock order kept, top first)', same(fx.stock, d.stock) && same(fx.counter, d.counter));
+  // R3.1 step 5: the highest card on the counter names trumps; of equals, the first turned (furthest left on a table).
+  check('R3.1 step 5: the highest card on the counter names trumps', same(trumpFromCounter(cards('U2 W12 U3 T9')), { card: 'watch-12', suit: 'watch', tied: [] }));
+  check('R3.1 step 5: two or more of the highest number: the first turned decides, and the others are reported', same(trumpFromCounter(cards('P9 W9 U3 T9')), { card: 'pen-9', suit: 'pen', tied: cards('W9 T9') })
+    && trumpFromCounter(cards('U3 T11 P11 W4')).suit === 'teapot' && trumpFromCounter([]) === null);
+  {
+    const deck = fullDeck();
+    const pick = (list) => { const set = new Set(list); return deck.filter((c) => !set.has(c)); };
+    const counter = cards('U3 T11 P11 W4');
+    const rest = pick(counter);
+    const dd = { hands: [rest.slice(0, 14), rest.slice(14, 28)], counter, stock: rest.slice(28) };
+    const { state: tg, events: tev } = startGame({ seed: 1, players: 2, deals: [dd] });
+    const ts = tev.find((e) => e.type === 'trumps-set');
+    check('R3.1 step 5: a fixed deal: Teapot 11 and Pen 11 tie, Teapot 11 was turned first, Teapots are trumps', tg.trump === 'teapot' && tg.trumpCard === 'teapot-11' && tg.measures.trumpTieRounds === 1);
+    check('R3.1 step 5: the deal emits round-start and then trumps-set (suit, card, the cards it tied with)', same(tev.map((e) => e.type), ['game-start', 'round-start', 'trumps-set']) && ts.suit === 'teapot' && ts.card === 'teapot-11' && same(ts.tied, ['pen-11']) && ts.roundNo === 0);
+    check('R3.1 step 5: the trumps-set line names the tie and the card turned first', /Teapot 11 and Pen 11 tie.*Teapot 11 was turned first, so Teapots are trumps/.test(describeEvent(ts)) && /^Watch 12 is the highest card on the counter, so Watches are trumps/.test(describeEvent({ type: 'trumps-set', suit: 'watch', card: 'watch-12', tied: [] })));
+  }
   check('R3.4: same seed, same deal; different seed, different deal', same(createGame({ seed: 'a', players: 3 }).hands, createGame({ seed: 'a', players: 3 }).hands) && !same(createGame({ seed: 'a', players: 3 }).hands, createGame({ seed: 'b', players: 3 }).hands));
 }
 
 // ---------- R4 the panda ----------
 {
   check('R4.4: his highest card of the led suit', pandaReply(cards('U2 P10 U4 T4'), 'umbrella', null) === 'umbrella-4');
-  check('R4.4: none of the led suit and no trumps: he sits out', pandaReply(cards('U2 P10'), 'watch', null) === null);
-  check('R4.4: none of the led suit, trumps set: his highest trump', pandaReply(cards('U2 P3 P10'), 'watch', 'pen', true) === 'pen-10');
-  check('RV1: PANDA_TRUMPS off: with none of the led suit he sits out even after trumps are set', pandaReply(cards('U2 P3 P10'), 'watch', 'pen', false) === null && pandaReply(cards('U2 W3'), 'watch', 'pen', false) === 'watch-3');
+  check('R4.4: none of the led suit and no trump card either: he sits out', pandaReply(cards('U2 P10'), 'watch', 'teapot') === null && pandaReply(cards('U2 P10'), 'watch', null) === null);
+  check('R4.4: none of the led suit: his highest trump', pandaReply(cards('U2 P3 P10'), 'watch', 'pen', true) === 'pen-10');
+  check('RV1: PANDA_TRUMPS off: with none of the led suit he sits out even when he holds trumps', pandaReply(cards('U2 P3 P10'), 'watch', 'pen', false) === null && pandaReply(cards('U2 W3'), 'watch', 'pen', false) === 'watch-3');
   check('R4.4: the led suit is trumps: his highest of it', pandaReply(cards('P3 P9 W1'), 'pen', 'pen') === 'pen-9');
   check('R4.5: an empty counter: he sits out', pandaReply([], 'pen', 'pen') === null);
   check('R4.5: pandaReplyFor reads the counter, trumps and switch of a state or view', (() => {
@@ -137,23 +155,28 @@ for (const n of [2, 3, 4]) {
   // R4.4/R4.9: he sits out: no card, no restock.
   const g = position({ hands: [cards('W5 U1'), cards('W6 U2'), cards('W1 U3'), cards('W3 U4')], counter: cards('U8 P10'), stock: cards('U7') });
   const evs = play(g, 'W5', 'W6', 'W1', 'W3');
-  check('R4.4: none of the led suit and no trumps: he sits out (event, reason)', ev(evs, 'panda-sits-out').reason === 'no-card' && !types(evs).includes('panda-plays') && g.tricks[0].panda === null);
+  check('R4.4: none of the led suit and no trump card: he sits out (event, reason)', ev(evs, 'panda-sits-out').reason === 'no-card' && !types(evs).includes('panda-plays') && g.tricks[0].panda === null);
   check('R4.9: no restock when he sat out', ev(evs, 'no-restock').reason === 'sat-out' && same(g.counter, cards('U8 P10')) && g.stock.length === 1);
   check('R6.3: no curio when he sat out', !types(evs).includes('curio-taken') && g.curios[1].length === 0);
 }
 {
-  // R4.6/R4.8: his first win sets trumps; the best player card leads next.
-  const g = position({ hands: [cards('P1 W1'), cards('P5 W2'), cards('P8 W3'), cards('P3 W4')], counter: cards('U2 P10 U4 T4'), stock: cards('U7 T7') });
+  // R4.6/R4.7/R4.8: the panda's first win sets nothing: trumps stay as fixed at the deal, the whole trick (his
+  // card too, even the card that named trumps) goes to the back room; the best player card leads next.
+  const g = position({ hands: [cards('P1 W1'), cards('P5 W2'), cards('P8 W3'), cards('P3 W4')], counter: cards('U2 P10 U4 T4'), stock: cards('U7 T7'), trump: 'pen', trumpCard: 'pen-10' });
   const evs = play(g, 'P1', 'P5', 'P8', 'P3');
   const tw = ev(evs, 'trick-won');
-  check('R4.6: the panda wins: his first win', tw.winner === -1 && tw.byPanda && tw.card === 'pen-10');
-  check('R4.6: his winning card goes on the Trump card and its suit is trumps', g.trumpCard === 'pen-10' && g.trump === 'pen' && ev(evs, 'trumps-set').suit === 'pen' && g.trumpTrick === 1);
-  check('R4.6: trumps are the suit that was led', g.trump === g.tricks[0].ledSuit);
-  check('R4.6: the players\' cards go to the back room', same(sortCards(ev(evs, 'back-room').cards), cards('P1 P3 P5 P8')) && g.backRoom.length >= 4);
+  check('R4.6: the panda wins his first trick, with the card that named trumps', tw.winner === -1 && tw.byPanda && tw.card === 'pen-10');
+  check('R4.6: his win sets nothing: trumps are still the suit fixed at the deal, and no trumps-set event', g.trump === 'pen' && g.trumpCard === 'pen-10' && !types(evs).includes('trumps-set'));
+  check('R4.7: the whole trick goes to the back room, his own card included', same(sortCards(ev(evs, 'back-room').cards), cards('P1 P3 P5 P8 P10')) && g.backRoom.includes('pen-10'));
   check('R4.8: the player whose card would have won without him leads next', tw.nextLeader === 2 && g.toAct === 2 && g.tricks[0].bestSeat === 2);
   check('R6.5: a panda win sets no player\'s suit', g.suits.every((s) => s === null));
-  check('R5.7: panda win order: trick-won, trumps-set, back-room, restock', same(types(evs).slice(-4), ['trick-won', 'trumps-set', 'back-room', 'restock']));
+  check('R5.7: panda win order: trick-won, back-room, restock', same(types(evs).slice(-3), ['trick-won', 'back-room', 'restock']));
   check('R10.6: conservation after his first win', conservation(g).ok);
+  check('R4.6: trumps do not change when a higher card of another suit is restocked', (() => {
+    const h = position({ players: 2, hands: [cards('U5 W1'), cards('U6 W2')], counter: cards('U4 P9'), stock: cards('T12'), trump: 'pen', trumpCard: 'pen-9' });
+    const e = play(h, 'U5', 'U6');
+    return ev(e, 'restock').card === 'teapot-12' && h.trump === 'pen' && h.trumpCard === 'pen-9' && !types(e).includes('trumps-set');
+  })());
 }
 {
   // R4.7: later wins: whole trick to the back room, his card too; he sets nothing.
@@ -161,7 +184,7 @@ for (const n of [2, 3, 4]) {
   const backBefore = g.backRoom.length;
   const evs = play(g, 'W1', 'W2', 'W3', 'W4');
   check('R4.7: a later panda win: the whole trick goes to the back room, his card included', ev(evs, 'trick-won').winner === -1 && same(sortCards(ev(evs, 'back-room').cards), cards('W1 W2 W3 W4 W9')) && g.backRoom.length === backBefore + 5);
-  check('R4.7: trumps do not change; no trumps-set event; the Trump card keeps its card', g.trump === 'pen' && !types(evs).includes('trumps-set') && g.trumpCard.startsWith('pen-'));
+  check('R4.7: trumps do not change and no trumps-set event', g.trump === 'pen' && !types(evs).includes('trumps-set') && g.trumpCard.startsWith('pen-'));
   check('R4.9: restock happens after a panda win too', ev(evs, 'restock').card === 'teapot-9');
 }
 {
@@ -169,7 +192,7 @@ for (const n of [2, 3, 4]) {
   const g = position({ hands: [cards('W3 U1'), cards('W7 U2'), cards('P5 U3'), cards('W2 U4')], counter: cards('P9'), trump: 'pen' });
   const evs = play(g, 'W3', 'W7', 'P5', 'W2');
   const tw = ev(evs, 'trick-won');
-  check('R4.4: none of the led suit, trumps set: he plays his highest trump', ev(evs, 'panda-plays').card === 'pen-9' && ev(evs, 'panda-plays').byTrump);
+  check('R4.4: none of the led suit: he plays his highest trump', ev(evs, 'panda-plays').card === 'pen-9' && ev(evs, 'panda-plays').byTrump);
   check('R4.8: the panda over-trumps a rival; the rival (best player card, a trump) leads next', tw.winner === -1 && tw.byTrump && tw.nextLeader === 2 && g.toAct === 2);
   check('R4.10: the stock is empty: no restock, the counter shrinks', ev(evs, 'no-restock').reason === 'stock-empty' && g.counter.length === 0);
   check('N1: a panda trumping win is measured', g.measures.pandaTrumpWins === 1 && g.measures.pandaTricks === 1 && g.measures.restocksDenied === 1);
@@ -209,10 +232,12 @@ for (const n of [2, 3, 4]) {
   check('R4.10: a stock that was empty: no restock, the counter is now empty', ev(evs, 'no-restock').reason === 'stock-empty' && g.counter.length === 0);
 }
 {
-  // Q7/R4.6/R4.9: his first win on the last trick still sets trumps; no restock after the last trick.
-  const g = position({ players: 2, hands: [cards('U3'), cards('U2')], counter: cards('U9'), stock: cards('T1'), trickNo: 11 });
+  // R4.9, R2.6: no restock after the last trick; the next round is dealt and finds its own trumps.
+  const g = position({ players: 2, hands: [cards('U3'), cards('U2')], counter: cards('U9'), stock: cards('T1'), trickNo: 11, trump: 'umbrella', trumpCard: 'umbrella-9' });
   const evs = play(g, 'U3', 'U2');
-  check('Q7: his first win on the last trick still sets trumps', ev(evs, 'trumps-set').card === 'umbrella-9');
+  const ts = evs.filter((e) => e.type === 'trumps-set');
+  check('R2.6/R3.1 step 5: the only trumps-set event comes straight after the next round-start, for the new counter', ts.length === 1 && ts[0].roundNo === 1 && types(evs).indexOf('trumps-set') === types(evs).indexOf('round-start') + 1
+    && g.trump === ts[0].suit && g.counter.includes(ts[0].card) && g.roundLog[0].trump === 'umbrella' && g.roundLog[0].trumpCard === 'umbrella-9');
   check('R4.9: no restock after the last trick', ev(evs, 'no-restock').reason === 'last-trick' && g.roundLog[0].stockLeftCount === 1);
   check('R5.6: the last trick ends the round; the next is dealt', types(evs).includes('round-end') && types(evs).includes('round-start') && g.roundNo === 1);
 }
@@ -306,10 +331,10 @@ for (const curio of ['2', '3']) {
 
 // ---------- describe ----------
 {
-  const g = position({ players: 3, hands: [cards('P9 U1'), cards('P2 U2'), cards('P3 U3')], counter: cards('P10'), stock: cards('T1') });
+  const g = position({ players: 3, hands: [cards('P9 U1'), cards('P2 U2'), cards('P3 U3')], counter: cards('P10'), stock: cards('T1'), trump: 'pen', trumpCard: 'pen-10' });
   const evs = play(g, 'P9', 'P2', 'P3');
   const lines = evs.map((e) => describeEvent(e, ['You', 'Loretta', 'Jean'])).filter(Boolean);
-  check('describe: lines read as English, second person for You, the panda by name', lines.includes('You lead Pen 9.') && lines.includes('The panda plays Pen 10.') && lines.some((l) => /^The panda wins trick 1 with Pen 10\.$/.test(l)) && lines.some((l) => /Trump card/.test(l)), lines.join(' | '));
+  check('describe: lines read as English, second person for You, the panda by name', lines.includes('You lead Pen 9.') && lines.includes('The panda plays Pen 10.') && lines.some((l) => /^The panda wins trick 1 with Pen 10\.$/.test(l)) && lines.includes('4 cards go to the back room.'), lines.join(' | '));
   check('describe: no line has undefined, NaN or [object]', lines.every((l) => !/undefined|NaN|\[object/.test(l)));
 }
 

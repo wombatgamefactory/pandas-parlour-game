@@ -138,11 +138,10 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.toAct = ev.nextLeader;
       return b;
     }
-    case 'trumps-set':
+    case 'trumps-set': // straight after the deal: the round's Trump card goes down beside the counter
       b.trump = ev.suit;
       b.trumpCard = ev.card;
-      b.fx = { trumps: ev.suit };
-      b.steps.push(copy(ev));
+      b.fx = { trumps: ev.suit, trumpsEvent: copy(ev) };
       return b;
     case 'suit-set':
       b.suits[ev.seat] = ev.suit;
@@ -198,7 +197,7 @@ export function sameBoard(a, b) {
 }
 
 /** Events that get a beat of their own with a log line (one beat per consequence, R5.7). */
-const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1000, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450 };
+const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1500, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450 };
 
 /**
  * Frames for the events of ONE action, starting from `board` (what is on screen now).

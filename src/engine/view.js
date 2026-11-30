@@ -2,7 +2,7 @@
 //
 // viewFor(state, seat) is the ONLY thing a bot receives (R10.5). It holds the seat's own hand and
 // everything public: every seat's card count, the counter, the stock's SIZE, the trump suit and the
-// card on the Trump card, every seat's suit, first winning card and curios, the counts of each pile and
+// card on the counter that named it, every seat's suit, first winning card and curios, the counts of each pile and
 // of the back room, the current trick (the panda's card included), this round's completed tricks (the
 // public log, R10.3), the finished rounds, the totals. Never: another seat's hand, the stock's order, a
 // pile's or the back room's contents (other than what the log shows, R10.3).
@@ -58,7 +58,6 @@ export function viewFor(state, seat) {
     stockCount: state.stock.length,
     trump: state.trump,
     trumpCard: state.trumpCard,
-    trumpTrick: state.trumpTrick,
     suits: [...state.suits],
     firstWins: [...state.firstWins],
     curios: state.curios.map((c) => [...c]),
@@ -211,7 +210,6 @@ export function determinise(view, rng) {
     stock,
     trump: view.trump,
     trumpCard: view.trumpCard,
-    trumpTrick: view.trumpTrick,
     suits: [...view.suits],
     firstWins: [...view.firstWins],
     piles,

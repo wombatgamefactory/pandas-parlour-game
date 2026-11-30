@@ -8,7 +8,7 @@ export { makeRng, deriveSeed, hashSeed, cloneRng, rngNext, rngInt, rngPick, shuf
 export { cardSuit, cardValue, makeCard, isCard, fullDeck, deckOf, compareCards, sortCards, cardInt, cardName, listCardNames, cardFace } from './cards.js';
 export { startGame, createGame, dealRound, emptyMeasures, cloneState } from './state.js';
 export {
-  playableCards, legalCards, pandaReply, pandaReplyFor, feedsPanda, cardKey, trickWinner, getValidActions,
+  playableCards, legalCards, trumpFromCounter, pandaReply, pandaReplyFor, feedsPanda, cardKey, trickWinner, getValidActions,
   getPlayBlockReason, getActionBlockReason,
 } from './legality.js';
 export { applyAction } from './actions.js';

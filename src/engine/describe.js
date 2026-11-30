@@ -69,7 +69,10 @@ export function describeEvent(ev, names) {
       return `${s} ${verb(s, 'wins')} trick ${ev.trickNo} with ${cardName(ev.card)}.`;
     }
     case 'trumps-set':
-      return `The panda's first win: ${cardName(ev.card)} goes on the Trump card. ${SUIT_NAMES[ev.suit]} are trumps for the rest of the round.`;
+      if (ev.tied && ev.tied.length) {
+        return `${listCardNames([ev.card, ...ev.tied])} tie for the highest card on the counter. ${cardName(ev.card)} was turned first, so ${SUIT_NAMES[ev.suit]} are trumps for this round.`;
+      }
+      return `${cardName(ev.card)} is the highest card on the counter, so ${SUIT_NAMES[ev.suit]} are trumps for this round.`;
     case 'suit-set': {
       const s = who(ev.seat);
       return `${s} ${verb(s, 'wins')} for the first time: ${cardName(ev.card)} stays face up and ${SUIT_NAMES[ev.suit]} are what ${s === 'You' ? 'you' : 'they'} came in for.`;

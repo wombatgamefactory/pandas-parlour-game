@@ -38,8 +38,8 @@ const BAD = /undefined|NaN|\[object/;
 {
   const manifest = JSON.parse(fs.readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'));
   const ids = new Set(manifest.assets.map((a) => a.id));
-  check('assets: all 48 faces, the card back and the Trump card resolve in the manifest', fullDeck().length === 48 && fullDeck().every((c) => ids.has(cardFace(c))) && ids.has('card-back') && ids.has('card-trump'));
-  check('assets: the UI\'s art ids are all built in', ['card-back', 'card-trump', 'favicon', 'avatar-1', 'avatar-5', 'badge-pen', 'badge-teapot', 'icon-umbrella', 'icon-watch', 'hero', 'hero-wide', 'trump-banner', 'curio-marker', 'stock-icon'].every((id) => builtInIds().includes(id)));
+  check('assets: all 48 faces, the card back and the four Trump cards resolve in the manifest (the single Trump card of the first rules is gone)', fullDeck().length === 48 && fullDeck().every((c) => ids.has(cardFace(c))) && ids.has('card-back') && SUITS.every((x) => ids.has(`card-trump-${x}`)) && !ids.has('card-trump'));
+  check('assets: the UI\'s art ids are all built in', ['card-back', 'card-trump-teapot', 'card-trump-umbrella', 'card-trump-watch', 'card-trump-pen', 'favicon', 'avatar-1', 'avatar-5', 'badge-pen', 'badge-teapot', 'icon-umbrella', 'icon-watch', 'hero', 'hero-wide', 'trump-banner', 'curio-marker', 'stock-icon'].every((id) => builtInIds().includes(id)));
   check('assets: the two hero pictures are in the manifest with their real sizes', ids.has('hero') && ids.has('hero-wide') && manifest.assets.find((a) => a.id === 'hero-wide').width === 2000 && manifest.assets.find((a) => a.id === 'hero').width === 1600);
   useManifest(manifest);
   check('assets: assetUrl resolves real art and refuses an unknown face', assetUrl('badge-teapot') === 'assets/badge-teapot.webp' && assetUrl('card-pen-7') === 'assets/cards/card-pen-7.webp' && assetUrl('card-pen-13') === null);
@@ -213,7 +213,9 @@ function diffKeys(a, b) {
     check('How to play follows CURIO: 3 points everywhere a curio is named, never 2', (text(c3).match(/worth 3 points/g) || []).length >= 3 && !/worth 2 points/.test(text(c3)) && /each curio is 3/.test(text(c3)));
     const all = howToPlayHtml({ PANDA_TRUMPS: 'off', CURIO: '3' });
     check('How to play: both switches together', /3 points/.test(all) && !/his highest trump/.test(all) && /Playtest rules are on/.test(all));
-    check('How to play: six steps and an example of three tricks, all in the 1 to 12 deck', (std.match(/<li><h3>/g) || []).length === 6 && (std.match(/class="tplays"/g) || []).length === 3);
+    check('How to play: six steps and an example of the deal and three tricks, all in the 1 to 12 deck', (std.match(/<li><h3>/g) || []).length === 6 && (std.match(/class="tplays"/g) || []).length === 3 && (std.match(/class="tplays tplays--counter"/g) || []).length === 1);
+    check('How to play: trumps are found at the deal from the highest card on the counter, never from the panda\'s first win', /the suit of the highest card on the counter is trumps for the whole round/.test(std) && /the one turned first decides/.test(std) && /four Trump cards, one for each suit/.test(std)
+      && /Trumps never change during a round/.test(std) && !/first win this round: his winning card/i.test(std) && !/no trumps until/i.test(std) && !/stays empty/.test(std) && !/trumps have been set/.test(std));
     check('How to play: the words are those of the rule book (round, counter, stock, back room, curio, Trump card) and never the old suit name or hand for a deal', /counter/.test(std) && /stock/.test(std) && /back room/.test(std) && /curio/.test(std) && /Trump card/.test(std) && /what you came in for/.test(std) && !OLD_SUIT.test(std) && !/new hand|each hand|a hand is/i.test(text(std)));
     check('How to play: the example players are Charles, Loretta, Jean and Alan', ['Charles', 'Loretta', 'Jean', 'Alan'].every((n) => std.includes(n)));
   }
@@ -222,7 +224,7 @@ function diffKeys(a, b) {
   check('landing: the tagline, the three pills and the hero (wide from 700 px, 4:3 below) with the title in the picture', html.includes(GAME_TAGLINE.replace(/'/g, '&#39;')) && /<b>2-4<\/b><span>Players/.test(html) && /<b>20<\/b><span>Minutes/.test(html) && /<b>8\+<\/b><span>Ages/.test(html)
     && /<source media="\(min-width: 700px\)" srcset="assets\/hero-wide-web\.webp">/.test(html) && /src="assets\/hero-web\.webp"/.test(html) && /<h1 class="sr-only">Panda&#39;s Parlour<\/h1>/.test(html));
   check('landing: the seats start as Charles, Loretta, Jean and Alan (editable boxes), the first one Human', DEFAULT_NAMES.join() === 'Charles,Loretta,Jean,Alan' && DEFAULT_NAMES.every((n, i) => html.includes(`name="name${i}" type="text" maxlength="16" autocomplete="off" value="${n}"`)) && /<option value="human" selected>/.test(html));
-  check('landing: the four suits with their animals, the Trump card and a card back in the gallery', /Teapots \(the rabbit\)/.test(galleryHtml()) && /Pens \(the poodle\)/.test(galleryHtml()) && /Watches \(the tabby\)/.test(galleryHtml()) && /Umbrellas \(the fox\)/.test(galleryHtml()) && /The Trump card/.test(galleryHtml()) && /id="gallery"/.test(html));
+  check('landing: the four suits with their animals, the four Trump cards and a card back in the gallery', /Teapots \(the rabbit\)/.test(galleryHtml()) && /Pens \(the poodle\)/.test(galleryHtml()) && /Watches \(the tabby\)/.test(galleryHtml()) && /Umbrellas \(the fox\)/.test(galleryHtml()) && /Four Trump cards/.test(galleryHtml()) && SUITS.every((x) => galleryHtml().includes(`card-trump-${x}.webp`)) && /id="gallery"/.test(html));
   check('landing: the rule book link is in the nav and in How to play; no "standard rules" caption while nothing is switched', (html.match(/data-action="rulebook"/g) || []).length === 2 && !/\(standard rules\)/.test(html));
   check('landing: the page never uses the old suit name, or any other game\'s words', !OLD_SUIT.test(html + howToPlayHtml() + galleryHtml()) && !/ned kelly|trooper|ricochet|hostage|sinbad|brumby|census|censure/i.test(html + howToPlayHtml() + galleryHtml()));
 }
@@ -394,7 +396,8 @@ function diffKeys(a, b) {
 
 // ---------- the staged trick: one beat per consequence, in order ----------
 {
-  const ORDER = ['trumps-set', 'suit-set', 'kept', 'curio-taken', 'back-room', 'restock', 'no-restock'];
+  const ORDER = ['suit-set', 'kept', 'curio-taken', 'back-room', 'restock', 'no-restock'];
+  let deals = 0; let dealTrumps = 0;
   let tricksSeen = 0; let badOrder = 0; let leadBeats = 0; let leads = 0; let pandaAfterLead = 0; let curioSteps = 0; let trumpSteps = 0; let backSteps = 0; let restockSteps = 0; let noRestockSteps = 0; let suitSteps = 0; let keptSteps = 0; let textBad = 0; let pandaBeats = 0;
   for (const rules of [{}, { PANDA_TRUMPS: 'off' }]) {
     for (const players of [2, 3, 4]) {
@@ -408,6 +411,7 @@ function diffKeys(a, b) {
         if (frames.length) board = frames[frames.length - 1].board;
         for (const f of frames) {
           if (f.kind === 'card' && f.board.trick && f.board.trick.plays.length === 1 && !f.board.trick.panda && !f.board.trick.pandaSatOut) { leads++; if (f.hold > 0) leadBeats++; }
+          if (f.kind === 'deal') { deals++; const nx = frames[frames.indexOf(f) + 1]; if (f.board.trump === null && nx && nx.kind === 'trumps-set' && nx.log && nx.hold > 0 && nx.board.trump === state.trump && nx.board.trumpCard === state.trumpCard && nx.board.steps.length === 0) dealTrumps++; }
           if (f.kind === 'panda-plays' || f.kind === 'panda-sits-out') { pandaBeats++; if (f.board.trick && f.board.trick.plays.length === 1) pandaAfterLead++; if (!f.log) textBad++; }
         }
         const won = frames.filter((f) => f.kind === 'resolve');
@@ -427,7 +431,6 @@ function diffKeys(a, b) {
             const t = stepText(st, { names, winner: f.board.last.trick.winner, suits: last.board.suits, curioValue: state.params.curioValue });
             if (st.type === 'no-restock' && st.reason === 'sat-out') { if (t !== null) textBad++; } else if (!t || BAD.test(t) || !/\.$/.test(t)) textBad++;
             if (st.type === 'curio-taken') curioSteps++;
-            if (st.type === 'trumps-set') trumpSteps++;
             if (st.type === 'back-room') backSteps++;
             if (st.type === 'restock') restockSteps++;
             if (st.type === 'no-restock') noRestockSteps++;
@@ -439,16 +442,17 @@ function diffKeys(a, b) {
     }
   }
   check('staged trick: the lead is a beat of its own, then the panda answers (his card or his sit-out), then the consequences in the engine\'s order', leads > 30 && leadBeats === leads && pandaBeats > 30 && pandaAfterLead === pandaBeats && badOrder === 0, `${leads} leads, ${leadBeats} with a beat, ${pandaBeats} panda beats, ${pandaAfterLead} straight after the lead, ${badOrder} out of order of ${tricksSeen} tricks`);
-  check('staged trick: trumps set, a first win, what is kept, the curio, the back room and the restock (or why not) all appear as steps, in readable sentences', trumpSteps > 3 && suitSteps > 10 && keptSteps > 20 && curioSteps > 3 && backSteps > 20 && restockSteps > 20 && noRestockSteps > 3 && textBad === 0, `${trumpSteps} ${suitSteps} ${keptSteps} ${curioSteps} ${backSteps} ${restockSteps} ${noRestockSteps} bad ${textBad}`);
+  check('staged deal: every new deal is followed at once by the frame that names trumps, and trumps are never a step after a trick', deals > 10 && dealTrumps === deals && trumpSteps === 0, `${dealTrumps} of ${deals}`);
+  check('staged trick: a first win, what is kept, the curio, the back room and the restock (or why not) all appear as steps, in readable sentences', suitSteps > 10 && keptSteps > 20 && curioSteps > 3 && backSteps > 20 && restockSteps > 20 && noRestockSteps > 3 && textBad === 0, `${trumpSteps} ${suitSteps} ${keptSteps} ${curioSteps} ${backSteps} ${restockSteps} ${noRestockSteps} bad ${textBad}`);
 }
 {
   const names = ['Charles', 'Loretta', 'Jean', 'Alan'];
-  const g = position({ hands: [cards('P1 W1'), cards('P5 W2'), cards('P8 W3'), cards('P3 W4')], counter: cards('U2 P10 U4 T4'), stock: cards('U7') });
+  const g = position({ hands: [cards('P1 W1'), cards('P5 W2'), cards('P8 W3'), cards('P3 W4')], counter: cards('U2 P10 U4 T4'), stock: cards('U7'), trump: 'pen', trumpCard: 'pen-10' });
   const ev = play(g, 'P1', 'P5', 'P8', 'P3');
   const steps = ev.filter((e) => ['trumps-set', 'suit-set', 'kept', 'curio-taken', 'back-room', 'restock', 'no-restock'].includes(e.type));
   const ctx = { names, winner: -1, suits: g.suits, curioValue: 2 };
   const lines = steps.map((s) => stepText(s, ctx));
-  check('step text: the panda\'s first win puts his card on the Trump card, and nobody keeps cards when he wins', /goes on the Trump card/.test(lines[0]) && lines.some((l) => /go to the back room: nobody keeps cards when the panda wins/.test(l)), lines.join(' | '));
+  check('step text: the panda\'s first win sets nothing: his own card goes to the back room with the rest, and nobody keeps cards when he wins', !lines.some((l) => /Trump card|are trumps/.test(l)) && /Pen 10/.test(lines[0]) && lines.some((l) => /go to the back room: nobody keeps cards when the panda wins/.test(l)), lines.join(' | '));
   check('step text: the restock says which card comes off the stock', lines.some((l) => /Umbrella 7 comes off the stock/.test(l)), lines.join(' | '));
   const h = position({ hands: [cards('U10 P2 W1'), cards('U8 U5 W2'), cards('U9 U3 W3'), cards('W6 W4 W7')], counter: cards('U7'), trump: 'pen', leader: 1 });
   const ev2 = play(h, 'U8', 'U9', 'W6', 'U10');
@@ -462,32 +466,43 @@ function diffKeys(a, b) {
 
 // ---------- the landing page's example is a real hand, replayed through the engine ----------
 {
-  // seed 7, four players, 48 cards, ten each (the first three tricks are on the landing page as Charles, Loretta, Jean, Alan).
-  const U = (...r) => r.map((x) => `umbrella-${x}`); const W = (...r) => r.map((x) => `watch-${x}`);
-  const P = (...r) => r.map((x) => `pen-${x}`); const T = (...r) => r.map((x) => `teapot-${x}`);
-  const hands = [
-    [...U(11, 7, 3), ...W(11, 9, 4), ...P(10, 4), ...T(7, 2)],
-    [...U(10, 9, 8, 6, 1), ...W(8), ...P(12, 9, 6), ...T(8)],
-    [...U(5, 4, 2), ...W(12, 10, 7), ...P(2, 1), ...T(6, 3)],
-    [...W(6, 2, 1), ...P(5, 3), ...T(12, 11, 10, 4, 1)],
-  ];
-  const { state } = startGame({ seed: 7, players: 4, firstDealer: 3, deals: [{ hands, counter: [...P(11), ...T(5), ...P(7, 8)], stock: [...W(5, 3), ...T(9), ...U(12)] }] });
+  // The rule book's example (tests/fixtures/worked-example-v3.json): four players, 48 cards, ten each. The landing page
+  // shows the counter at the deal, tricks 1 and 2, and trick 6 (trick 3 instead when the panda's trump is switched off).
+  const fx = JSON.parse(fs.readFileSync(new URL('./fixtures/worked-example-v3.json', import.meta.url), 'utf8'));
+  const { state, events } = startGame({ seed: 7, players: 4, firstDealer: fx.firstDealer, deals: [fx.deal], manualSeats: [0, 1, 2, 3] });
   const html = howToPlayHtml();
-  const ev1 = play(state, 'umbrella-7', 'umbrella-8', 'umbrella-4', 'watch-6');
-  const won1 = ev1.find((e) => e.type === 'trick-won');
-  check('example trick 1: the panda sits out, Loretta (seat 1) wins her first trick with the Umbrella 8, keeps the three Umbrellas, the Watch 6 goes to the back room',
-    ev1.some((e) => e.type === 'panda-sits-out') && won1.winner === 1 && ev1.some((e) => e.type === 'suit-set' && e.seat === 1 && e.suit === 'umbrella' && e.card === 'umbrella-8')
-    && JSON.stringify(ev1.find((e) => e.type === 'kept').cards.sort()) === JSON.stringify(['umbrella-4', 'umbrella-7', 'umbrella-8']) && JSON.stringify(ev1.find((e) => e.type === 'back-room').cards) === '["watch-6"]' && ev1.some((e) => e.type === 'no-restock' && e.reason === 'sat-out'));
-  const ev2 = play(state, 'pen-6', 'pen-1', 'pen-3', 'pen-4');
-  check('example trick 2: the panda answers the Pen 6 with the Pen 11 and wins, trumps are Pens, Loretta leads next, the Watch 5 is turned up',
-    ev2.find((e) => e.type === 'panda-plays').card === 'pen-11' && ev2.find((e) => e.type === 'trick-won').winner === -1 && ev2.some((e) => e.type === 'trumps-set' && e.suit === 'pen' && e.card === 'pen-11')
-    && ev2.find((e) => e.type === 'trick-won').nextLeader === 1 && ev2.some((e) => e.type === 'restock' && e.card === 'watch-5'));
-  const ev3 = play(state, 'watch-8', 'watch-10', 'watch-1', 'watch-11');
-  check('example trick 3: the panda answers with the Watch 5, Charles (seat 0) wins his first trick with the Watch 11, keeps four Watches and takes the Watch 5 as a curio',
-    ev3.find((e) => e.type === 'panda-plays').card === 'watch-5' && ev3.find((e) => e.type === 'trick-won').winner === 0 && ev3.some((e) => e.type === 'suit-set' && e.seat === 0 && e.suit === 'watch')
-    && ev3.find((e) => e.type === 'kept').cards.length === 4 && ev3.some((e) => e.type === 'curio-taken' && e.seat === 0 && e.card === 'watch-5'));
-  const shown = [['umbrella-7', 'umbrella-8', 'umbrella-4', 'watch-6'], ['pen-6', 'pen-11', 'pen-1', 'pen-3', 'pen-4'], ['watch-8', 'watch-5', 'watch-10', 'watch-1', 'watch-11']];
-  check('example: the cards on the landing page are exactly those played', shown.flat().every((c) => html.includes(`card-${c}.webp`)) && !/-(10|2)\.webp"[^>]*alt="Pen 10/.test(html));
+  const off = howToPlayHtml({ PANDA_TRUMPS: 'off' });
+  const ts = events.find((e) => e.type === 'trumps-set');
+  check('example deal: the counter comes up Teapot 2, Watch 12, Umbrella 10, Teapot 9; the Watch 12 is highest, so Watches are trumps',
+    JSON.stringify(state.counter) === JSON.stringify(['teapot-2', 'watch-12', 'umbrella-10', 'teapot-9']) && ts.suit === 'watch' && ts.card === 'watch-12' && ts.tied.length === 0);
+  const trick = (i) => play(state, ...fx.tricks[i].plays);
+  const ev1 = trick(0);
+  check('example trick 1: the panda answers the Watch 4 with the Watch 12 and wins, all five cards go to the back room, Loretta (seat 1) leads next, the Watch 1 is turned up',
+    ev1.find((e) => e.type === 'panda-plays').card === 'watch-12' && ev1.find((e) => e.type === 'trick-won').winner === -1 && ev1.find((e) => e.type === 'back-room').cards.length === 5
+    && ev1.find((e) => e.type === 'trick-won').nextLeader === 1 && ev1.some((e) => e.type === 'restock' && e.card === 'watch-1') && !ev1.some((e) => e.type === 'trumps-set') && state.trump === 'watch');
+  const ev2 = trick(1);
+  check('example trick 2: the panda answers the Umbrella 11 with the Umbrella 10, Loretta wins her first trick, keeps the four Umbrellas and takes the Umbrella 10 as a curio, the Pen 7 is turned up',
+    ev2.find((e) => e.type === 'panda-plays').card === 'umbrella-10' && ev2.find((e) => e.type === 'trick-won').winner === 1 && ev2.some((e) => e.type === 'suit-set' && e.seat === 1 && e.suit === 'umbrella' && e.card === 'umbrella-11')
+    && JSON.stringify(ev2.find((e) => e.type === 'kept').cards.sort()) === JSON.stringify(['umbrella-11', 'umbrella-3', 'umbrella-4', 'umbrella-7']) && ev2.some((e) => e.type === 'curio-taken' && e.seat === 1 && e.card === 'umbrella-10')
+    && ev2.some((e) => e.type === 'restock' && e.card === 'pen-7'));
+  const ev3 = trick(2);
+  check('example trick 3: the panda answers the Watch 5 with the Watch 1, Alan (seat 3) wins his first trick with the Watch 8, keeps two Watches, takes the Watch 1 as a curio, and the two Pens go to the back room',
+    ev3.find((e) => e.type === 'panda-plays').card === 'watch-1' && ev3.find((e) => e.type === 'trick-won').winner === 3 && ev3.some((e) => e.type === 'suit-set' && e.seat === 3 && e.suit === 'watch' && e.card === 'watch-8')
+    && JSON.stringify(ev3.find((e) => e.type === 'kept').cards.sort()) === JSON.stringify(['watch-5', 'watch-8']) && ev3.some((e) => e.type === 'curio-taken' && e.seat === 3 && e.card === 'watch-1')
+    && JSON.stringify(ev3.find((e) => e.type === 'back-room').cards.sort()) === JSON.stringify(['pen-10', 'pen-6']));
+  trick(3); trick(4);
+  const ev6 = trick(5);
+  check('example trick 6: the counter holds no Pen, so the panda trumps the Pen 4 with the Watch 10 and wins, all five cards go to the back room, Charles (seat 0) leads next, the stock is empty',
+    ev6.find((e) => e.type === 'panda-plays').card === 'watch-10' && ev6.find((e) => e.type === 'panda-plays').byTrump && ev6.find((e) => e.type === 'trick-won').winner === -1 && ev6.find((e) => e.type === 'back-room').cards.length === 5
+    && ev6.find((e) => e.type === 'trick-won').nextLeader === 0 && ev6.some((e) => e.type === 'no-restock' && e.reason === 'stock-empty'));
+  const faces = (h) => [...h.matchAll(/card-([a-z]+-\d+)\.webp/g)].map((m) => m[1]);
+  const t = (i) => { const x = fx.tricks[i]; return [x.plays[0], x.panda, ...x.plays.slice(1)]; };
+  const shown = [...fx.deal.counter, ...t(0), ...t(1), ...t(5)];
+  const shownOff = [...fx.deal.counter, ...t(0), ...t(1), ...t(2)];
+  check('example: the cards on the landing page are exactly the counter at the deal and tricks 1, 2 and 6, in play order, with the Watches Trump card',
+    JSON.stringify(faces(html.slice(html.indexOf('how__example'), html.indexOf('Good to know')))) === JSON.stringify(shown) && /card-trump-watch\.webp/.test(html) && /tplays--counter/.test(html));
+  check('example: with the panda\'s trump switched off the third trick shown is trick 3, which goes the same way under that switch',
+    JSON.stringify(faces(off.slice(off.indexOf('how__example'), off.indexOf('Good to know')))) === JSON.stringify(shownOff) && !/plays his highest trump/.test(off) && /<b>Trick 3\.<\/b>/.test(off) && /<b>Trick 6\.<\/b>/.test(html));
 }
 
 // ---------- the table, markup checks ----------
@@ -496,21 +511,41 @@ function diffKeys(a, b) {
   const ctl = createController({ seats: [{ type: 'human', name: 'Charles' }, { type: 'easy', name: 'Loretta' }, { type: 'easy', name: 'Jean' }, { type: 'easy', name: 'Alan' }], seed: 21 });
   const vm = makeVm({ ctl, ui, board: boardFromState(ctl.state, ctl.humanSeats), log: [] });
   const html = tableHtml(vm);
-  check('table: the panda\'s side has the counter (four slots), the stock, the Trump card (empty) and the back room with their counts', /class="shop area-shop"/.test(html) && (html.match(/class="counter__card"|class="counter__slot"|class="counter__ghost"/g) || []).length === 4 && /data-stock="\d+"/.test(html) && /data-trump="none"/.test(html) && /data-backroom="0"/.test(html) && /empty: no trumps yet/.test(html));
+  const tr = ctl.state.trump;
+  check('table: the panda\'s side has the counter (four slots), the stock, the round\'s Trump card with its suit and the card that decided it, and the back room with their counts',
+    /class="shop area-shop"/.test(html) && (html.match(/class="counter__card"|class="counter__slot"|class="counter__ghost"/g) || []).length === 4 && /data-stock="\d+"/.test(html) && html.includes(`data-trump="${tr}"`)
+    && html.includes(`card-trump-${tr}.webp`) && /data-backroom="0"/.test(html) && new RegExp(`Trumps: .*${SUIT_NAMES[tr]}`).test(html) && html.includes(`data-trump-from="${ctl.state.trumpCard}"`) && html.includes(`from ${cardName(ctl.state.trumpCard)}`)
+    && ctl.state.counter.includes(ctl.state.trumpCard) && !/no trumps yet/i.test(html));
+  check('table: the status line names trumps from the first lead', new RegExp(`id="trumpline">Trumps: .*${SUIT_NAMES[tr]}`).test(statusHtml(vm)) && !/No trumps/.test(statusHtml(vm)));
+  check('table: the log of a new game says which card decided trumps', ctl.log.some((l) => l.event.type === 'trumps-set' && /are trumps for this round\.$/.test(l.text)), ctl.log.map((l) => l.text).join(' | '));
   check('table: every seat shows cards in hand, "No suit yet", kept and the total; the dealer and the leader are marked', (html.match(/class="seat area-/g) || []).length === 4 && (html.match(/No suit yet/g) || []).length === 4 && (html.match(/data-kept=/g) || []).length === 4 && (html.match(/tag--dealer/g) || []).length === 1 && /tag--(lead|turn)/.test(html));
   check('table: the panda has his own place in the trick (after the leader)', /tplay--panda/.test(trickHtml(vm)) || ctl.state.trick === null);
-  // a table after a panda win has the Trump card laid with its suit named, and a seat with its suit and first winning card
-  const g = position({ hands: [cards('P1 W1'), cards('P5 W2'), cards('P8 W3'), cards('P3 W4')], counter: cards('U2 P10 U4 T4'), stock: cards('U7') });
-  const board0 = boardFromState(g, [0]);
-  const events = play(g, 'P1', 'P5', 'P8', 'P3');
-  const frames = buildFrames(board0, events, { names: ['A', 'B', 'C', 'D'], describe: describeUi, trickText: trickSentence, liveHands: (s) => g.hands[s] });
+  // the deal: one frame with the cards dealt and no Trump card yet, then the frame that names trumps and puts the Trump card down
+  const names = ['A', 'B', 'C', 'D'];
+  const started = startGame({ seed: 5, players: 4 });
+  const dealFrames = buildFrames(boardFromState(started.state, [0]), started.events, { names, describe: describeUi, trickText: trickSentence, liveHands: (s) => started.state.hands[s] });
   const ctl2 = createController({ seats: [{ type: 'human', name: 'A' }, { type: 'easy' }, { type: 'easy' }, { type: 'easy' }], seed: 5 });
-  const tf = frames.find((f) => f.kind === 'trumps-set');
+  const df = dealFrames.find((f) => f.kind === 'deal');
+  const tf = dealFrames.find((f) => f.kind === 'trumps-set');
+  check('deal frames: the deal, then trumps, in that order, each with a log line and a pause', dealFrames.map((f) => f.kind).join() === 'deal,trumps-set' && df.hold > 0 && tf.hold >= 1000 && /^Round 1 of 4/.test(df.log) && /are trumps for this round\.$/.test(tf.log)
+    && sameBoard(tf.board, boardFromState(started.state, [0])));
+  const vmDeal = makeVm({ ctl: ctl2, ui: { ...ui, frame: df }, board: df.board, log: [] });
+  check('deal frame: the Trump card\'s place is empty for a moment and nothing claims trumps', /data-trump="none"/.test(shopHtml(vmDeal)) && /the highest card decides/.test(shopHtml(vmDeal)) && !/card-trump-/.test(shopHtml(vmDeal)) && /Finding trumps/.test(statusHtml(vmDeal)));
   const vm2 = makeVm({ ctl: ctl2, ui: { ...ui, frame: tf }, board: tf.board, log: [] });
   const html2 = shopHtml(vm2);
-  check('table: the Trump card shows the panda\'s first winning card laid on it and names the suit with its icon', /data-trump="pen"/.test(html2) && /trumpcard__on/.test(html2) && /Trumps: .*Pens/.test(html2) && /fx-pop/.test(html2));
-  const tv = trickHtml({ ...vm2, board: tf.board });
-  check('table: after the trick the cards stay in view with the winner, why, and the steps so far', /is-winner/.test(tv) && /id="trick-why"/.test(tv) && /id="steps"/.test(tv) && /Trump card/.test(tv));
+  const st = started.state;
+  check('trumps frame: the Trump card of the trump suit goes down with a pop, names the suit and the card that decided it', html2.includes(`data-trump="${st.trump}"`) && html2.includes(`card-trump-${st.trump}.webp`) && new RegExp(`Trumps: .*${SUIT_NAMES[st.trump]}`).test(html2)
+    && /fx-pop/.test(html2) && html2.includes(`from ${cardName(st.trumpCard)}`));
+  check('trumps frame: the line under the trick says why that suit is trumps', trickHtml(vm2).includes(describeEvent(started.events.find((e) => e.type === 'trumps-set'), names)) && /highest card on the counter|tie for the highest card on the counter/.test(trickHtml(vm2)));
+  // a trick the panda wins: the cards stay in view with the winner, why, and what happens to them
+  const g = position({ hands: [cards('P1 W1'), cards('P5 W2'), cards('P8 W3'), cards('P3 W4')], counter: cards('U2 P10 U4 T4'), stock: cards('U7'), trump: 'pen', trumpCard: 'pen-10' });
+  const board0 = boardFromState(g, [0]);
+  const events = play(g, 'P1', 'P5', 'P8', 'P3');
+  const frames = buildFrames(board0, events, { names, describe: describeUi, trickText: trickSentence, liveHands: (s) => g.hands[s] });
+  const bf = frames.find((f) => f.kind === 'back-room');
+  const tv = trickHtml(makeVm({ ctl: ctl2, ui: { ...ui, frame: bf }, board: bf.board, log: [] }));
+  check('table: after the trick the cards stay in view with the winner, why, and the steps so far', !frames.some((f) => f.kind === 'trumps-set') && /is-winner/.test(tv) && /id="trick-why"/.test(tv) && /id="steps"/.test(tv) && /nobody keeps cards when the panda wins/.test(tv));
+  check('table: the Trump card does not move when the card that decided trumps is played and lost to the back room', shopHtml(makeVm({ ctl: ctl2, ui: { ...ui, frame: bf }, board: bf.board, log: [] })).includes('data-trump="pen"') && bf.board.trumpCard === 'pen-10' && !bf.board.counter.includes('pen-10'));
   const cf = frames.find((f) => f.kind === 'panda-plays');
   const ch = shopHtml({ ...vm2, board: cf.board });
   check('table: while the panda plays his card is gone from the counter and a "played" place is left', /counter__ghost/.test(ch) && !ch.includes('data-counter="pen-10"'));

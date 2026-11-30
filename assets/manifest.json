@@ -1,6 +1,6 @@
 {
  "version": 1,
- "total_bytes": 1263870,
+ "total_bytes": 1302662,
  "assets": [
   {
    "id": "favicon",
@@ -533,14 +533,44 @@
    "source": "TTS/Panda's-Parlour-TTS-1.png"
   },
   {
-   "id": "card-trump",
-   "file": "cards/card-trump.webp",
+   "id": "card-trump-teapot",
+   "file": "cards/card-trump-teapot.webp",
    "width": 300,
    "height": 429,
-   "bytes": 13620,
+   "bytes": 12836,
    "status": "real",
-   "what": "The Trump card (panda with TRUMP banner)",
-   "source": "TTS/Panda's-Parlour-TTS-1.png"
+   "what": "Trump card for Teapots (blue): the panda under a TRUMP ribbon, the suit icon in a medallion",
+   "source": "AI-Art/pandas-parlour-trump-card-teapot-v3.png"
+  },
+  {
+   "id": "card-trump-umbrella",
+   "file": "cards/card-trump-umbrella.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 11936,
+   "status": "real",
+   "what": "Trump card for Umbrellas (red): the panda under a TRUMP ribbon, the suit icon in a medallion",
+   "source": "AI-Art/pandas-parlour-trump-card-umbrella-v3.png"
+  },
+  {
+   "id": "card-trump-watch",
+   "file": "cards/card-trump-watch.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15378,
+   "status": "real",
+   "what": "Trump card for Watches (yellow): the panda under a TRUMP ribbon, the suit icon in a medallion",
+   "source": "AI-Art/pandas-parlour-trump-card-watch-v3.png"
+  },
+  {
+   "id": "card-trump-pen",
+   "file": "cards/card-trump-pen.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 12262,
+   "status": "real",
+   "what": "Trump card for Pens (green): the panda under a TRUMP ribbon, the suit icon in a medallion",
+   "source": "AI-Art/pandas-parlour-trump-card-pen-v3.png"
   },
   {
    "id": "icon-teapot",

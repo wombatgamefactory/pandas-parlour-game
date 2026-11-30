@@ -1,0 +1,448 @@
+{
+ "what": "The rule book's worked example (rule book v6 and v7): one 4-player round on the 48-card deck (10 cards each, 4 on the counter, 4 in the stock), trumps from the highest card on the counter. Charles (seat 0), Loretta (1), Jean (2), Alan (3); Alan deals, Charles leads. Standard rules.",
+ "players": [
+  "Charles",
+  "Loretta",
+  "Jean",
+  "Alan"
+ ],
+ "firstDealer": 3,
+ "deal": {
+  "hands": [
+   [
+    "umbrella-1",
+    "umbrella-7",
+    "watch-4",
+    "pen-4",
+    "pen-5",
+    "pen-8",
+    "pen-10",
+    "pen-12",
+    "teapot-7",
+    "teapot-11"
+   ],
+   [
+    "umbrella-6",
+    "umbrella-8",
+    "umbrella-11",
+    "umbrella-12",
+    "watch-2",
+    "watch-5",
+    "watch-11",
+    "pen-1",
+    "teapot-4",
+    "teapot-10"
+   ],
+   [
+    "umbrella-3",
+    "umbrella-9",
+    "watch-7",
+    "pen-2",
+    "pen-3",
+    "pen-6",
+    "pen-11",
+    "teapot-1",
+    "teapot-5",
+    "teapot-6"
+   ],
+   [
+    "umbrella-4",
+    "umbrella-5",
+    "watch-3",
+    "watch-6",
+    "watch-8",
+    "watch-9",
+    "pen-9",
+    "teapot-3",
+    "teapot-8",
+    "teapot-12"
+   ]
+  ],
+  "counter": [
+   "teapot-2",
+   "watch-12",
+   "umbrella-10",
+   "teapot-9"
+  ],
+  "stock": [
+   "watch-1",
+   "pen-7",
+   "umbrella-2",
+   "watch-10"
+  ]
+ },
+ "tricks": [
+  {
+   "n": 1,
+   "leader": 0,
+   "plays": [
+    "watch-4",
+    "watch-11",
+    "watch-7",
+    "watch-6"
+   ],
+   "panda": "watch-12",
+   "winner": -1,
+   "nextLeader": 1,
+   "suitSet": null,
+   "kept": [],
+   "curio": null,
+   "toBackRoom": [
+    "watch-4",
+    "watch-11",
+    "watch-7",
+    "watch-6",
+    "watch-12"
+   ],
+   "restock": "watch-1",
+   "noRestock": null,
+   "counterAfter": [
+    "teapot-2",
+    "umbrella-10",
+    "teapot-9",
+    "watch-1"
+   ],
+   "stockAfter": 3,
+   "backRoomAfter": 5
+  },
+  {
+   "n": 2,
+   "leader": 1,
+   "plays": [
+    "umbrella-11",
+    "umbrella-3",
+    "umbrella-4",
+    "umbrella-7"
+   ],
+   "panda": "umbrella-10",
+   "winner": 1,
+   "nextLeader": 1,
+   "suitSet": "umbrella",
+   "kept": [
+    "umbrella-11",
+    "umbrella-3",
+    "umbrella-4",
+    "umbrella-7"
+   ],
+   "curio": "umbrella-10",
+   "toBackRoom": [],
+   "restock": "pen-7",
+   "noRestock": null,
+   "counterAfter": [
+    "teapot-2",
+    "teapot-9",
+    "watch-1",
+    "pen-7"
+   ],
+   "stockAfter": 2,
+   "backRoomAfter": 5
+  },
+  {
+   "n": 3,
+   "leader": 1,
+   "plays": [
+    "watch-5",
+    "pen-6",
+    "watch-8",
+    "pen-10"
+   ],
+   "panda": "watch-1",
+   "winner": 3,
+   "nextLeader": 3,
+   "suitSet": "watch",
+   "kept": [
+    "watch-5",
+    "watch-8"
+   ],
+   "curio": "watch-1",
+   "toBackRoom": [
+    "pen-6",
+    "pen-10"
+   ],
+   "restock": "umbrella-2",
+   "noRestock": null,
+   "counterAfter": [
+    "teapot-2",
+    "teapot-9",
+    "pen-7",
+    "umbrella-2"
+   ],
+   "stockAfter": 1,
+   "backRoomAfter": 7
+  },
+  {
+   "n": 4,
+   "leader": 3,
+   "plays": [
+    "watch-3",
+    "umbrella-1",
+    "watch-2",
+    "teapot-5"
+   ],
+   "panda": null,
+   "winner": 3,
+   "nextLeader": 3,
+   "suitSet": null,
+   "kept": [
+    "watch-3",
+    "watch-2"
+   ],
+   "curio": null,
+   "toBackRoom": [
+    "umbrella-1",
+    "teapot-5"
+   ],
+   "restock": null,
+   "noRestock": "sat-out",
+   "counterAfter": [
+    "teapot-2",
+    "teapot-9",
+    "pen-7",
+    "umbrella-2"
+   ],
+   "stockAfter": 1,
+   "backRoomAfter": 9
+  },
+  {
+   "n": 5,
+   "leader": 3,
+   "plays": [
+    "pen-9",
+    "pen-12",
+    "pen-1",
+    "pen-2"
+   ],
+   "panda": "pen-7",
+   "winner": 0,
+   "nextLeader": 0,
+   "suitSet": "pen",
+   "kept": [
+    "pen-9",
+    "pen-12",
+    "pen-1",
+    "pen-2"
+   ],
+   "curio": "pen-7",
+   "toBackRoom": [],
+   "restock": "watch-10",
+   "noRestock": null,
+   "counterAfter": [
+    "teapot-2",
+    "teapot-9",
+    "umbrella-2",
+    "watch-10"
+   ],
+   "stockAfter": 0,
+   "backRoomAfter": 9
+  },
+  {
+   "n": 6,
+   "leader": 0,
+   "plays": [
+    "pen-4",
+    "teapot-10",
+    "pen-3",
+    "umbrella-5"
+   ],
+   "panda": "watch-10",
+   "winner": -1,
+   "nextLeader": 0,
+   "suitSet": null,
+   "kept": [],
+   "curio": null,
+   "toBackRoom": [
+    "pen-4",
+    "teapot-10",
+    "pen-3",
+    "umbrella-5",
+    "watch-10"
+   ],
+   "restock": null,
+   "noRestock": "stock-empty",
+   "counterAfter": [
+    "teapot-2",
+    "teapot-9",
+    "umbrella-2"
+   ],
+   "stockAfter": 0,
+   "backRoomAfter": 14
+  },
+  {
+   "n": 7,
+   "leader": 0,
+   "plays": [
+    "pen-5",
+    "teapot-4",
+    "pen-11",
+    "teapot-3"
+   ],
+   "panda": null,
+   "winner": 2,
+   "nextLeader": 2,
+   "suitSet": "pen",
+   "kept": [
+    "pen-5",
+    "pen-11"
+   ],
+   "curio": null,
+   "toBackRoom": [
+    "teapot-4",
+    "teapot-3"
+   ],
+   "restock": null,
+   "noRestock": "sat-out",
+   "counterAfter": [
+    "teapot-2",
+    "teapot-9",
+    "umbrella-2"
+   ],
+   "stockAfter": 0,
+   "backRoomAfter": 16
+  },
+  {
+   "n": 8,
+   "leader": 2,
+   "plays": [
+    "teapot-6",
+    "teapot-12",
+    "teapot-7",
+    "umbrella-6"
+   ],
+   "panda": "teapot-9",
+   "winner": 3,
+   "nextLeader": 3,
+   "suitSet": null,
+   "kept": [],
+   "curio": "teapot-9",
+   "toBackRoom": [
+    "teapot-6",
+    "teapot-12",
+    "teapot-7",
+    "umbrella-6"
+   ],
+   "restock": null,
+   "noRestock": "stock-empty",
+   "counterAfter": [
+    "teapot-2",
+    "umbrella-2"
+   ],
+   "stockAfter": 0,
+   "backRoomAfter": 20
+  },
+  {
+   "n": 9,
+   "leader": 3,
+   "plays": [
+    "watch-9",
+    "pen-8",
+    "umbrella-8",
+    "umbrella-9"
+   ],
+   "panda": null,
+   "winner": 3,
+   "nextLeader": 3,
+   "suitSet": null,
+   "kept": [
+    "watch-9"
+   ],
+   "curio": null,
+   "toBackRoom": [
+    "pen-8",
+    "umbrella-8",
+    "umbrella-9"
+   ],
+   "restock": null,
+   "noRestock": "sat-out",
+   "counterAfter": [
+    "teapot-2",
+    "umbrella-2"
+   ],
+   "stockAfter": 0,
+   "backRoomAfter": 23
+  },
+  {
+   "n": 10,
+   "leader": 3,
+   "plays": [
+    "teapot-8",
+    "teapot-11",
+    "umbrella-12",
+    "teapot-1"
+   ],
+   "panda": "teapot-2",
+   "winner": 0,
+   "nextLeader": 0,
+   "suitSet": null,
+   "kept": [],
+   "curio": "teapot-2",
+   "toBackRoom": [
+    "teapot-8",
+    "teapot-11",
+    "umbrella-12",
+    "teapot-1"
+   ],
+   "restock": null,
+   "noRestock": "last-trick",
+   "counterAfter": [
+    "umbrella-2"
+   ],
+   "stockAfter": 0,
+   "backRoomAfter": 27
+  }
+ ],
+ "end": {
+  "trump": "watch",
+  "trumpCard": "watch-12",
+  "suits": [
+   "pen",
+   "umbrella",
+   "pen",
+   "watch"
+  ],
+  "firstWins": [
+   "pen-12",
+   "umbrella-11",
+   "pen-11",
+   "watch-8"
+  ],
+  "kept": [
+   4,
+   4,
+   2,
+   5
+  ],
+  "curios": [
+   [
+    "pen-7",
+    "teapot-2"
+   ],
+   [
+    "umbrella-10"
+   ],
+   [],
+   [
+    "watch-1",
+    "teapot-9"
+   ]
+  ],
+  "scores": [
+   8,
+   6,
+   2,
+   9
+  ],
+  "scoresCurio3": [
+   10,
+   7,
+   2,
+   11
+  ],
+  "pandaTricks": 2,
+  "pandaTrumpPlays": 1,
+  "backRoom": 27,
+  "counterLeft": [
+   "umbrella-2"
+  ],
+  "stockLeft": 0
+ }
+}

@@ -13,7 +13,7 @@
 // this file import each other and a value read at module load could hit the temporal dead zone).
 // The art ids: keep BUILT_IN in step with assets/manifest.json (the kit's ui-node checks it).
 
-import { SUITS, SUIT_ICONS, cardFace, cardSuit, cardValue, cardName, fullDeck } from '../engine/index.js';
+import { SUITS, SUIT_ICONS, SUIT_NAMES, cardFace, cardSuit, cardValue, cardName, fullDeck } from '../engine/index.js';
 import { esc, img } from '../kit/assets.js';
 
 export { esc, loadManifest, useManifest, assetUrl, builtInIds, chip, img, installImageFallback, resetAssets } from '../kit/assets.js';
@@ -22,7 +22,6 @@ export { esc, loadManifest, useManifest, assetUrl, builtInIds, chip, img, instal
 // manifest, so the page works even if the manifest fetch fails (offline, file://, 404).
 const BUILT_IN = {
   'card-back': 'cards/card-back.webp',
-  'card-trump': 'cards/card-trump.webp',
   hero: 'hero-web.webp', // landing hero, 4:3 (phones)
   'hero-wide': 'hero-wide-web.webp', // landing hero, wide (700 px and up)
   favicon: 'favicon.png',
@@ -31,7 +30,7 @@ const BUILT_IN = {
   'curio-marker': 'curio-marker.webp',
   'stock-icon': 'stock-icon.webp',
 };
-for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`icon-${s}`] = `icon-${s}.webp`; }
+for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`icon-${s}`] = `icon-${s}.webp`; BUILT_IN[`card-trump-${s}`] = `cards/card-trump-${s}.webp`; }
 for (let s = 1; s <= 5; s++) BUILT_IN[`avatar-${s}`] = `avatar-${s}.webp`;
 for (const c of fullDeck()) BUILT_IN[cardFace(c)] = `cards/${cardFace(c)}.webp`; // all 48 cards
 
@@ -69,10 +68,13 @@ export function pileImg(layers, cls = '') {
   return Array.from({ length: layers }, (_, i) => `<span class="pilelayer" style="--i:${layers - 1 - i}">${cardBackImg(cls)}</span>`).join('');
 }
 
-/** The Trump card: the empty card, or the panda's first winning card laid on it with TRUMP showing above. */
-export function trumpCardImg(card, cls = '') {
-  const base = img('card-trump', { cls: `cardimg trumpcard__base ${cls}`.trim(), alt: '', label: 'Trump card', w: 300, h: 429, fallback: `<span class="asset-chip cardimg cardchip cardchip--back trumpcard__base ${esc(cls)}" role="img" aria-label="Trump card">TRUMP</span>` });
-  return card ? `${base}<span class="trumpcard__on">${cardImg(card, { cls, alt: cardName(card) })}</span>` : base;
+/** One of the four Trump cards: the card of `suit`, which lies beside the counter while that suit is trumps. */
+export function trumpCardImg(suit, cls = '') {
+  const label = `Trump card: ${SUIT_NAMES[suit]}`;
+  return img(`card-trump-${suit}`, {
+    cls: `cardimg trumpcard ${cls}`.trim(), alt: label, label, w: 300, h: 429,
+    fallback: `<span class="asset-chip cardimg cardchip cardchip--${esc(suit)} trumpcard ${esc(cls)}" role="img" aria-label="${esc(label)}"><b>TRUMP</b><i aria-hidden="true">${suitGlyph(suit)}</i></span>`,
+  });
 }
 
 /** The suit badge (a coloured disc, the colour-blind cue). */

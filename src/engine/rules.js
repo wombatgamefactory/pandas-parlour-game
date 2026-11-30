@@ -80,7 +80,7 @@ export const VARIANTS = [
     id: 'V1', name: 'PANDA_TRUMPS', code: 'pt', values: ['on', 'off'], implemented: ['on', 'off'],
     default: 'on', rule: 'R4.4, RV1', label: 'The panda trumps',
     valueLabels: { on: 'Yes: with none of the led suit he plays his highest trump', off: 'No: with none of the led suit he always sits out' },
-    description: 'Once trumps are set, the panda plays his highest trump when he has none of the led suit. Off: he sits out instead (players may still trump).',
+    description: 'With none of the led suit, the panda plays his highest trump. Off: he sits out instead (players may still trump).',
     python: 'ptrump=True / ptrump=False (V3N)',
   },
   {

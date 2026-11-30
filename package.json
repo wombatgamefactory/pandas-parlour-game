@@ -1,6 +1,6 @@
 {
   "name": "pandas-parlour-game",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Panda's Parlour: a trick-taking card game for 2 to 4 players, played in the browser",

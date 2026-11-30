@@ -89,11 +89,12 @@ small { font-size: 0.8em; }
 .how__example figcaption:last-child { margin-bottom: 0; }
 .how__example .tplay__who { color: #f3e9d4; }
 .how__example .mark { color: var(--ink); }
+.tplays--counter .tplay--trumpcard { margin-left: 14px; }
 .gallery__groups { display: grid; gap: 16px; grid-template-columns: 1fr; }
 .gallery__group { margin: 0; }
 .gallery__cards { display: flex; gap: 8px; align-items: flex-start; }
 .gallery__cards > * { flex: 1 1 0; max-width: 110px; min-width: 0; }
-.gallery__cards .trumpcard__base { width: 100%; }
+.gallery__cards .trumpcard { width: 100%; }
 .gallery__group figcaption { font-size: 0.86rem; margin-top: 8px; color: var(--ink-soft); }
 .gallery__group figcaption b { color: var(--ink); }
 
@@ -145,10 +146,9 @@ small { font-size: 0.8em; }
 .pilelayer { position: absolute; inset: 0; transform: translate(calc(var(--i, 0) * 2px), calc(var(--i, 0) * -2px)); }
 .pile .count { position: absolute; right: -4px; bottom: -4px; z-index: 4; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: var(--ink); color: #fff; font: 800 0.75rem/20px var(--font-body); text-align: center; border: 2px solid var(--card); }
 .slot__empty { position: absolute; inset: 0 0 auto 0; aspect-ratio: 300 / 429; border: 2px dashed var(--line); border-radius: 6px; display: grid; place-items: center; font-size: 0.6rem; color: var(--ink-soft); text-align: center; }
-.pile__card--trump .trumpcard__base { position: absolute; top: 0; left: 0; width: 100%; opacity: 0.9; }
-.pile--trump:not(.is-set) .trumpcard__base { opacity: 0.55; }
-.trumpcard__on { position: absolute; left: 0; top: 21.5%; width: 100%; }
-.trumpcard__on .cardimg { width: 100%; }
+.pile__card--trump { aspect-ratio: 300 / 429; }
+.pile__card--trump .trumpcard { position: absolute; top: 0; left: 0; width: 100%; }
+.pile__from { font-size: 0.68rem; color: var(--ink-soft); white-space: nowrap; }
 .pile--trump.is-set .pile__card { filter: drop-shadow(0 0 5px rgba(217, 162, 27, 0.9)); }
 .suitlabel { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .suitlabel__badge { width: 20px; height: 20px; }
@@ -372,7 +372,7 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
 
 /* ---------- wider screens ---------- */
 @media (min-width: 560px) {
-  .gallery__groups { grid-template-columns: 1.9fr 1fr; }
+  .gallery__groups { grid-template-columns: 4fr 4fr 1fr; }
 }
 @media (min-width: 700px) {
   :root { --tw: 66px; }

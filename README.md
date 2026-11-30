@@ -2,22 +2,23 @@
 
 A trick-taking card game for 2 to 4 players, played in the browser. The shop is open late: rain on the window, gaslight, and a panda in spectacles behind the counter, his best stock on show. He plays into every trick.
 
-*Everyone's first win decides something.*
+*Your first win decides what you score. You always know what the panda will play next.*
 
 **Play it online: <https://www.wombatgamefactory.com/pandas-parlour-game/>**
 
 ## How a game goes
 
-- The deck is 48 cards in four suits (Teapots, Umbrellas, Watches and Pens), numbered 1 to 12. Each round, every player is dealt a hand (14 cards at 2 players, 12 at 3, 10 at 4), four cards are turned face up in a row as **the counter**, and the rest, face down, is the panda's **stock**.
-- **The panda is not a player.** He plays second in every trick, by a fixed rule, from cards that are always face up: his highest card of the led suit; if he has none, and trumps have been set, his highest trump; otherwise he sits out. So you can see what he will play before you lead.
-- The leader plays any card, the panda answers, and everyone else follows the led suit if they can. The highest trump wins; otherwise the highest card of the led suit. There are no trumps until the panda wins a trick. After a trick he played in, the top card of the stock is turned face up onto the counter.
-- **His first win sets trumps.** His winning card goes on the Trump card, and its suit is trumps for the rest of the round.
+- The deck is 48 cards in four suits (Teapots, Umbrellas, Watches and Pens), numbered 1 to 12, and four Trump cards, one for each suit. Each round, every player is dealt a hand (14 cards at 2 players, 12 at 3, 10 at 4), four cards are turned face up in a row as **the counter**, and the rest, face down, is the panda's **stock**.
+- **The highest card on the counter names trumps.** Its suit is trumps for the whole round, and that suit's Trump card goes beside the counter. If cards tie for highest, the one turned first decides. Trumps never change during a round.
+- **The panda is not a player.** He plays second in every trick, by a fixed rule, from cards that are always face up: his highest card of the led suit; if he has none, his highest trump; if he has neither, he sits out. So you can see what he will play before you lead.
+- The leader plays any card, the panda answers, and everyone else follows the led suit if they can. The highest trump wins; otherwise the highest card of the led suit. After a trick he played in, the top card of the stock is turned face up onto the counter.
+- **If the panda wins,** the whole trick, his own card included, goes to the shared back room and scores for nobody. The player whose card would have won without him leads next.
 - **Your first winning card sets your suit.** The card you win with stays face up, and its suit is what you came in for. From then on you keep only the cards of that suit from the tricks you win, face down in your pile; every other card goes to the shared back room.
 - **Beat the panda and you take his card as a curio**, worth 2 points whatever its suit.
 - At the end of a round, each card in your pile (your face-up card too) scores 1 and each curio scores 2. **Nothing is ever subtracted.** Cards left on the counter, in the stock or in the back room score for nobody, and a player with no win has no suit and scores 0.
 - A game is 4 rounds at 2 players, 3 at 3 and 4 at 4. The highest total wins; a tie goes to the most curios over the game, and if that is level too the win is shared.
 
-The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v5.pdf), and the page has a short how-to-play with a worked example.
+The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v7.pdf), and the page has a short how-to-play with a worked example.
 
 ## What is in the game
 
@@ -34,7 +35,7 @@ Two open questions are offered as switches in the "Playtest rules" panel on the 
 
 | Switch | Standard | Other value |
 |---|---|---|
-| The panda trumps | On: with no card of the led suit, he plays his highest trump once trumps are set | Off: he never plays a trump, and sits out instead |
+| The panda trumps | On: with no card of the led suit, he plays his highest trump | Off: he never plays a trump, and sits out instead |
 | A curio is worth | 2 points | 3 points |
 
 ### Privacy

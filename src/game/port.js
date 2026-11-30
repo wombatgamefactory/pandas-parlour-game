@@ -84,7 +84,7 @@ export const art = {
 export { stats };
 
 export const analytics = {
-  params: ['curios', 'panda_tricks', 'trumps_set'],
+  params: ['curios', 'panda_tricks'],
   /** Extra game_end parameters, from the engine's measures. */
   gameEnd({ state: st }) {
     const m = st && st.measures;
@@ -93,7 +93,6 @@ export const analytics = {
       trump_trick_pct: m.tricks ? Math.round((100 * (m.pandaTrumpWins + m.playerTrumpWins)) / m.tricks) : undefined,
       curios: m.curios,
       panda_tricks: m.pandaTricks,
-      trumps_set: m.roundsWithTrumps,
     };
   },
 };
@@ -107,7 +106,7 @@ export const bugReport = {
       case 'round-end': return { kind: 'round-end', roundNo: ev.roundNo, scores: ev.scores, totals: ev.totals };
       case 'panda-plays': return { kind: 'panda-plays', roundNo: ev.roundNo, trickNo: ev.trickNo, card: ev.card };
       case 'panda-sits-out': return { kind: 'panda-sits-out', roundNo: ev.roundNo, trickNo: ev.trickNo };
-      case 'trumps-set': return { kind: 'trumps-set', roundNo: ev.roundNo, trickNo: ev.trickNo, suit: ev.suit, card: ev.card };
+      case 'trumps-set': return { kind: 'trumps-set', roundNo: ev.roundNo, suit: ev.suit, card: ev.card };
       case 'curio-taken': return { kind: 'curio', roundNo: ev.roundNo, trickNo: ev.trickNo, seat: ev.seat, card: ev.card };
       default: return null;
     }

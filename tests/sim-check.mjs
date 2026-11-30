@@ -37,7 +37,7 @@ for (const argv of [
   const cv = Number(parseArgs(argv).rules.CURIO);
   check(`${tag}: the round measures agree (leads, fed leads, suits, stock, kept + curios = score)`, games.every((g) => g.cv === cv && g.h.every((h) => h.ld.reduce((x, y) => x + y, 0) === h.tp
     && h.fe.reduce((x, y) => x + y, 0) === h.fl && h.fw <= h.fl && h.pw <= h.pt && h.su.length === g.n && h.st >= 1 && h.st <= h.tp
-    && (h.sk === null || (h.sk >= 1 && h.sk < h.tp)) && h.s.every((x, s) => x === h.k[s] + cv * h.c[s]) && (h.ts === null || h.pt >= 1)
+    && (h.sk === null || (h.sk >= 1 && h.sk < h.tp)) && h.s.every((x, s) => x === h.k[s] + cv * h.c[s]) && 'uwpt'.includes(h.tr) && h.tr.length === 1
     && (h.sh === 1) === (new Set([...h.su].filter((c) => c !== '-')).size < [...h.su].filter((c) => c !== '-').length))));
   check(`${tag}: the winners are the top total, then the most curios, and the report agrees`, games.every((g) => {
     const w = winnersOf(g);

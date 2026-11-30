@@ -46,7 +46,7 @@ async function newPage() {
   await finishBots(page);
   const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).games, STORED_NAMES.storeKey);
   check('store: two records, one std and one with the panda never trumping', stored.length === 2 && stored[0].rules_code === 'std' && stored[1].rules_code === 'pt-off' && stored[1].rules.PANDA_TRUMPS === 'off' && stored[1].players === 3 && stored[0].players === 4);
-  check('store: records carry the round breakdown and the game\'s own counts', stored.every((g) => g.round_log.length === g.rounds && g.rounds === (g.players === 3 ? 3 : 4) && Number.isInteger(g.tricks) && Number.isInteger(g.panda_tricks) && Number.isInteger(g.curios) && Number.isInteger(g.trumps_set) && Number.isInteger(g.zero_rounds) && g.round_log.every((r) => r.seats.length === g.players)));
+  check('store: records carry the round breakdown and the game\'s own counts', stored.every((g) => g.round_log.length === g.rounds && g.rounds === (g.players === 3 ? 3 : 4) && Number.isInteger(g.tricks) && Number.isInteger(g.panda_tricks) && Number.isInteger(g.curios) && !('trumps_set' in g) && Number.isInteger(g.zero_rounds) && g.round_log.every((r) => r.seats.length === g.players && ['teapot', 'umbrella', 'watch', 'pen'].includes(r.trump))));
   check('store: no hidden card lists', !JSON.stringify(stored).match(/"(hands?|stock|backRoom)"/));
 
   await page.click('.end--game [data-action=open-stats]');
@@ -59,13 +59,13 @@ async function newPage() {
   const csvText = fs.readFileSync(await csvDl.path(), 'utf8');
   const csv = csvText.trim().split('\n');
   const head = csv[0].split(',');
-  check('export: the csv carries the round columns and no hand column', csv.length === 3 && head.includes('rounds') && head.includes('round_scores') && head.includes('round_trump_tricks') && !head.some((c) => /hand/.test(c)), String(csv.length));
+  check('export: the csv carries the round columns and no hand column', csv.length === 3 && head.includes('rounds') && head.includes('round_scores') && head.includes('round_trumps') && !head.includes('trumps_set') && !head.some((c) => /hand/.test(c)), String(csv.length));
   const cell = (row, name) => csv[row].split(',')[head.indexOf(name)];
-  check('export: csv curios, panda_tricks, trumps_set and rounds equal the store', stored.every((g, i) => cell(i + 1, 'curios') === String(g.curios) && cell(i + 1, 'panda_tricks') === String(g.panda_tricks) && cell(i + 1, 'trumps_set') === String(g.trumps_set) && cell(i + 1, 'rounds') === String(g.rounds)));
+  check('export: csv curios, panda_tricks, the round trumps and rounds equal the store', stored.every((g, i) => cell(i + 1, 'curios') === String(g.curios) && cell(i + 1, 'panda_tricks') === String(g.panda_tricks) && cell(i + 1, 'round_trumps') === g.round_log.map((r) => r.trump).join(' ') && cell(i + 1, 'rounds') === String(g.rounds)));
 
   const calls = await events(page);
   const ge = calls.filter((c) => c[1] === 'game_end').map((c) => c[2]);
-  check('analytics: game_end carries trump_trick_pct (0 to 100), curios, panda_tricks and trumps_set, equal to the store', ge.length === 2 && ge.every((g, i) => g.trump_trick_pct >= 0 && g.trump_trick_pct <= 100 && g.curios === stored[i].curios && g.panda_tricks === stored[i].panda_tricks && g.trumps_set === stored[i].trumps_set && g.tricks === stored[i].tricks), JSON.stringify(ge));
+  check('analytics: game_end carries trump_trick_pct (0 to 100), curios and panda_tricks, equal to the store, and no trumps_set', ge.length === 2 && ge.every((g, i) => g.trump_trick_pct >= 0 && g.trump_trick_pct <= 100 && g.curios === stored[i].curios && g.panda_tricks === stored[i].panda_tricks && !('trumps_set' in g) && g.tricks === stored[i].tricks), JSON.stringify(ge));
   const he = calls.filter((c) => c[1] === 'hand_end').map((c) => c[2]);
   check('analytics: hand_end numbers the rounds 1 to 4 then 1 to 3, with the round\'s trick count', JSON.stringify(he.map((h) => h.hand_number)) === '[1,2,3,4,1,2,3]' && he.slice(0, 4).every((h) => h.tricks === 10) && he.slice(4).every((h) => h.tricks === 12), JSON.stringify(he));
   await page.close();

@@ -15,7 +15,7 @@ export const GAME_BROWSER_SUITES = { ui: ['ui-game-browser.mjs'], stats: ['stats
 /** The subset that needs only the engine and bots (run-all --engine). */
 export const ENGINE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs'];
 
-/** Every card must be in exactly one of the ten places of the rules: returns { ok, problem }. */
+/** Every card must be in exactly one of the nine places of the rules: returns { ok, problem }. */
 export const conservation = gameConservation;
 
 /**
@@ -115,7 +115,7 @@ export const SWEEP = {
     { name: 'another personal name', rule: 'personal-name', ...append('README.md', j('Thanks to Ju', 'an for the idea.')) },
     { name: 'control: the four example players stay allowed', control: true, ...append('README.md', 'Charles leads, Loretta follows, then Jean and Alan.') },
     { name: 'the rule book copied under another name', rule: 'size', make: () => ({ file: 'rules/copy-of-rules.pdf', data: fs.readFileSync(new URL(`../${RULEBOOK_URL}`, import.meta.url)) }) },
-    { name: 'a leak inside a fixture file', rule: 'email', file: 'tests/fixtures/worked-example-v2.json', apply: (t) => t.replace('{', j('{"note":"a.person', '@gmail', '.com",')) },
+    { name: 'a leak inside a fixture file', rule: 'email', file: 'tests/fixtures/worked-example-v3.json', apply: (t) => t.replace('{', j('{"note":"a.person', '@gmail', '.com",')) },
     { name: 'a leak inside the QA script', rule: 'local-path', ...append('tests/qa/qa-game.mjs', j('// C:', '\\Users\\someone\\x')) },
   ],
 };

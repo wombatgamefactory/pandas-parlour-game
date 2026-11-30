@@ -72,7 +72,7 @@ export function roundRows(games) {
         g: gi, r: ri, n, h, cv, tp: h.tp, lv: g.lv,
         meanScore: mean(h.s), total, zeros: h.s.filter((x) => x === 0).length,
         curioPts: sum(h.c) * cv, edge: h.s[h.L] - mean(h.s), share,
-        pandaWins: h.pt, ruffs: h.pw, sk: h.sk, ts: h.ts,
+        pandaWins: h.pt, ruffs: h.pw, sk: h.sk, tr: h.tr,
         stockOut: h.sk !== null && h.sk !== undefined, counterEmpty: h.ce !== null && h.ce !== undefined,
         settledBeforeLast: h.st < h.tp, settledTwoBefore: h.st <= h.tp - 2,
       });
@@ -153,8 +153,7 @@ export const ROUND_MEASURES = [
   ['panda wins 0 tricks', (R) => pmPct(R.map((x) => (x.pandaWins === 0 ? 1 : 0)))],
   ['panda wins 3 or more tricks', (R) => pmPct(R.map((x) => (x.pandaWins >= 3 ? 1 : 0)))],
   ['panda wins that are by a trump over the led suit', (R) => ratio(R.map((x) => x.ruffs), R.map((x) => x.pandaWins))],
-  ['trumps get set (the panda wins a trick)', (R) => pmPct(R.map((x) => (x.ts === null ? 0 : 1)))],
-  ['trick on which trumps are set (when they are), mean', (R) => { const t = R.filter((x) => x.ts !== null).map((x) => x.ts); return t.length ? pm(t) : '-'; }],
+  ['trumps of the round: Umbrellas / Watches / Pens / Teapots', (R) => ['u', 'w', 'p', 't'].map((s) => pct(mean(R.map((x) => (x.tr === s ? 1 : 0))), 0)).join(' / ')],
   ['leads his reply beats (share of leads)', (R) => ratio(R.map((x) => x.h.fl), R.map((x) => x.tp))],
   ['... and he keeps the trick (share of those leads)', (R) => ratio(R.map((x) => x.h.fw), R.map((x) => x.h.fl))],
   ['player-rounds that score nothing', (R) => pmPct(R.map((x) => x.zeros / x.n))],
@@ -248,8 +247,6 @@ export function pairedReport(stdFile, varFile) {
   const sa = (R, f) => pct(mean(R.map(f)), 1);
   const defs = [
     ['panda share of tricks', (x) => x.pandaWins / x.tp, 'p'],
-    ['trumps get set', (x) => (x.ts === null ? 0 : 1), 'p'],
-    ['trick on which trumps set, when set', null, 'x'],
     ['leads his reply beats (share of leads)', (x) => x.h.fl / x.tp, 'p'],
     ['player-rounds scoring nothing', (x) => x.zeros / x.n, 'p'],
     ['rounds with a shared suit', (x) => x.h.sh, 'p'],

@@ -14,7 +14,10 @@
 //   4. plays one all-Easy game at the smallest player count through the kit controller and checks
 //      what the port promised about it (events seen, deal counter and log, stats record fields, CSV
 //      cells, analytics parameters, bug-report entries);
-//   5. when src/kit/app.js exists (kit 2.x), requires the ui and setup groups too.
+//   5. when src/kit/app.js exists (kit 2.x), requires the ui and setup groups too;
+//   6. kit 2.1's optional fields, when set: the setup extras come as a set (fields and readExtras), their field names do not
+//      clash with the kit's own form, readExtras copes with an empty form and engine.startGame takes what it gives; and
+//      engine.cardAction gives an action the engine accepts for a legal card.
 //
 // Every problem is printed on its own line, all of them, then the process exits 1.
 //   port-contract: <what is wrong>. Fix src/game/port.js (kit <version>).
@@ -111,7 +114,7 @@ const SPEC = {
   names: [['storeKey', T.str, true], ['archiveKey', T.str, true], ['exportPrefix', T.str, true], ['reportIdPrefix', T.str, true], ['analyticsName', T.str, true]],
   engine: [['startGame', T.fn, true], ['applyAction', T.fn, true], ['getValidActions', T.fn, true], ['getPlayBlockReason', T.fn, true], ['getActionBlockReason', T.fn, true],
     ['viewFor', T.fn, true], ['legalActionsFromView', T.fn, true], ['describeEvent', T.fn, true],
-    ['VARIANTS', T.rows, false], ['DEFAULT_RULES', T.obj, false], ['rulesCode', T.fn, false], ['resolveVariants', T.fn, false], ['CARD_PHASES', T.strs, false], ['cloneState', T.fn, false]],
+    ['VARIANTS', T.rows, false], ['DEFAULT_RULES', T.obj, false], ['rulesCode', T.fn, false], ['resolveVariants', T.fn, false], ['CARD_PHASES', T.strs, false], ['cloneState', T.fn, false], ['cardAction', T.fn, false]],
   deal: [['word', T.wordEnum, true], ['counter', T.counterEnum, true], ['log', T.logEnum, true], ['events', T.events, true],
     ['logKind', T.str, false], ['endPhase', T.str, false], ['continueAction', T.action, false]],
   bots: [['getBot', T.fn, true], ['botLevels', T.fn, true], ['hardTimeBudgetMs', T.posNum, false]],
@@ -122,19 +125,19 @@ const SPEC = {
   bugReport: [['actionEntry', T.fn, true]],
   ui: [['boardFromState', T.fn, true], ['buildFrames', T.fn, true], ['tableHtml', T.fn, true], ['handBoxHtml', T.fn, true], ['sideHtml', T.fn, true], ['dealEndPanel', T.fn, true],
     ['rankTotalHtml', T.fn, true], ['tiebreakText', T.fn, true], ['previewCard', T.fn, true], ['previewText', T.fn, true],
-    ['dealEndLog', T.fn, false], ['scorePadHtml', T.fn, false], ['avatarHtml', T.fn, false], ['rulesText', T.fn, false], ['vmExtra', T.fn, false], ['onPreview', T.fn, false]],
-  setup: [['heroHtml', T.fn, true], ['subLine', T.strOrFn, true], ['strip', T.strip, true], ['howToPlayHtml', T.fn, true], ['extraSectionsHtml', T.fn, false]],
+    ['dealEndLog', T.fn, false], ['scorePadHtml', T.fn, false], ['avatarHtml', T.fn, false], ['rulesText', T.fn, false], ['vmExtra', T.fn, false], ['onPreview', T.fn, false], ['onFrame', T.fn, false]],
+  setup: [['heroHtml', T.fn, true], ['subLine', T.strOrFn, true], ['strip', T.strip, true], ['howToPlayHtml', T.fn, true], ['extraSectionsHtml', T.fn, false],
+    ['seatFieldsHtml', T.fn, false], ['extraFieldsHtml', T.fn, false], ['readExtras', T.fn, false], ['syncExtras', T.fn, false]],
 };
 
 // Designed but NOT built yet: no default, never read, rejected by name.
 const RESERVED = {
   identity: ['credit'],
-  engine: ['cardAction'],
   bots: ['stamp'],
   stats: ['migrate', 'codeLabel', 'defaultFilter'],
   analytics: ['handEnd', 'rulesCode'],
   bugReport: ['diagnostics'],
-  ui: ['onKey', 'dialogs', 'onFrame', 'coverMessage', 'skipTarget', 'focus'],
+  ui: ['onKey', 'dialogs', 'coverMessage', 'skipTarget', 'focus'],
 };
 const RESERVED_TEXT = 'reserved: designed but not built yet; add it to the kit as a minor version when a game needs it';
 
@@ -149,6 +152,73 @@ function jsonProblem(v, path = '') {
     for (const k of Object.keys(v)) { const p = jsonProblem(v[k], path ? `${path}.${k}` : k); if (p) return p; }
   }
   return null;
+}
+
+// ---------- kit 2.1: the optional setup extras and card action ----------
+
+/** Field names and ids the kit's own setup form uses: a game's extra fields must not reuse them. */
+const KIT_FORM_NAME = /^(players|type\d+|name\d+|autoPlayForced|rule-.*)$/;
+const KIT_FORM_ID = /^(setup-form|start|watch|autoPlayForced|rules-panel|rules-summary|rules-note|how|how-body|how-title|setup-title|topnav-links|rule-.*)$/;
+/** A stand-in for a setup form with none of the game's fields in it (readExtras must cope and give its defaults). */
+const EMPTY_FORM = Object.freeze({ elements: {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, dataset: {} });
+
+function setupExtrasChecks(sp, identity, engine) {
+  const hasFields = isFn(sp.seatFieldsHtml) || isFn(sp.extraFieldsHtml);
+  if (hasFields) check(isFn(sp.readExtras), '2.7', 'setup.seatFieldsHtml or setup.extraFieldsHtml is set but setup.readExtras is not, so the fields are never read. Add readExtras(form) => { ... }');
+  if (isFn(sp.readExtras)) check(hasFields, '2.7', 'setup.readExtras is set but neither setup.seatFieldsHtml nor setup.extraFieldsHtml is, so there is nothing to read');
+  if (isFn(sp.syncExtras)) check(isFn(sp.readExtras), '2.7', 'setup.syncExtras is set without setup.readExtras');
+  if (!hasFields || !okIdentity(identity)) return;
+  const n = identity.playerCounts.includes(4) ? 4 : identity.playerCounts[identity.playerCounts.length - 1];
+  const setup = { players: n, seats: Array.from({ length: identity.maxSeats }, (_, i) => ({ type: i === 0 ? 'human' : 'easy', name: '' })), rules: isObj(engine && engine.DEFAULT_RULES) ? { ...engine.DEFAULT_RULES } : {}, autoPlayForced: false };
+  const parts = [];
+  const take = (label, fn) => {
+    let html; try { html = fn(); } catch (e) { html = new Error(e.message); }
+    if (check(typeof html === 'string', '2.7', `${label} ${html instanceof Error ? `threw (${html.message})` : `gave ${show(html)}`} on the default setup (whose extras are undefined) but must give an HTML string`)) parts.push(html);
+  };
+  if (isFn(sp.seatFieldsHtml)) for (let i = 0; i < identity.maxSeats; i++) take(`setup.seatFieldsHtml(${i}, setup)`, () => sp.seatFieldsHtml(i, setup));
+  if (isFn(sp.extraFieldsHtml)) take('setup.extraFieldsHtml(setup)', () => sp.extraFieldsHtml(setup));
+  const html = parts.join('\n');
+  const names = [...html.matchAll(/\sname="([^"]*)"/g)].map((m) => m[1]);
+  const ids = [...html.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
+  check(names.length > 0, '2.7', 'the setup extra fields hold no named form field (name="..."), so readExtras(form) has nothing to read');
+  for (const nm of new Set(names)) check(!KIT_FORM_NAME.test(nm), '2.7', `the setup extra fields use name="${nm}", which the kit's own setup form uses (players, type<i>, name<i>, autoPlayForced, rule-<NAME>). Give it a name of the game's own`);
+  for (const id of new Set(ids)) check(!KIT_FORM_ID.test(id), '2.7', `the setup extra fields use id="${id}", which the kit's own page uses. Give it an id of the game's own`);
+  if (!isFn(sp.readExtras)) return;
+  let extras; try { extras = sp.readExtras(EMPTY_FORM); } catch (e) { extras = new Error(e.message); }
+  if (!check(isPlain(extras) && !jsonProblem(extras), '2.7', `setup.readExtras(form) on a form without the game's fields ${extras instanceof Error ? `threw (${extras.message})` : `gave ${show(extras)}${isPlain(extras) ? ` (${jsonProblem(extras)})` : ''}`} but must give a plain JSON object of its defaults`)) return;
+  if (isFn(sp.syncExtras)) { try { sp.syncExtras(EMPTY_FORM); } catch (e) { problem('2.7', `setup.syncExtras(form) threw on a form without the game's fields (${e.message}); it must leave a missing field alone`); } }
+  if (isObj(engine) && isFn(engine.startGame)) {
+    try {
+      const out = engine.startGame({ seed: 'port-contract-extras', players: Math.min(...identity.playerCounts), rules: {}, firstDealer: null, manualSeats: [], extras });
+      check(isObj(out) && isObj(out.state) && Array.isArray(out.events), '2.3', 'engine.startGame({ ..., extras }) must return { state, events }');
+    } catch (e) { problem('2.3', `engine.startGame({ ..., extras }) threw with the extras setup.readExtras gives on an empty form (${e.message}). The engine must take them`); }
+  }
+}
+const isPlain = (v) => isObj(v) && Object.getPrototypeOf(v) === Object.prototype;
+const okIdentity = (identity) => isObj(identity) && Array.isArray(identity.playerCounts) && identity.playerCounts.length > 0 && identity.playerCounts.every(isInt) && isInt(identity.maxSeats);
+
+/** engine.cardAction at the first card decision of a game: an action the engine accepts for a legal card, with no options and with an unknown one. */
+function cardActionChecks(engine, identity) {
+  if (!okIdentity(identity) || !isFn(engine.startGame)) return;
+  const phases = Array.isArray(engine.CARD_PHASES) ? engine.CARD_PHASES : ['play'];
+  let st;
+  try { st = engine.startGame({ seed: 'port-contract-card', players: Math.min(...identity.playerCounts), rules: {}, firstDealer: null, manualSeats: [] }).state; } catch { return; } // section 4 reports a broken engine
+  for (let k = 0; k < 500 && st && st.toAct !== null && st.toAct !== undefined && st.phase !== 'over'; k++) {
+    let legal; try { legal = engine.getValidActions(st); } catch { return; }
+    const play = phases.includes(st.phase) ? legal.find((a) => isObj(a) && typeof a.card === 'string') : null;
+    if (play) {
+      for (const options of [{}, { 'no-such-option': true }]) {
+        let act; try { act = engine.cardAction(engine.cloneState ? engine.cloneState(st) : JSON.parse(JSON.stringify(st)), st.toAct, play.card, options); } catch (e) { act = new Error(e.message); }
+        let reason = null;
+        if (isObj(act) && isStr(act.type)) { try { reason = engine.getActionBlockReason(st, act); } catch (e) { reason = `threw ${e.message}`; } }
+        check(isPlain(act) && isStr(act.type) && !jsonProblem(act) && reason === null, '2.3',
+          `engine.cardAction(state, ${st.toAct}, '${play.card}', ${JSON.stringify(options)}) ${act instanceof Error ? `threw (${act.message})` : `gave ${show(act)}`}${reason ? ` and the engine refused it (${reason})` : ''}, but for a legal card it must give a plain JSON action the engine accepts`);
+      }
+      return;
+    }
+    try { engine.applyAction(st, legal[0]); } catch { return; }
+  }
+  problem('2.3', 'engine.cardAction is set but the first 500 decisions of a game held no card decision in engine.CARD_PHASES to try it on');
 }
 
 // ---------- 0. a bare Node process ----------
@@ -267,6 +337,7 @@ if (port) {
       check(Array.isArray(items) && items.every((x) => isObj(x) && typeof x.icon === 'string' && (isStr(x.value) || Number.isFinite(x.value)) && isStr(x.label)), '2.7',
         `setup.strip ${items instanceof Error ? `threw (${items.message})` : `gave ${show(items)}`} but must be an array of { icon (an inline SVG string), value, label }`);
     }
+    setupExtrasChecks(sp, port.identity, port.engine);
   }
   if (okObj(engine) && Array.isArray(engine.VARIANTS)) {
     engine.VARIANTS.forEach((row, i) => {
@@ -326,6 +397,8 @@ if (port) {
       check(isObj(t) && Object.values(t).every((f) => isStr(f)), '2.6', 'art.builtIn() must return an object { id: file } of strings');
     } catch (e) { problem('2.6', `art.builtIn() threw: ${e.message}`); }
   }
+
+  if (okObj(engine) && isFn(engine.cardAction)) cardActionChecks(engine, identity);
 
   // ---------- 4. behaviour: one all-Easy game through the kit controller ----------
   const allThere = okObj(identity) && okObj(engine) && okObj(deal) && okObj(bots) && okObj(stats) && okObj(analytics) && okObj(bugReport)

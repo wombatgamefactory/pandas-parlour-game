@@ -59,10 +59,22 @@ export const tmpFolder = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefi
  * Returns the folder. The real port moves to src/game/port-real.js; nothing in `root` is touched.
  */
 export function makePhaseSiteCopy(root) {
-  const dest = tmpFolder('kit-phase-site-');
+  return siteCopyWith(root, 'kit-phase-site-', 'phase-site-port.js');
+}
+
+/**
+ * kit 2.1: a copy of the repo whose port is wrapped by tests/kit/options-port.mjs (setup extras, a per-turn option with
+ * engine.cardAction, ui.onFrame), so the page's wiring of those optional fields is proved on any game. Returns the folder.
+ */
+export function makeOptionsSiteCopy(root) {
+  return siteCopyWith(root, 'kit-options-site-', 'options-site-port.js');
+}
+
+function siteCopyWith(root, prefix, fixture) {
+  const dest = tmpFolder(prefix);
   copyTree(root, dest, { rename: (rel) => (rel === 'src/game/port.js' ? 'src/game/port-real.js' : rel) });
   // the wrapper port is a fixture (not a .mjs, so the purity scan does not read it as one of this suite's own imports)
-  const wrapper = fs.readFileSync(new URL('./fixtures/phase-site-port.js', import.meta.url), 'utf8');
+  const wrapper = fs.readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url), 'utf8');
   fs.writeFileSync(path.join(dest, 'src/game/port.js'), wrapper);
   return dest;
 }

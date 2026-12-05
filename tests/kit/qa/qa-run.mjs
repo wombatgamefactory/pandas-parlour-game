@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { createQa, OBSERVER, playBrowserGame } from './qa-lib.mjs';
 import { runGameSuites } from '../browser-lib.mjs';
 import * as support from '../../game-support.mjs';
+import { dealsOk, dealsText, minDeals } from '../deals.mjs';
 import { G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, plain, rulesWordsFor } from '../page-kit.mjs';
 
 const TESTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -185,7 +186,7 @@ await scenario('All-bot games at every seat count', async () => {
     check(`${n} bots: finishes by itself with a ranking`, (await page.locator('.rank').count()) === n);
     check(`${n} bots: no hand is shown`, (await page.locator('.hand .card').count()) === 0);
     const stored = (await storedGames(page, STORED.storeKey))[0];
-    check(`${n} bots: recorded with ${support.dealsPerGame(n)} ${WORD}s and no human seat`, stored[G.stats.keys.deals] === support.dealsPerGame(n) && stored.seats.every((s) => s.type === 'bot'), JSON.stringify(stored.seats));
+    check(`${n} bots: recorded with ${dealsText(n)} ${WORD}s and no human seat`, dealsOk(n, stored[G.stats.keys.deals]) && stored.seats.every((s) => s.type === 'bot'), JSON.stringify(stored.seats));
     if (n === MAIN_N) await shot(page, 'bots-end');
     await page.close();
   }
@@ -219,10 +220,10 @@ await scenario('Pass-and-play', async () => {
     check(`${humans} humans in ${n}p: the game ends`, (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
     // A cover is due before a human decision whenever the human to act is not the one whose hand was last shown. Every seat plays one card in every trick
     // and the trick count of a deal is handSize(n), so within a trick any two humans acting one after the other are different seats: at least (humans - 1)
-    // covers per trick, and at least handSize(n) tricks in each of dealsPerGame(n) deals. (Only the first human of a trick can be the same seat as the last
+    // covers per trick, and at least handSize(n) tricks in each of at least minDeals(n) deals (dealsPerGame(n), or the low end of dealsRange(n)). (Only the first human of a trick can be the same seat as the last
     // human of the one before, when that seat leads again.) A cover missing before some decisions would fall below this; a seat that never got one could not act
     // at all. The bound holds because `begin` leaves "Play forced cards for me" off, so every card is a click.
-    const minCovers = (humans - 1) * support.handSize(n) * support.dealsPerGame(n);
+    const minCovers = (humans - 1) * support.handSize(n) * minDeals(n);
     check(`${humans} humans in ${n}p: a cover before every human decision (at least ${minCovers}), never a leak`, s.covers >= minCovers && s.leaks === 0 && (await page.evaluate(() => window.__snaps.filter((x) => x.o.leak).length)) === 0, JSON.stringify(s));
     check(`${humans} humans in ${n}p: the report form never opened behind a cover`, (await page.evaluate(() => window.__snaps.filter((x) => x.o.bugFormBehindCover).length)) === 0);
     check(`${humans} humans in ${n}p: the observer never saw the page without a coherent screen`, (await page.evaluate(() => window.__snaps.every((x) => !x.o.bodyBad))));

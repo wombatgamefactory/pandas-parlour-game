@@ -5,7 +5,8 @@
 //   * with two or more humans a hand is on show ONLY while it is that human's own decision, after they confirmed
 //     the cover, and never while a replay of what just happened, a deal-end modal or a resting deal end is on screen;
 //   * in a card phase (engine.CARD_PHASES) every card of the hand to act carries a block reason or null, and every
-//     legal card a hint from the game's ui.previewCard, worked out on an all-manual copy (preview.js, GF3);
+//     legal card a hint from the game's ui.previewCard, worked out on an all-manual copy (preview.js, GF3); with
+//     engine.cardAction (kit 2.1) the hint is for the action the click would send under the page's ui.options;
 //   * phase mode (deal.endPhase): at a resting deal end `canContinue` is true when a human is at the table.
 //
 // Then the game's ui.vmExtra(vm, { ctl, ui }) is merged over the result; it may add fields or replace state,
@@ -43,11 +44,17 @@ export function makeVm({ ctl, ui, board, log }) {
   if (handSeat !== null) hand = isLive ? view.hand : ((board.hands && board.hands[handSeat]) || []);
   const reasons = new Map();
   const hints = new Map();
+  const cardAction = typeof G.engine.cardAction === 'function' ? G.engine.cardAction : null;
+  /** The action a click on `c` would send, for its hint (kit 2.1); undefined without cardAction or when it throws. */
+  const actionOf = (c) => {
+    if (!cardAction) return undefined;
+    try { return cardAction(st, handSeat, c, { ...(ui.options || {}) }); } catch { return undefined; }
+  };
   if (myTurn && G.engine.CARD_PHASES.includes(st.phase)) {
     for (const c of hand) {
       const r = ctl.blockReason(c, handSeat);
       reasons.set(c, r);
-      if (!r) hints.set(c, previewOnClone(st, c));
+      if (!r) hints.set(c, previewOnClone(st, c, actionOf(c)));
     }
   }
   const vm = {

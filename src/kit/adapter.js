@@ -29,6 +29,7 @@ const DEFAULTS = {
     resolveVariants: () => ({}),
     CARD_PHASES: ['play'],
     cloneState: (state) => JSON.parse(JSON.stringify(state)),
+    cardAction: null, // kit 2.1: null = a card click sends { type: 'play', card }
   },
   deal: { logKind: 'hand', endPhase: null, continueAction: null },
   bots: { hardTimeBudgetMs: null },
@@ -36,8 +37,8 @@ const DEFAULTS = {
   stats: { sums: () => ({}), columns: {}, lead: null, section: null, rulesNote: '', isRecord: () => true },
   analytics: { gameEnd: () => ({}) },
   bugReport: {},
-  ui: { dealEndLog: null, scorePadHtml: null, avatarHtml: null, rulesText: null, vmExtra: null, onPreview: null },
-  setup: { extraSectionsHtml: null },
+  ui: { dealEndLog: null, scorePadHtml: null, avatarHtml: null, rulesText: null, vmExtra: null, onPreview: null, onFrame: null },
+  setup: { extraSectionsHtml: null, seatFieldsHtml: null, extraFieldsHtml: null, readExtras: null, syncExtras: null },
 };
 
 let source = null; // a port-like object that replaces the real port (tests only)

@@ -6,6 +6,11 @@
 //   setup.strip                 the at-a-glance strip: [{ icon (inline SVG), value, label }] (or a function returning it)
 //   setup.howToPlayHtml(rules)  How to play, inside #how-body (redrawn when the Playtest switches change)
 //   setup.extraSectionsHtml()   panels after How to play (optional: a gallery)
+//   setup.seatFieldsHtml(seat, setup)  kit 2.1, optional: the game's own fields inside each seat's fieldset, after Player
+//   setup.extraFieldsHtml(setup)       kit 2.1, optional: the game's own fields for the whole game, after the seats
+//   setup.readExtras(form)             kit 2.1, optional: those fields read into setup.extras (plain JSON), which the page
+//                                      hands to engine.startGame as `extras`; never part of the rules or the rules code
+//   setup.syncExtras(form)             kit 2.1, optional: keeps those fields consistent on every change of the form
 //   identity.name, tagline, rulebookUrl, footer, playerCounts, maxSeats, defaultNames; engine.VARIANTS, DEFAULT_RULES,
 //   rulesCode, resolveVariants; ui.avatarHtml (seat legends), ui.rulesText (the switches in words).
 //
@@ -52,8 +57,9 @@ function offered(levels, id) {
 }
 
 function seatFieldset(i, levels, setup) {
-  const { identity, ui } = game();
+  const { identity, ui, setup: page } = game();
   const seat = setup.seats[i] || { type: 'easy', name: '' };
+  const seatExtra = typeof page.seatFieldsHtml === 'function' ? `\n      ${page.seatFieldsHtml(i, setup)}` : '';
   const type = offered(levels, seat.type) ? seat.type : 'easy';
   const avatar = typeof ui.avatarHtml === 'function' ? ui.avatarHtml(i, 'seatform__avatar') : '';
   const named = identity.defaultNames && identity.defaultNames.length > 0;
@@ -61,7 +67,7 @@ function seatFieldset(i, levels, setup) {
   const placeholder = named ? (identity.defaultNames[i] || `Seat ${i + 1}`) : (i === 0 ? 'You' : `Seat ${i + 1}`);
   return `<fieldset class="seatform" data-seat="${i}"${i >= setup.players ? ' hidden' : ''}>
       <legend>${avatar}Seat ${i + 1}</legend>
-      <label class="field"><span>Player</span><select name="type${i}">${seatTypeOptions(levels, type)}</select></label>
+      <label class="field"><span>Player</span><select name="type${i}">${seatTypeOptions(levels, type)}</select></label>${seatExtra}
       <label class="field">${label}<input name="name${i}" type="text" maxlength="16" autocomplete="off" value="${esc(seat.name)}" placeholder="${esc(placeholder)}"></label>
     </fieldset>`;
 }
@@ -104,6 +110,7 @@ export function landingHtml(levels, setup = defaultSetup(), message = '') {
     ? `\n        <a class="linkbtn" href="${esc(identity.rulebookUrl)}" target="_blank" rel="noopener" data-action="rulebook">Rule book</a>`
     : '';
   const extra = typeof page.extraSectionsHtml === 'function' ? `\n    ${page.extraSectionsHtml()}` : '';
+  const fields = typeof page.extraFieldsHtml === 'function' ? `\n        ${page.extraFieldsHtml(setup)}` : '';
   return `<div class="landing">
     <nav class="topnav" aria-label="Site">
       <span class="topnav__brand">${esc(identity.name)}</span>
@@ -125,7 +132,7 @@ export function landingHtml(levels, setup = defaultSetup(), message = '') {
       <h2 id="setup-title">Set up a game</h2>
       <form id="setup-form" novalidate>
         <fieldset class="players"><legend>Players</legend><div class="segs">${radios}</div></fieldset>
-        <div class="setup__seats">${seats}</div>
+        <div class="setup__seats">${seats}</div>${fields}
         <p class="hint">Set every seat to a bot to watch a game. With two or more humans you pass the device, and a cover hides each hand between turns.</p>
         <label class="check"><input type="checkbox" name="autoPlayForced" id="autoPlayForced"${setup.autoPlayForced ? ' checked' : ''}><span><b>Play forced cards for me</b><small>When you have only one card you are allowed to play, play it automatically. Leave this off while you learn which cards are legal.</small></span></label>
         ${rulesPanelHtml(setup)}
@@ -149,9 +156,9 @@ export function landingHtml(levels, setup = defaultSetup(), message = '') {
 
 // ---------- form helpers ----------
 
-/** Reads the form into a setup object (never throws). */
+/** Reads the form into a setup object (never throws). With setup.readExtras it carries `extras`; without it, no such key. */
 export function readSetup(form) {
-  const { identity, engine } = game();
+  const { identity, engine, setup: page } = game();
   const v = (n) => (form.elements[n] ? form.elements[n].value : '');
   const checked = form.querySelector('input[name="players"]:checked');
   const players = checked ? Number(checked.value) : 4;
@@ -159,7 +166,11 @@ export function readSetup(form) {
   const rules = {};
   for (const def of engine.VARIANTS) rules[def.name] = v(`rule-${def.name}`) || def.default;
   const auto = form.elements.autoPlayForced;
-  return { players, seats, rules, autoPlayForced: !!(auto && auto.checked) };
+  const out = { players, seats, rules, autoPlayForced: !!(auto && auto.checked) };
+  if (typeof page.readExtras === 'function') {
+    try { out.extras = page.readExtras(form) || {}; } catch { out.extras = {}; }
+  }
+  return out;
 }
 
 /** The Playtest switches of a setup in words: the game's ui.rulesText, else the rules code. No closing full stop. */
@@ -175,6 +186,9 @@ function rulesWords(setup, code) {
  */
 export function syncSetupForm(form) {
   const { ui, engine, setup: page } = game();
+  if (typeof page.syncExtras === 'function') {
+    try { page.syncExtras(form); } catch { /* the kit's own fields below still sync */ }
+  }
   const setup = readSetup(form);
   form.querySelectorAll('fieldset.seatform').forEach((fs) => { fs.hidden = Number(fs.dataset.seat) >= setup.players; });
   form.querySelectorAll('.rule[data-only-for]').forEach((row) => {

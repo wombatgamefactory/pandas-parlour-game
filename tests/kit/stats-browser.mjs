@@ -28,6 +28,7 @@ import { createStatsStore, createRecorder, storeKey } from '../../src/kit/stats-
 import { createController } from '../../src/kit/controller.js';
 import { statsHtml } from '../../src/kit/stats-view.js';
 import { pageKit, G, COUNTS, MIN_N, MAIN_N, MID_N, SWITCH, VARIANTS, WORD, rulesWith, switchCode } from './page-kit.mjs';
+import { dealsOk, dealsText, minDeals } from './deals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TESTS = path.join(ROOT, 'tests');
@@ -44,8 +45,10 @@ const SW_VARIANT = SWITCH ? VARIANTS.find((v) => v.name === SWITCH.name) : null;
 const N1 = MAIN_N;
 const N2 = SWITCH && SW_VARIANT && SW_VARIANT.onlyFor ? SW_VARIANT.onlyFor[0] : (MID_N !== MAIN_N ? MID_N : MIN_N);
 const SW_RULES = SWITCH ? { [SWITCH.name]: SWITCH.value } : {};
-const D1 = support.dealsPerGame(N1);
-const D2 = support.dealsPerGame(N2);
+// The deals of the two games in 'games': a game of fixed length plays exactly dealsPerGame(n); one of variable length
+// (support.dealsRange) is read back from the two stored records below, once each is checked to lie within the range.
+let D1 = minDeals(N1);
+let D2 = minDeals(N2);
 
 const chromium = await requireChromium('stats-browser');
 const { base: BASE, close } = await serveRepo(ROOT);
@@ -125,7 +128,8 @@ if (part('games')) {
 
   const stored = await K.storedGames(page, STORED.storeKey); // [] when the page wrote nothing under the literal key
   check('store: two records, the first standard and the second under the switch (or standard)', stored.length === 2 && stored[0].rules_code === 'std' && stored[1].rules_code === CODE2 && stored[0].players === N1 && stored[1].players === N2 && (!SWITCH || stored[1].rules[SWITCH.name] === SWITCH.value));
-  check('store: each record counts its deals under stats.keys.deals, with one score list per deal', stored.every((g) => g[G.stats.keys.deals] === support.dealsPerGame(g.players) && g[G.stats.keys.scores].length === g[G.stats.keys.deals]));
+  check('store: each record counts its deals under stats.keys.deals, with one score list per deal', stored.every((g) => dealsOk(g.players, g[G.stats.keys.deals]) && g[G.stats.keys.scores].length === g[G.stats.keys.deals]));
+  if (stored.length === 2) { D1 = stored[0][G.stats.keys.deals]; D2 = stored[1][G.stats.keys.deals]; }
   check('store: no name is stored for bots or for untouched default seat names', stored.every((g) => g.seats.every((s) => !('name' in s))));
 
   // exports
@@ -206,7 +210,9 @@ if (part('real host')) {
   await finishBots(page);
   const calls = await events(page);
   const names = calls.map((c) => c[1]);
-  check(`real host: game_start, one hand_end per ${WORD} (${support.dealsPerGame(MIN_N)}) and game_end fired`, names.filter((n) => n === 'game_start').length === 1 && names.filter((n) => n === 'hand_end').length === support.dealsPerGame(MIN_N) && names.filter((n) => n === 'game_end').length === 1, names.join(','));
+  const handEnds = names.filter((n) => n === 'hand_end').length;
+  const geHands = (calls.find((c) => c[1] === 'game_end') || [])[2];
+  check(`real host: game_start, one hand_end per ${WORD} (${dealsText(MIN_N)}) and game_end fired`, names.filter((n) => n === 'game_start').length === 1 && dealsOk(MIN_N, handEnds) && (!geHands || geHands.hands === undefined || geHands.hands === handEnds) && names.filter((n) => n === 'game_end').length === 1, names.join(','));
   check('real host: every parameter is whitelisted and a number or short token, and game_name is names.analyticsName', calls.every((c) => Object.entries(c[2] || {}).every(([k, v]) => ALLOWED_PARAMS.includes(k) && (typeof v === 'number' || TOKEN.test(v))) && c[2].game_name === STORED.analyticsName));
   check('real host: no name, seed or sentence is sent', !new RegExp(`seed|${[...G.identity.defaultNames, 'Harbour'].join('|')}`).test(JSON.stringify(calls)));
   await page.close();

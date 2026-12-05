@@ -5,6 +5,7 @@
 // the live manual seats) could run on into another player's forced reply and show it: that would tell the viewer
 // that the player holds exactly one card of the suit. On the all-manual copy the trick stops after this card.
 // The game's ui.previewCard(simState, card) then reads the copy as it likes; the live state is never touched.
+// kit 2.1: with engine.cardAction the hint is for the action the click would send, given as a third argument.
 //
 // No DOM; reads the game only inside its function, through adapter.js.
 
@@ -19,7 +20,11 @@ export function previewState(state) {
   return sim;
 }
 
-/** The game's hint for `card`, from ui.previewCard on the all-manual copy (null when the card has none). */
-export function previewOnClone(state, card) {
-  return game().ui.previewCard(previewState(state), card);
+/**
+ * The game's hint for `card`, from ui.previewCard on the all-manual copy (null when the card has none). `action` (kit 2.1)
+ * is what engine.cardAction says a click would send; without it previewCard gets exactly its two arguments.
+ */
+export function previewOnClone(state, card, action) {
+  const { ui } = game();
+  return action === undefined ? ui.previewCard(previewState(state), card) : ui.previewCard(previewState(state), card, action);
 }

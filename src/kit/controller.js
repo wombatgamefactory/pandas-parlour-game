@@ -38,6 +38,8 @@ const MAIN_THREAD_CTX = Object.freeze({ expired: () => false });
  * @param {number|null} [cfg.firstDealer]             default: drawn from the seed
  * @param {boolean} [cfg.autoPlayForced]              default true: a human's only legal card plays itself;
  *                                                     false: humans click it (the setup screen's learner option)
+ * @param {object} [cfg.extras]                       kit 2.1: the game's own setup choices (setup.readExtras), handed to
+ *                                                     engine.startGame as `extras`; left out of the call when not given
  */
 export function createController(cfg) {
   const { engine, deal, bots, dealEndMode } = game();
@@ -53,7 +55,10 @@ export function createController(cfg) {
   const humanSeats = seats.map((s, i) => (s.type === 'human' ? i : -1)).filter((i) => i >= 0);
   const names = seats.map((s, i) => s.name || (s.type === 'human' ? (humanSeats.length === 1 ? 'You' : `Player ${i + 1}`) : `${bots.getBot(s.type).label} bot ${i + 1}`));
   const autoPlayForced = cfg.autoPlayForced !== false;
-  const started = engine.startGame({ seed, players: n, rules: cfg.rules || {}, firstDealer: cfg.firstDealer ?? null, manualSeats: autoPlayForced ? [] : humanSeats });
+  const { extras } = cfg;
+  const startArgs = { seed, players: n, rules: cfg.rules || {}, firstDealer: cfg.firstDealer ?? null, manualSeats: autoPlayForced ? [] : humanSeats };
+  if (extras !== undefined) startArgs.extras = extras; // a game without setup extras gets exactly the call it always had
+  const started = engine.startGame(startArgs);
   const state = started.state;
   const botRngs = seats.map((_, seat) => makeRng(deriveSeed(seed, 'bot', seat)));
   const log = []; // { text, event }
@@ -96,6 +101,7 @@ export function createController(cfg) {
     names,
     humanSeats,
     autoPlayForced,
+    extras, // the setup extras this game was started with (undefined without them)
     startEvents: started.events,
     get state() { return state; },
     get log() { return log; },

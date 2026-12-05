@@ -28,6 +28,7 @@ import { makeRng, deriveSeed, rngPick } from '../../src/kit/rng.js';
 import * as support from '../game-support.mjs';
 import { suite, throws } from './lib.mjs';
 import { makePhasePort } from './phase-port.mjs';
+import { dealsOk, dealsText } from './deals.mjs';
 
 const { check, done } = suite('controller');
 const J = (x) => JSON.stringify(x);
@@ -42,7 +43,6 @@ const MAIN_COUNT = COUNTS.includes(4) ? 4 : (COUNTS.find((n) => n >= 3) ?? MAX_C
 const PP_COUNT = MAIN_COUNT; // pass-and-play and the cover tests (three or more seats, so a bot sits among the humans)
 const HUMAN_NAMES = ['North', 'East', 'South', 'West', 'Centre']; // compass words: no game retires them as example names
 const bot = (level) => game().bots.getBot(level);
-const dealsPerGame = support.dealsPerGame;
 
 /** Seats with humans at `humanSeats` (named North, East ...) and `level` bots elsewhere. */
 function seatsWith(n, humanSeats, level = 'easy') {
@@ -116,7 +116,7 @@ const isDealEndEvents = (events) => events.some((e) => e.type === game().deal.ev
     }
   }
   const d = game().deal;
-  check('human v bots: the game finishes with every deal in the log', ctl.isFinished() && ctl.state.result !== null && ctl.state[d.log].length === dealsPerGame(n));
+  check(`human v bots: the game finishes with every deal in the log (${dealsText(n)})`, ctl.isFinished() && ctl.state.result !== null && dealsOk(n, ctl.state[d.log].length), `${ctl.state[d.log].length}`);
   check('human v bots: one human sees their own hand and never needs a hand-off', shownOk);
   check('human v bots: illegal cards are refused with a message', stats.refusalMessages > 0 && stats.badAccept === 0, `${stats.refusalMessages}`);
   check('human v bots: legal actions are accepted', stats.badRefuse === 0 && stats.turns > 10, `${stats.turns} turns`);
@@ -207,8 +207,9 @@ function passAndPlay(label, n, seed) {
     humanTurn(ctl, rng, stats);
   }
   const d = game().deal;
-  check(`${label}: the game finishes`, ctl.isFinished() && ctl.state[d.log].length === dealsPerGame(n));
-  check(`${label}: a hand-off happens before each new human's decision`, handoffs >= dealsPerGame(n) && handoffs > humans.length, `${handoffs}`);
+  const deals = ctl.state[d.log].length;
+  check(`${label}: the game finishes (${dealsText(n)} deals)`, ctl.isFinished() && dealsOk(n, deals), `${deals}`);
+  check(`${label}: a hand-off happens before each new human's decision`, handoffs >= deals && handoffs > humans.length, `${handoffs}`);
   check(`${label}: a hand is never shown before its owner confirms`, !leak);
   check(`${label}: names from the setup are used`, ctl.names[0] === 'North' && ctl.log.some((l) => /North|East|South/.test(l.text)));
   check(`${label}: a refused card is never accepted`, stats.badAccept === 0 && stats.badRefuse === 0);
@@ -303,7 +304,7 @@ coverAfterDealEnd('cover after a deal end (real port)');
   ctl.runBots();
   const e = game().engine;
   const code = e.rulesCode(e.resolveVariants(rules), n);
-  check('all bots: the game plays to the end with no human input', ctl.isFinished() && support.conservation(ctl.state).ok && ctl.state[game().deal.log].length === dealsPerGame(n));
+  check('all bots: the game plays to the end with no human input', ctl.isFinished() && support.conservation(ctl.state).ok && dealsOk(n, ctl.state[game().deal.log].length));
   check(`all bots: the rules code is the engine's for these rules (${code})`, ctl.state.rulesCode === code && (support.SWITCH ? code !== 'std' : code === 'std'), `${ctl.state.rulesCode}`);
   check('all bots: nobody\'s hand is shown', ctl.shownSeat() === null && !ctl.needsHandoff());
   check('all bots: no bot proposal was refused', ctl.botRefusals === 0);
@@ -501,12 +502,13 @@ function phaseSuite(label, plain) {
     // (a final reckoning that waits for a click). Which it is belongs to the game, so it must be the same at every player count.
     const lastRests = !steps.some((s) => s.includes(d.events.end) && s.includes(d.events.gameEnd));
     if (LAST_RESTS === null) LAST_RESTS = lastRests;
-    const expected = dealsPerGame(n) - (lastRests ? 0 : 1);
+    const deals = c.state[d.log].length; // a game of variable length (support.dealsRange) is checked against the deals it played
+    const expected = deals - (lastRests ? 0 : 1);
     const dealing = afterEnd.filter(continues);
-    check(`${label} ${n}p: the table plays to the end with no human`, c.isFinished() && c.state[d.log].length === dealsPerGame(n));
+    check(`${label} ${n}p: the table plays to the end with no human (${dealsText(n)} deals)`, c.isFinished() && dealsOk(n, deals), `${deals}`);
     check(`${label} ${n}p: it rested at the deal end once per deal (the last deal too only when its Continue ends the game), the same at every player count`, rests === expected && lastRests === LAST_RESTS, `${rests} rests, expected ${expected}`);
     check(`${label} ${n}p: the step that ends a deal does not deal the next one`, endSteps.length === expected && endSteps.every((s) => !s.includes(d.events.start)));
-    check(`${label} ${n}p: the very next step is the continue action: it deals the next deal, or after the last deal's rest it ends the game`, afterEnd.length === expected && dealing.length === dealsPerGame(n) - 1
+    check(`${label} ${n}p: the very next step is the continue action: it deals the next deal, or after the last deal's rest it ends the game`, afterEnd.length === expected && dealing.length === deals - 1
       && afterEnd.every((s) => continues(s) || (lastRests && s.includes(d.events.gameEnd))), J(afterEnd));
     if (plain) check(`${label} ${n}p: the final state equals the modal-mode game's`, J(c.state) === plain.get(seed));
     check(`${label} ${n}p: no refused bot answers`, c.botRefusals === 0);
@@ -549,7 +551,7 @@ function phaseSuite(label, plain) {
       if (c.isDealEnd()) { rests++; if (c.shownSeat() !== 0) seesOwn = false; c.play(d.continueAction); } else if (c.isHumanTurn()) c.play(c.legalActions()[0]);
     }
     check(`${label} one human: a lone human sees their hand throughout`, seesOwn);
-    check(`${label} one human: the game finishes, resting at each deal end (the last too only when its Continue ends the game)`, c.isFinished() && rests === dealsPerGame(n) - (LAST_RESTS ? 0 : 1), `${rests}`);
+    check(`${label} one human: the game finishes, resting at each deal end (the last too only when its Continue ends the game)`, c.isFinished() && dealsOk(n, c.state[d.log].length) && rests === c.state[d.log].length - (LAST_RESTS ? 0 : 1), `${rests}`);
   }
 
   // D. the worker path at the deal end of an all-bot table: the bots answer through the port's own getBot.
@@ -564,7 +566,7 @@ function phaseSuite(label, plain) {
       const action = game().bots.getBot(task.level).chooseAction(task.view, rng, { expired: () => false });
       if (!Array.isArray(c.applyBotResult(task, { action, rng }))) { ok = false; break; }
     }
-    check(`${label} worker path: a game with deal-end rests finishes through botTask / applyBotResult`, ok && c.isFinished() && viaTask === dealsPerGame(n) - (LAST_RESTS ? 0 : 1), `${viaTask}`);
+    check(`${label} worker path: a game with deal-end rests finishes through botTask / applyBotResult`, ok && c.isFinished() && dealsOk(n, c.state[d.log].length) && viaTask === c.state[d.log].length - (LAST_RESTS ? 0 : 1), `${viaTask}`);
   }
 
   // E. the pass-and-play checks and the cover, in phase mode.

@@ -29,6 +29,7 @@ import { game } from '../../src/kit/adapter.js';
 import { makeRng, deriveSeed } from '../../src/kit/rng.js';
 import * as support from '../game-support.mjs';
 import { suite } from './lib.mjs';
+import { dealsOk } from './deals.mjs';
 
 const { check, done } = suite('smoke');
 
@@ -103,7 +104,7 @@ function playOut(players, rules, seed, { everyStep = false, keepEvents = false }
       state = copy; // continue on the round-tripped copy
     }
   }
-  r.over = state.phase === 'over' && state.result !== null && state[deal.log].length === support.dealsPerGame(players);
+  r.over = state.phase === 'over' && state.result !== null && dealsOk(players, state[deal.log].length);
   r.state = state;
   return r;
 }

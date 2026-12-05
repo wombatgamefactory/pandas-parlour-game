@@ -15,6 +15,10 @@
 //                focus into overlays (focus.js) and back to the hand for a keyboard player (GF8)
 //   bots         one decision at a time through the Worker (bot-driver.js), paced by the speed, six attempts
 //   GF14         when a deal end closes with two or more humans seated, the next human to act gets a cover
+//   kit 2.1      optional port fields: setup extras (setup.readExtras) handed to the session; per-turn options
+//                ([data-action="option"][data-option] buttons flip ui.options, cleared after every action) and
+//                engine.cardAction(state, seat, card, options) for the action a card click sends; ui.onFrame(root, vm)
+//                after every render of the game screen
 //
 // Every part is a separately exported kit module, so a game that cannot use this file can still compose them in a
 // thin main.js of its own (the fallback; see README.md). Importing this file in Node does nothing: boot() runs only
@@ -81,6 +85,7 @@ export function boot(doc = document) {
     panels: {}, // details open/closed memory
     frame: null, // the playback frame being shown, or null for the live table
     modal: null, // modal mode: the deal end waiting for Continue
+    options: {}, // kit 2.1: the per-turn options a [data-action="option"] button flips; cleared after every action
     cache: { hints: new Map(), reasons: new Map(), board: null },
   };
 
@@ -165,6 +170,7 @@ export function boot(doc = document) {
         seed: freshSeed(),
         rules: { ...setup.rules },
         autoPlayForced: !!setup.autoPlayForced,
+        ...(setup.extras !== undefined ? { extras: setup.extras } : {}), // kit 2.1: only a game with setup.readExtras has them
       });
     } catch (err) {
       ctl = null;
@@ -174,7 +180,7 @@ export function boot(doc = document) {
     }
     lastSetup = setup;
     setupMessage = '';
-    Object.assign(ui, { selected: null, preview: null, note: '', endClosed: false, wantHandFocus: false });
+    Object.assign(ui, { selected: null, preview: null, note: '', endClosed: false, wantHandFocus: false, options: {} });
     logEntries = [];
     for (const l of ctl.log) logEntries.push({ text: l.text, kind: l.event.type === G.deal.events.start ? G.deal.logKind : 'info' });
     shownBoard = G.ui.boardFromState(ctl.state, ctl.humanSeats);
@@ -193,6 +199,7 @@ export function boot(doc = document) {
       ui.note = '';
       ui.selected = null;
       ui.preview = null;
+      ui.options = {}; // an option is for one decision
       hooks.events(processedEvents);
       startPlayback(processedEvents);
       return;
@@ -269,6 +276,9 @@ export function boot(doc = document) {
     }
     app.innerHTML = gameHtml(vm);
     refreshPreview();
+    if (typeof G.ui.onFrame === 'function') { // kit 2.1: the game's own effects on what was just drawn (a token sliding, a card turning)
+      try { G.ui.onFrame(app, vm); } catch (err) { logEvent('hook-failed', `ui.onFrame: ${err && err.message ? err.message : err}`); }
+    }
     focusOverlay(app, hadOverlay);
     if (hadHandFocus && keyboardUser()) ui.wantHandFocus = true;
     if ((hadHandFocus || ui.wantHandFocus) && vm.myTurn && !isCoarse()) {
@@ -328,8 +338,30 @@ export function boot(doc = document) {
       refreshPreview();
       return;
     }
-    const res = ctl.play({ type: 'play', card });
+    let action = { type: 'play', card };
+    if (typeof G.engine.cardAction === 'function') { // kit 2.1: the game says what a click on this card sends
+      try { action = G.engine.cardAction(st, seat, card, { ...ui.options }); } catch (err) {
+        logEvent('hook-failed', `engine.cardAction: ${err && err.message ? err.message : err}`);
+        ui.note = 'That card could not be played. Please report this.';
+        render();
+        return;
+      }
+    }
+    const res = ctl.play(action);
     if (!res.ok) { ui.note = res.error; render(); }
+  }
+
+  /** kit 2.1: a [data-action="option"][data-option="<name>"] button flips ui.options[name] for the human to act; the game draws it from vm.ui.options. */
+  function handleOption(name, el) {
+    if (!ctl || ui.frame || !name || !ctl.isHumanTurn() || ctl.isDealEnd()) return;
+    const hadFocus = doc.activeElement === el;
+    ui.options = { ...ui.options, [name]: !ui.options[name] };
+    ui.note = '';
+    render();
+    if (hadFocus) { // the redraw replaced the button: keep a keyboard player's place on it
+      const again = [...app.querySelectorAll('[data-action="option"]')].find((b) => b.dataset.option === name);
+      if (again) again.focus({ preventScroll: true });
+    }
   }
 
   /** A decision that is not a card: the action arrives as JSON in data-decision. */
@@ -394,7 +426,8 @@ export function boot(doc = document) {
     switch (el.dataset.action) {
       case 'play': handleCard(el.dataset.card); break;
       case 'decide': handleDecide(el.dataset.decision); break;
-      case 'reveal': if (ctl) ctl.reveal(Number(el.dataset.seat)); break;
+      case 'reveal': if (ctl) { ui.options = {}; ctl.reveal(Number(el.dataset.seat)); } break;
+      case 'option': handleOption(el.dataset.option, el); break;
       case 'continue': handleContinue(); break;
       case 'again': startSession(lastSetup); break;
       case 'new': setupMessage = ''; renderLanding(lastSetup); break;

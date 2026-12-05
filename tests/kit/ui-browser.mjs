@@ -1,7 +1,7 @@
 // ui-browser.mjs - the kit's shell checks in the real page (headless Chromium). Kit suite: never edited in a game.
 //
 // It drives the page the kit builds (src/kit/app.js) and reaches the game only through src/game/port.js (adapter.js
-// game()) and tests/game-support.mjs (handSize, dealsPerGame, SWITCH, humanStep and STORED_NAMES among them):
+// game()) and tests/game-support.mjs (handSize, dealsPerGame or dealsRange through deals.mjs, SWITCH, humanStep and STORED_NAMES among them):
 //   landing        the setup page: title, hook, strip, seat menu, rule-book link, Playtest panel (none when the game has no
 //                  switches), seat counts, default names, the How to play dialog
 //   human          one human against bots to the end, the typed name, Continue at each deal end, Play again
@@ -12,6 +12,8 @@
 //   switches       a game under a Playtest switch, and GF15 (the table is as wide with a switch on as with none)
 //   phase          the kit's phase mode in a browser: the game's own when its deal end is an engine phase, else the same
 //                  page on a scratch copy whose port is wrapped by tests/kit/phase-port.mjs
+//   options        kit 2.1's optional fields (setup extras, a per-turn option with engine.cardAction, ui.onFrame) on a scratch
+//                  copy whose port is wrapped by tests/kit/options-port.mjs
 //   motion, responsive, keyboard, touch, dialog, top
 //   console        no console error, warning, failed request or HTTP 4xx in the whole run
 // What is the game's own (its table, hints, seats, staged tricks, rule-named checks) is in the game's own file, listed in
@@ -27,8 +29,9 @@ import { fileURLToPath } from 'node:url';
 import { suite } from './lib.mjs';
 import { requireChromium, serveRepo, partFilter, runGameSuites } from './browser-lib.mjs';
 import * as support from '../game-support.mjs';
+import { minDeals } from './deals.mjs';
 import {
-  pageKit, G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, rulesWith, switchCode, rulesWordsFor, plain, makePhaseSiteCopy,
+  pageKit, G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, rulesWith, switchCode, rulesWordsFor, plain, makePhaseSiteCopy, makeOptionsSiteCopy,
 } from './page-kit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -160,7 +163,7 @@ if (part('human')) {
     const s = await playHuman(page);
     s.plays += pre.plays; s.illegalTried += pre.illegalTried; s.tooltipMatches += pre.tooltipMatches;
     check(`${n}p: human plays and the game ends`, s.plays >= support.handSize(n) && (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
-    check(`${n}p: every ${WORD} end showed its Continue (${support.dealsPerGame(n) - 1} at least)`, s.summaries >= support.dealsPerGame(n) - 1, `${s.summaries}`);
+    check(`${n}p: every ${WORD} end showed its Continue (${minDeals(n) - 1} at least)`, s.summaries >= minDeals(n) - 1, `${s.summaries}`);
     check(`${n}p: illegal cards explain themselves (tooltip equals the note)`, s.illegalTried > 0 && s.tooltipMatches === s.illegalTried, `${s.tooltipMatches}/${s.illegalTried}`);
     check(`${n}p: end screen ranks everyone with seat badges and a winner`, (await page.locator('.ranking .rank').count()) === n && (await page.locator('.ranking .badge').count()) === n && (await page.locator('.rank.is-winner').count()) >= 1);
     check(`${n}p: the typed name is used`, /Harbour/.test(await page.textContent('.ranking')));
@@ -185,7 +188,7 @@ if (part('levels')) {
       await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
       const s = await playHuman(page);
       check(`${n}p v ${level}: the game ends with a ranking of ${n}`, (await page.locator('.end--game').count()) === 1 && (await page.locator('.rank').count()) === n, JSON.stringify(s));
-      check(`${n}p v ${level}: the human played their share of the cards (${support.handSize(n)} a ${WORD}, ${support.dealsPerGame(n)} ${WORD}s)`, s.plays >= (support.handSize(n) * support.dealsPerGame(n)) / 2, JSON.stringify(s));
+      check(`${n}p v ${level}: the human played their share of the cards (${support.handSize(n)} a ${WORD}, ${minDeals(n)} ${WORD}s at least)`, s.plays >= (support.handSize(n) * minDeals(n)) / 2, JSON.stringify(s));
       await page.close();
     }
   }
@@ -395,7 +398,7 @@ if (part('phase')) {
     await PK.setup(page, { players: n, types: types(n, 'human', 'easy'), q: 'seed=31', delay: 20 });
     const s = await play(page);
     check(`phase mode, 1 human v bots: the game ends`, (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
-    check(`phase mode: every ${WORD} end rests with the kit frame and #continue, nothing playable under it`, s.rests >= support.dealsPerGame(n) - 1 && s.restBad === 0, JSON.stringify(s));
+    check(`phase mode: every ${WORD} end rests with the kit frame and #continue, nothing playable under it`, s.rests >= minDeals(n) - 1 && s.restBad === 0, JSON.stringify(s));
     check('phase mode: one human needs no cover', s.covers === 0, JSON.stringify(s));
     await page.close();
   }
@@ -404,7 +407,7 @@ if (part('phase')) {
     await PK.setup(page, { players: n, types: ['human', 'human', 'easy', 'easy', 'easy'].slice(0, n), q: 'seed=32', delay: 20 });
     const s = await play(page);
     check('phase mode, 2 humans: the game ends', (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
-    check(`phase mode, 2 humans: after each Continue the next human to act gets a cover (GF14)`, s.rests >= support.dealsPerGame(n) - 1 && s.afterRestBare === 0 && s.afterRestCover >= s.rests - 1, JSON.stringify(s));
+    check(`phase mode, 2 humans: after each Continue the next human to act gets a cover (GF14)`, s.rests >= minDeals(n) - 1 && s.afterRestBare === 0 && s.afterRestCover >= s.rests - 1, JSON.stringify(s));
     await page.close();
   }
   {
@@ -423,6 +426,87 @@ if (part('phase')) {
   }
   check('phase mode: the console is clean', phaseProblems.length === 0, phaseProblems.slice(0, 4).join(' || '));
   site.close();
+}
+
+// ---------- kit 2.1: setup extras, a per-turn option with engine.cardAction, ui.onFrame (on a scratch copy) ----------
+if (part('options')) {
+  // The game's port is wrapped by tests/kit/options-port.mjs, which adds the four optional fields whatever the game sets, and
+  // records what the page did with them in window.__kitProbe. Without the fields, every other part of this suite is the proof.
+  const siteRoot = makeOptionsSiteCopy(ROOT);
+  const site = await serveRepo(siteRoot);
+  const optProblems = [];
+  const PK = pageKit({ browser, base: site.base, problems: optProblems, shots: SHOTS, label: 'options ' });
+  const n = MIN_N;
+  const probeOf = (page) => page.evaluate(() => globalThis.__kitProbe || { syncs: 0, frames: 0, frameRoots: [], starts: [], optionPlays: 0, previews: [] });
+  const optionBtn = (page) => page.locator('[data-action="option"][data-option="kit-probe"]');
+  /** Waits for the human's next card decision with the option button drawn (covers and Continues are passed). */
+  const nextTurn = async (page, limitMs = 60000) => {
+    const deadline = Date.now() + limitMs;
+    while (Date.now() < deadline) {
+      if (await page.locator('.end--game').count()) return false;
+      if ((await optionBtn(page).count()) && (await page.locator('.hand .card.is-legal').count())) return true;
+      if (await page.locator('.cover').count()) { await PK.tryClick(page.locator('.cover .btn--primary')); continue; }
+      if (await page.locator('#continue').count()) { await PK.tryClick(page.locator('#continue')); continue; }
+      if (typeof support.humanStep === 'function' && await support.humanStep(page, PK.newStats())) continue;
+      await page.waitForTimeout(30);
+    }
+    return false;
+  };
+  const page = await PK.newPage();
+  await PK.setup(page, { players: n, types: types(n, 'human', 'easy'), q: 'seed=51', delay: 20, start: false });
+  const inSeats = await page.$$eval('fieldset.seatform', (fs) => fs.map((f) => !!f.querySelector('select[name^="kit-probe-seat"]')));
+  check('options: setup.seatFieldsHtml is drawn inside every seat\'s fieldset', inSeats.length === G.identity.maxSeats && inSeats.every(Boolean), JSON.stringify(inSeats));
+  check(`options: a seat hidden at ${n} players hides its extra field with it`, (await page.locator('select[name^="kit-probe-seat"]:visible').count()) === n);
+  check('options: setup.extraFieldsHtml is drawn right after the seats', await page.$eval('#kit-probe-fields', (e) => !!e.previousElementSibling && e.previousElementSibling.classList.contains('setup__seats')));
+  const syncs0 = (await probeOf(page)).syncs;
+  await page.selectOption('select[name="kit-probe-mode"]', 'down');
+  await page.selectOption('select[name="kit-probe-seat0"]', 'down');
+  check('options: a change to an extra field runs setup.syncExtras, and no rules note or variant event follows', (await probeOf(page)).syncs >= syncs0 + 2
+    && (await page.locator('#rules-note:visible').count()) === 0 && !(await PK.events(page)).some((e) => e[1] === 'variant_changed'));
+  await page.click('#start');
+  const reached = await nextTurn(page);
+  check('options: the human reaches a card decision with the option button drawn', reached);
+  if (reached) {
+    const p1 = await probeOf(page);
+    const started = p1.starts[p1.starts.length - 1];
+    check('options: engine.startGame got the extras read from the form (setup.readExtras)', !!started && started.probe && started.probe.mode === 'down' && started.probe.seats[0] === 'down' && started.probe.seats[1] === 'up', JSON.stringify(started));
+    check('options: ui.onFrame runs after the game screen renders, given #app and the view-model', p1.frames > 0 && p1.frameRoots.length > 0 && p1.frameRoots.every((r) => r === 'app:board'), JSON.stringify(p1.frameRoots));
+    check('options: the option starts off on the player\'s turn', (await optionBtn(page).getAttribute('aria-pressed')) === 'false');
+    const framesBefore = p1.frames;
+    await optionBtn(page).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(50);
+    const p2 = await probeOf(page);
+    check('options: pressing it turns it on (the page redraws from ui.options), and keyboard focus stays on it',
+      (await optionBtn(page).getAttribute('aria-pressed')) === 'true' && await page.evaluate(() => !!document.activeElement && document.activeElement.dataset.option === 'kit-probe') && p2.frames > framesBefore);
+    const last = p2.previews.slice(-1)[0];
+    check('options: the hints are worked out for the action the click would now send (the option is in it)', !!last && last.args === 3 && last.probe === true, JSON.stringify(last));
+    const plays0 = p2.optionPlays;
+    await PK.tryPress(page, page.locator('.hand .card.is-legal').first());
+    let plays1 = plays0;
+    for (let k = 0; k < 100 && plays1 === plays0; k++) { await page.waitForTimeout(30); plays1 = (await probeOf(page)).optionPlays; }
+    check('options: a card clicked with the option on sends engine.cardAction\'s action, and the engine gets it', plays1 === plays0 + 1, `${plays0} -> ${plays1}`);
+    const again = await nextTurn(page);
+    if (again) {
+      check('options: the option is off again at the next decision (it is for one decision)', (await optionBtn(page).getAttribute('aria-pressed')) === 'false');
+      await PK.tryPress(page, page.locator('.hand .card.is-legal').first());
+      await page.waitForTimeout(300);
+      check('options: a card clicked with the option off sends the plain action', (await probeOf(page)).optionPlays === plays1);
+    } else info('options: the game ended before a second decision; the option-off checks are skipped');
+    page.once('dialog', (d) => d.accept());
+    await PK.tryClick(page.locator('[data-action=quit]'));
+    await page.waitForSelector('#setup-form');
+    check('options: Change setup keeps the extra fields as they were', (await page.inputValue('select[name="kit-probe-mode"]')) === 'down' && (await page.inputValue('select[name="kit-probe-seat0"]')) === 'down');
+    const starts = (await probeOf(page)).starts.length;
+    await page.click('#watch');
+    await page.waitForTimeout(300);
+    const p3 = await probeOf(page);
+    check('options: Watch the bots starts with the extras too', p3.starts.length === starts + 1 && p3.starts[starts].probe && p3.starts[starts].probe.mode === 'down', JSON.stringify(p3.starts[starts]));
+  }
+  await page.close();
+  check('options: the console is clean', optProblems.length === 0, optProblems.slice(0, 4).join(' || '));
+  site.close();
+  try { fs.rmSync(siteRoot, { recursive: true, force: true }); } catch { /* a temp folder: the system clears it */ }
 }
 
 // ---------- motion ----------

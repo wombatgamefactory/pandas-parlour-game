@@ -4,11 +4,13 @@
 // Pure string builders: no DOM, no state. The kit owns each frame; the game fills the parts that are its own
 // through the port:
 //   ui.dealEndPanel(vm, modal)   -> { kicker, title, html, last, button? } (or null: no frame) the body of the deal-end frame
-//   ui.rankTotalHtml(vm, entry)  -> html inside .rank__total
+//   ui.rankTotalHtml(vm, entry)  -> html inside .rank__total ('' leaves the span out: a one-deal game whose score pad already
+//                                   says the result need not say it twice; kit 2.1.2)
 //   ui.scorePadHtml(vm)          -> html of the score pad on the game-end frame (optional)
 //   ui.tiebreakText(result, names) -> the #tiebreak line ('' hides it)
 //   ui.avatarHtml(seat, cls)     -> a seat's avatar in the cover and the ranking (optional)
 //   ui.rulesText(rules)          -> words for the non-standard rules (optional; the rules code is used without it)
+//   ui.typeLabel(type)           -> the words on a seat-type badge: 'Human', or a bot level's ('Easy bot'); optional, kit 2.1.2
 //   identity.name, identity.rulebookUrl, deal.word, and the end of the game on vm.state.result.
 //
 // `vm` is the view-model: { state, names, types, canContinue? ... }. Everything the kit needs from the game it
@@ -20,8 +22,12 @@ import { esc } from './assets.js';
 const youName = (n) => n === 'You';
 const cap = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
-/** 'human' -> 'Human'; a bot level -> 'Easy bot'. */
+/** 'human' -> 'Human'; a bot level -> 'Easy bot'; the game's ui.typeLabel(type), when it has one, decides instead (kit 2.1.2). */
 export function typeLabel(type) {
+  const { ui } = game();
+  if (typeof ui.typeLabel === 'function') {
+    try { const own = ui.typeLabel(type); if (typeof own === 'string' && own) return own; } catch { /* the kit's own words below */ }
+  }
   if (type === 'human') return 'Human';
   return `${cap(type)} bot`;
 }
@@ -92,8 +98,9 @@ export function dealEndFrameHtml(vm, modal = null) {
 
 /** The game-end frame: the headline, the tiebreak line, the ranking, the score pad, the rules note and four buttons. */
 export function gameEndFrameHtml(vm) {
-  const { ui } = game();
+  const { ui, engine } = game();
   const { result, rulesCode } = vm.state;
+  const hasRules = Array.isArray(engine.VARIANTS) && engine.VARIANTS.length > 0; // kit 2.1.2: a game with no Playtest rules has no rules line to show
   const names = vm.names;
   const winners = result.winners;
   const wName = winners.map((s) => names[s]);
@@ -104,7 +111,8 @@ export function gameEndFrameHtml(vm) {
     const win = winners.includes(r.seat);
     const eq = result.ranking.filter((x) => x.rank === r.rank).length > 1 ? '=' : '';
     const avatar = typeof ui.avatarHtml === 'function' ? ui.avatarHtml(r.seat, 'rank__avatar') : '';
-    return `<li class="rank${win ? ' is-winner' : ''}"><span class="rank__pos">${eq}${r.rank}</span>${avatar}<span class="rank__who"><b>${esc(names[r.seat])}</b>${badge(vm.types[r.seat])}${win ? `<i class="crown">${result.shared ? 'Shared win' : 'Winner'}</i>` : ''}</span><span class="rank__total">${ui.rankTotalHtml(vm, r)}</span></li>`;
+    const total = ui.rankTotalHtml(vm, r);
+    return `<li class="rank${win ? ' is-winner' : ''}"><span class="rank__pos">${eq}${r.rank}</span>${avatar}<span class="rank__who"><b>${esc(names[r.seat])}</b>${badge(vm.types[r.seat])}${win ? `<i class="crown">${result.shared ? 'Shared win' : 'Winner'}</i>` : ''}</span>${total ? `<span class="rank__total">${total}</span>` : ''}</li>`;
   }).join('');
   const tb = ui.tiebreakText(result, names);
   const pad = typeof ui.scorePadHtml === 'function' ? ui.scorePadHtml(vm) : '';
@@ -114,7 +122,7 @@ export function gameEndFrameHtml(vm) {
     ${tb ? `<p class="end__tiebreak" id="tiebreak">${esc(tb)}</p>` : ''}
     <ol class="ranking" aria-label="Final ranking">${rows}</ol>
     ${pad}
-    <p class="end__rules">${rulesCode === 'std' ? 'Standard rules.' : `Playtest rules were on: ${esc(rulesWords(vm.state))}`}</p>
+    ${rulesCode === 'std' && !hasRules ? '' : `<p class="end__rules">${rulesCode === 'std' ? 'Standard rules.' : `Playtest rules were on: ${esc(rulesWords(vm.state))}`}</p>`}
     <div class="end__buttons" id="end-buttons">
       <button type="button" class="btn btn--primary btn--big" data-action="again">Play again</button>
       <button type="button" class="btn" data-action="new">Change setup</button>

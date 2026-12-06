@@ -8,6 +8,10 @@
  * game().analytics.gameEnd(info) (its own counts, and trump_trick_pct where the game sends it: the kit
  * never computes that one).
  *
+ * Since kit 2.1.2 a game may also add parameters that describe how the game was set up (a mode, a match length)
+ * through game().analytics.startParams(info): they are read once when the game starts and travel on every event
+ * of that game (game_start, hand_end, game_end, game_abandoned), after the shared names and never over them.
+ *
  * track() drops any parameter that is not on the whitelist (the 16 SHARED_PARAMS, then the game's own
  * analytics.params) and any value that is not a finite number or a short token (letters, digits and
  * _ , . + -), so a future edit cannot leak a name or a sentence by accident. The output is built in
@@ -86,7 +90,20 @@ function seatCounts(seats) {
   return { human_players: humans, bot_players: levels.length, bot_levels: levels.length ? levels.join(',') : 'none' };
 }
 
+/** The game's own setup parameters (analytics.startParams(info), kit 2.1.2). A failure here must not cost the event. */
+function startExtras(info) {
+  try {
+    const { analytics } = game();
+    if (typeof analytics.startParams !== 'function') return {};
+    const out = analytics.startParams(info);
+    return out && typeof out === 'object' && !Array.isArray(out) ? out : {};
+  } catch { return {}; }
+}
+
+// The game's setup parameters come first and the kit's own after them, so a game can never overwrite a shared name;
+// send() still keeps only whitelisted keys with a number or a short token.
 const baseOf = (info) => ({
+  ...startExtras(info),
   game_name: gameName(),
   player_count: info.players,
   ...seatCounts(info.seats || []),

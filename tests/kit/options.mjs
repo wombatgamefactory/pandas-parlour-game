@@ -230,6 +230,16 @@ function spyStart(portLike, calls) {
     const fragile = contract('{ ...p, setup: { ...p.setup, readExtras: (f) => ({ mode: f.elements.mode.value }) } }');
     check('contract: a readExtras that cannot cope with an empty form is named', say(fragile, /setup\.readExtras\(form\) on a form without/), fragile.out.split('\n').filter((l) => /port-contract:/.test(l)).slice(0, 4).join(' | '));
     check('contract: ui.onFrame that is not a function is named', say(contract("{ ...p, ui: { ...p.ui, onFrame: 'x' } }"), /ui\.onFrame is .* but must be a function/));
+    // kit 2.1.2: analytics.startParams and ui.typeLabel
+    const okStart = contract("{ ...p, analytics: { ...p.analytics, params: [...p.analytics.params, 'kit_mode'], startParams: () => ({ kit_mode: 'full' }) } }");
+    check('contract: analytics.startParams with a whitelisted name passes', okStart.ok, okStart.out.split('\n').filter((l) => /problem|port-contract:/.test(l)).slice(0, 3).join(' | '));
+    check('contract: a startParams name that is not on the whitelist is named', say(contract("{ ...p, analytics: { ...p.analytics, startParams: () => ({ kit_mode: 'full' }) } }"), /analytics\.startParams\(\) returned 'kit_mode'/));
+    check('contract: a startParams that returns a non-object is named', say(contract("{ ...p, analytics: { ...p.analytics, startParams: () => 'full' } }"), /analytics\.startParams\(\) returned/));
+    check('contract: a startParams that throws is named', say(contract("{ ...p, analytics: { ...p.analytics, startParams: () => { throw new Error('boom'); } } }"), /analytics\.startParams\(\) threw/));
+    const okLabel = contract("{ ...p, ui: { ...p.ui, typeLabel: (t) => (t === 'human' ? 'Human' : `${t} bot`) } }");
+    check('contract: ui.typeLabel passes', okLabel.ok, okLabel.out.split('\n').filter((l) => /problem|port-contract:/.test(l)).slice(0, 3).join(' | '));
+    check('contract: a ui.typeLabel that gives an empty string is named', say(contract("{ ...p, ui: { ...p.ui, typeLabel: () => '' } }"), /ui\.typeLabel\('/));
+    check('contract: a ui.typeLabel that is not a function is named', say(contract("{ ...p, ui: { ...p.ui, typeLabel: 'x' } }"), /ui\.typeLabel is .* but must be a function/));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

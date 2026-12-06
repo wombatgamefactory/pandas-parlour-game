@@ -26,7 +26,15 @@ import { game } from './adapter.js';
 import { summarise, KINDS, MAX_GAMES } from './stats-store.js';
 import { esc } from './assets.js';
 
-const KIND_LABEL = { human: 'Human', easy: 'Easy bot', medium: 'Medium bot', hard: 'Hard bot' };
+const KIND_LABELS = { human: 'Human', easy: 'Easy bot', medium: 'Medium bot', hard: 'Hard bot' };
+/** The seat kind in words: the game's ui.typeLabel when it has one (kit 2.1.2), else the kit's. */
+const kindWords = (k) => {
+  const { ui } = game();
+  if (typeof ui.typeLabel === 'function') {
+    try { const own = ui.typeLabel(k); if (typeof own === 'string' && own) return own; } catch { /* the kit's own words */ }
+  }
+  return KIND_LABELS[k];
+};
 const LEVEL_LABEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 
 const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : '-');
@@ -44,7 +52,7 @@ function table(head, rows) {
 
 /** The helpers a game's columns, lead and section receive as `h`. */
 export function helpers() {
-  return { pct, num, per, ratio, plural, small, table, esc, codeLabel, kindLabel: (k) => KIND_LABEL[k] };
+  return { pct, num, per, ratio, plural, small, table, esc, codeLabel, kindLabel: kindWords };
 }
 
 function filterHtml(s) {
@@ -65,7 +73,7 @@ function rowHtml(cols, row, key, h, smallN) {
 /** The kit's own column lists, worded with the game's word for a deal. */
 function defaultColumns(word) {
   return {
-    kind: [['Seat type', (t, h, k) => KIND_LABEL[k]], ['Seats played', (t) => t.seats], ['Wins', (t) => t.wins], ['Win rate', (t, h) => pct(t.wins, t.seats)]],
+    kind: [['Seat type', (t, h, k) => kindWords(k)], ['Seats played', (t) => t.seats], ['Wins', (t) => t.wins], ['Win rate', (t, h) => pct(t.wins, t.seats)]],
     seat: [['Position', (t, h, k) => `Seat ${k}`], ['Games', (t) => t.seats], ['Wins', (t) => t.wins], ['Win rate', (t, h) => pct(t.wins, t.seats)]],
     players: [['Players', (p) => `${p.n} players`], ['Games', (p) => p.games], [`Avg score per ${word}`, (p, h) => per(p.scoreSum, p.seatDeals)],
       ['Avg margin', (p, h) => per(p.marginSum, p.games)], ['Avg winning score', (p, h) => per(p.winSum, p.games)]],

@@ -12,8 +12,9 @@
 // stop the analytics event that follows it.
 //
 // The info object (sessionInfo) every hook gets:
-//   { seed, players, seats: [{ type, name }], names, humanSeats, rules, rulesCode, <deal.counter>, startedAt, state }
-// where <deal.counter> is the port's deal counter ('handNo', 'roundNo') and `state` the live engine state: read-only.
+//   { seed, players, seats: [{ type, name }], names, humanSeats, rules, rulesCode, <deal.counter>, startedAt, state, extras? }
+// where <deal.counter> is the port's deal counter ('handNo', 'roundNo'), `state` the live engine state (read-only) and `extras` (kit 2.1.2)
+// the game's setup extras, present only when the game has them.
 
 import { game } from './adapter.js';
 import { statsStore, createRecorder } from './stats-store.js';
@@ -41,6 +42,7 @@ export function sessionInfo(ctl, startedAt = 0) {
     [counter]: ctl.state[counter],
     startedAt,
     state: ctl.state,
+    ...(ctl.extras !== undefined ? { extras: ctl.extras } : {}), // kit 2.1.2: the setup extras (kit 2.1.0), only when the game has them
   };
 }
 

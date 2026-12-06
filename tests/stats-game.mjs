@@ -92,7 +92,8 @@ check('names: the default seat names are the four example players', same(identit
     return Number.isInteger(rr.round) && rr.round === 1 && rr.trump === g.state.roundLog[0].trump && rr.trump.length > 0 && !JSON.stringify(rr).includes('-1"') && rr.seats.every((s) => typeof s.suit === 'string' && Number.isInteger(s.kept));
   })());
   check('record: roundRecord is a pure function of the log entry', same(roundRecord(g.state.roundLog[0]), record(g).round_log[0]));
-  check('record: is plain JSON', same(roundTrip(record(g)), record(g)));
+  const once = record(g); // one record: two calls can straddle a millisecond and differ in id and date
+  check('record: is plain JSON', same(roundTrip(once), once));
 }
 
 // ---------- which stored records are kept ----------

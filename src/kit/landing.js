@@ -105,7 +105,7 @@ export function stripHtml() {
 export function landingHtml(levels, setup = defaultSetup(), message = '') {
   const { identity, setup: page } = game();
   const seats = Array.from({ length: identity.maxSeats }, (_, i) => seatFieldset(i, levels, setup)).join('');
-  const radios = identity.playerCounts.map((n) => `<label class="seg"><input type="radio" name="players" value="${n}"${setup.players === n ? ' checked' : ''}><span>${n} players</span></label>`).join('');
+  const radios = identity.playerCounts.map((n) => `<label class="seg"><input type="radio" name="players" value="${n}"${setup.players === n ? ' checked' : ''}${identity.playerCounts.length === 1 ? ' tabindex="-1"' : ''}><span>${n} players</span></label>`).join('');
   const book = identity.rulebookUrl
     ? `\n        <a class="linkbtn" href="${esc(identity.rulebookUrl)}" target="_blank" rel="noopener" data-action="rulebook">Rule book</a>`
     : '';
@@ -131,7 +131,7 @@ export function landingHtml(levels, setup = defaultSetup(), message = '') {
     <section class="panel setup-panel" aria-labelledby="setup-title">
       <h2 id="setup-title">Set up a game</h2>
       <form id="setup-form" novalidate>
-        <fieldset class="players"><legend>Players</legend><div class="segs">${radios}</div></fieldset>
+        <fieldset class="players${identity.playerCounts.length === 1 ? ' players--fixed' : ''}"><legend>Players</legend><div class="segs">${radios}</div></fieldset>
         <div class="setup__seats">${seats}</div>${fields}
         <p class="hint">Set every seat to a bot to watch a game. With two or more humans you pass the device, and a cover hides each hand between turns.</p>
         <label class="check"><input type="checkbox" name="autoPlayForced" id="autoPlayForced"${setup.autoPlayForced ? ' checked' : ''}><span><b>Play forced cards for me</b><small>When you have only one card you are allowed to play, play it automatically. Leave this off while you learn which cards are legal.</small></span></label>

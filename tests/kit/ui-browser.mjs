@@ -124,6 +124,10 @@ if (part('landing')) {
     await page.check(`input[name=players][value="${n}"]`);
     check(`landing: ${n} players shows ${n} seats`, (await page.locator('.seatform:visible').count()) === n);
   }
+  // kit 2.1.2: one player count is plain text, several are a segmented control
+  const segSpan = await page.$eval('.players .seg span', (e) => { const c = getComputedStyle(e); return { border: parseFloat(c.borderTopWidth), bg: c.backgroundColor }; });
+  if (COUNTS.length === 1) check('landing: a game with one player count shows it as plain text (no border, no fill, the radio out of the tab order)', (await page.locator('.players--fixed').count()) === 1 && segSpan.border === 0 && /rgba\(0, 0, 0, 0\)|transparent/.test(segSpan.bg) && (await page.getAttribute('input[name=players]', 'tabindex')) === '-1', JSON.stringify(segSpan));
+  else check('landing: a game with several player counts keeps the segmented control (a bordered choice per count)', (await page.locator('.players--fixed').count()) === 0 && segSpan.border > 0, JSON.stringify(segSpan));
   if (!tokensLeft) check('landing: og:url is the published address', (await page.$eval('meta[property="og:url"]', (m) => m.content)) === G.identity.publishUrl);
   check('landing: the favicon is declared and loads', (await (await page.request.get(`${BASE}assets/favicon.png`)).status()) === 200 && (await page.getAttribute('link[rel=icon]', 'href')) === 'assets/favicon.png');
   check('landing: a bug button is on the body', (await page.locator('body > #bug-button').count()) === 1);
@@ -166,6 +170,7 @@ if (part('human')) {
     check(`${n}p: every ${WORD} end showed its Continue (${minDeals(n) - 1} at least)`, s.summaries >= minDeals(n) - 1, `${s.summaries}`);
     check(`${n}p: illegal cards explain themselves (tooltip equals the note)`, s.illegalTried > 0 && s.tooltipMatches === s.illegalTried, `${s.tooltipMatches}/${s.illegalTried}`);
     check(`${n}p: end screen ranks everyone with seat badges and a winner`, (await page.locator('.ranking .rank').count()) === n && (await page.locator('.ranking .badge').count()) === n && (await page.locator('.rank.is-winner').count()) >= 1);
+    check(`${n}p: the end frame says which rules were played only when the game has Playtest rules`, (await page.locator('.end--game .end__rules').count()) === (VARIANTS.length > 0 ? 1 : 0));
     check(`${n}p: the typed name is used`, /Harbour/.test(await page.textContent('.ranking')));
     check(`${n}p: the end frame offers Play again, Change setup, Look at the table and Stats`, (await page.locator('.end--game [data-action=again], .end--game [data-action=new], .end--game [data-action=review], .end--game [data-action=open-stats]').count()) === 4);
     await shot(page, 'end-1280');

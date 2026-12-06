@@ -121,11 +121,11 @@ const SPEC = {
   art: [['builtIn', T.fn, true]],
   stats: [['keys', T.keys, true], ['recordFields', T.fn, true], ['csvColumns', T.csvColumns, true], ['tiebreak', T.tiebreak, true],
     ['sums', T.fn, false], ['columns', T.columns, false], ['lead', T.fn, false], ['section', T.section, false], ['rulesNote', T.str, false], ['isRecord', T.fn, false]],
-  analytics: [['params', T.strs, true], ['gameEnd', T.fn, false]],
+  analytics: [['params', T.strs, true], ['gameEnd', T.fn, false], ['startParams', T.fn, false]],
   bugReport: [['actionEntry', T.fn, true]],
   ui: [['boardFromState', T.fn, true], ['buildFrames', T.fn, true], ['tableHtml', T.fn, true], ['handBoxHtml', T.fn, true], ['sideHtml', T.fn, true], ['dealEndPanel', T.fn, true],
     ['rankTotalHtml', T.fn, true], ['tiebreakText', T.fn, true], ['previewCard', T.fn, true], ['previewText', T.fn, true],
-    ['dealEndLog', T.fn, false], ['scorePadHtml', T.fn, false], ['avatarHtml', T.fn, false], ['rulesText', T.fn, false], ['vmExtra', T.fn, false], ['onPreview', T.fn, false], ['onFrame', T.fn, false]],
+    ['dealEndLog', T.fn, false], ['scorePadHtml', T.fn, false], ['avatarHtml', T.fn, false], ['rulesText', T.fn, false], ['typeLabel', T.fn, false], ['vmExtra', T.fn, false], ['onPreview', T.fn, false], ['onFrame', T.fn, false]],
   setup: [['heroHtml', T.fn, true], ['subLine', T.strOrFn, true], ['strip', T.strip, true], ['howToPlayHtml', T.fn, true], ['extraSectionsHtml', T.fn, false],
     ['seatFieldsHtml', T.fn, false], ['extraFieldsHtml', T.fn, false], ['readExtras', T.fn, false], ['syncExtras', T.fn, false]],
 };
@@ -472,7 +472,25 @@ if (port) {
           }
         }
       }
+      // ui.typeLabel (kit 2.1.2): words for every seat type in this game.
+      if (okObj(port.ui) && isFn(port.ui.typeLabel)) {
+        for (const t of new Set(ctl.seats.map((x) => x.type))) {
+          let words;
+          try { words = port.ui.typeLabel(t); } catch (e) { words = new Error(e.message); }
+          check(typeof words === 'string' && words.trim().length > 0 && words.length <= 24, '2.6', `ui.typeLabel('${t}') gave ${words instanceof Error ? `an error (${words.message})` : show(words)} but must give a short non-empty string`);
+        }
+      }
       // Analytics.
+      if (isFn(analytics.startParams)) { // kit 2.1.2: the same rules as gameEnd, on the info a game start gets (the setup extras are the controller's)
+        let extra;
+        try { extra = analytics.startParams({ ...info, ...(ctl.extras !== undefined ? { extras: ctl.extras } : {}) }); } catch (e) { problem('2.9', `analytics.startParams() threw on a started game: ${e.message}`); extra = undefined; }
+        if (extra !== undefined) {
+          if (check(isObj(extra), '2.9', `analytics.startParams() returned ${show(extra)} but must return a plain object of parameters`)) {
+            const allowed = [...SHARED_PARAMS, ...(Array.isArray(analytics.params) ? analytics.params : [])];
+            for (const k of Object.keys(extra)) check(allowed.includes(k), '2.9', `analytics.startParams() returned '${k}', which is not on the whitelist (the shared names plus analytics.params)`);
+          }
+        }
+      }
       if (isFn(analytics.gameEnd)) {
         let extra;
         try { extra = analytics.gameEnd({ ...info, result: st.result, durationMs: 1000 }); } catch (e) { problem('2.9', `analytics.gameEnd() threw on a finished game: ${e.message}`); extra = undefined; }

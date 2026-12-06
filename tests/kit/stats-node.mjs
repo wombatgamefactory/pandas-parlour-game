@@ -377,6 +377,30 @@ function J(x) { return JSON.stringify(x); }
   withPort({ analytics: { ...analytics, gameEnd: () => { throw new Error('boom'); } } });
   calls.length = 0; A._reset(); A.trackGameStart(base); A.trackGameEnd({ ...base, result: g.state.result });
   check('analytics: a game extension that throws does not cost the game_end event', calls.length === 2 && calls[1][1] === 'game_end' && calls[1][2].winning_score === g.state.result.winningScore);
+
+  // kit 2.1.2: analytics.startParams adds setup parameters to every event of one game, through the same filter
+  const MODE = 'kit_probe_mode';
+  const withStart = (fn) => withPort({ analytics: { ...analytics, params: [...analytics.params, MODE], startParams: fn } });
+  let seen = null;
+  withStart((info) => { seen = info; return { [MODE]: 'full', game_name: 'overwrite', player_count: 99, secret_note: 'x', player_name: 'Zed', seed: 5 }; });
+  calls.length = 0; A._reset(); A.trackGameStart({ ...base, extras: { mode: 'full' } }); A.trackHandEnd({ ...base, event: handEvent, record: g.state[deal.log][0] }); A.trackGameEnd({ ...base, result: g.state.result });
+  check('analytics: startParams parameters travel on game_start, hand_end and game_end of that game', calls.length === 3 && calls.every((c) => c[2][MODE] === 'full'), J(calls.map((c) => c[2])));
+  check('analytics: startParams gets the start info (players, seats, rules, extras) and is called once, at the start', !!seen && seen.players === n && Array.isArray(seen.seats) && seen.extras && seen.extras.mode === 'full');
+  check('analytics: startParams can never overwrite a shared name, and anything off the whitelist or with a name in it is dropped', calls.every((c) => c[2].game_name === names.analyticsName && c[2].player_count === n && !('secret_note' in c[2]) && !('player_name' in c[2]) && !('seed' in c[2])) && !J(calls).includes('Zed'));
+  calls.length = 0; A._reset(); A.trackGameStart(base); A.trackGameAbandoned();
+  check('analytics: startParams parameters also travel on game_abandoned', calls.length === 2 && calls[1][1] === 'game_abandoned' && calls[1][2][MODE] === 'full');
+  withStart(() => { throw new Error('boom'); });
+  calls.length = 0; A._reset(); A.trackGameStart(base); A.trackGameEnd({ ...base, result: g.state.result });
+  check('analytics: a startParams that throws does not cost the game_start or game_end event', calls.length === 2 && calls[0][1] === 'game_start' && calls[1][1] === 'game_end' && !(MODE in calls[0][2]));
+  withStart(() => 'not an object');
+  calls.length = 0; A._reset(); A.trackGameStart(base);
+  check('analytics: a startParams that returns a non-object adds nothing', calls.length === 1 && same(Object.keys(calls[0][2]).filter((k) => k === MODE), []));
+  withStart(() => ({ [MODE]: 'two words' }));
+  calls.length = 0; A._reset(); A.trackGameStart(base);
+  check('analytics: a startParams value that is a sentence is dropped like any other', calls.length === 1 && !(MODE in calls[0][2]));
+  useGame(null);
+  calls.length = 0; A._reset(); A.trackGameStart({ ...base, extras: { mode: 'full' } });
+  check('analytics: without startParams the game_start event is exactly the old one (no extras, no extra key)', calls.length === 1 && same(Object.keys(calls[0][2]), ['game_name', 'player_count', 'human_players', 'bot_players', 'bot_levels', 'rules_code']));
   useGame(null);
 
   calls.length = 0;

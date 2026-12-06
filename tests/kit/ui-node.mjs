@@ -39,7 +39,7 @@ import { makeRng, rngPick } from '../../src/kit/rng.js';
 import * as L from '../../src/kit/landing.js';
 import { makeVm } from '../../src/kit/viewmodel.js';
 import { previewOnClone, previewState } from '../../src/kit/preview.js';
-import { coverHtml, dealEndFrameHtml, gameEndFrameHtml } from '../../src/kit/overlays.js';
+import { coverHtml, dealEndFrameHtml, gameEndFrameHtml, typeLabel } from '../../src/kit/overlays.js';
 import { createPlayback, dealEndClosed, modalAutoMs, delayFromQuery, seedFromQuery, speedsFor } from '../../src/kit/playback.js';
 import { createHooks, sessionInfo, hasStarted } from '../../src/kit/hooks.js';
 import { makePhasePort, END_PHASE } from './phase-port.mjs';
@@ -412,6 +412,9 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   }));
   check('landing: the default setup is 4 players when offered (else the most), seat 1 human, the rest Easy, standard rules',
     setup0.players === (identity.playerCounts.includes(4) ? 4 : maxN) && setup0.seats.length === identity.maxSeats && setup0.seats[0].type === 'human' && setup0.seats.slice(1).every((s) => s.type === 'easy') && JSON.stringify(setup0.rules) === JSON.stringify(G.engine.DEFAULT_RULES));
+  check('landing: a game with one player count shows it as plain text (players--fixed, the radio kept checked but out of the tab order); several counts keep the segmented control',
+    withPort({ identity: { playerCounts: [maxN], maxSeats: maxN } }, () => { const h = L.landingHtml(levels, L.defaultSetup(), ''); return /class="players players--fixed"/.test(h) && new RegExp(`name="players" value="${maxN}" checked tabindex="-1"`).test(h); })
+    && withPort({ identity: { playerCounts: [2, 3], maxSeats: 3 } }, () => { const h = L.landingHtml(levels, L.defaultSetup(), ''); return /class="players"/.test(h) && !h.includes('players--fixed') && !h.includes('tabindex="-1"'); }));
   check('landing: the form message is shown escaped', L.landingHtml(levels, setup0, 'Too <many> seats').includes('<p class="form-msg" role="alert">Too &lt;many&gt; seats</p>'));
 }
 
@@ -632,6 +635,21 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   check('overlays: the game-end frame ranks every seat and offers Play again, Change setup, Look at the table and Stats',
     (end.match(/<li class="rank/g) || []).length === ctl.seats.length && ['again', 'new', 'review', 'open-stats'].every((a) => end.includes(`data-action="${a}"`)) && /class="end end--game"/.test(end) && !BAD.test(end), short(end));
   check('view-model: no hand turn and no Continue once the game is over', vmEnd.myTurn === false && vmEnd.canContinue === false);
+  if (ctl.isFinished()) {
+    // kit 2.1.2: the rules line, the ranking total and the seat-type words
+    const hasRules = G.engine.VARIANTS.length > 0;
+    check('overlays: the "Standard rules." / Playtest line is on the game-end frame only for a game that has Playtest rules', end.includes('end__rules') === (hasRules || vmEnd.state.rulesCode !== 'std'));
+    check('overlays: a game with no Playtest rules has no rules line (VARIANTS empty)', withPort({ engine: { VARIANTS: [] } }, () => !gameEndFrameHtml(vmEnd).includes('end__rules')));
+    if (hasRules) check('overlays: a game with Playtest rules keeps its rules line, "Standard rules." under the standard ones', vmEnd.state.rulesCode !== 'std' || end.includes('<p class="end__rules">Standard rules.</p>'));
+    const nRanks = ctl.seats.length;
+    check('overlays: ui.rankTotalHtml giving "" leaves .rank__total out of every row, anything else keeps it', withPort({ ui: { rankTotalHtml: () => '' } }, () => { const h = gameEndFrameHtml(vmEnd); return !h.includes('rank__total') && (h.match(/<li class="rank/g) || []).length === nRanks; })
+      && withPort({ ui: { rankTotalHtml: () => '<b>3</b> pts' } }, () => (gameEndFrameHtml(vmEnd).match(/class="rank__total"/g) || []).length === nRanks));
+    const own = typeof realPort.ui.typeLabel === 'function';
+    if (!own) check('overlays: without ui.typeLabel a bot badge says "Easy bot" and a human "Human"', typeLabel('easy') === 'Easy bot' && typeLabel('human') === 'Human' && /<span class="badge badge--human">Human<\/span>/.test(end));
+    check('overlays: ui.typeLabel decides the words on the ranking badge (and an empty or throwing one falls back to the kit words)', withPort({ ui: { typeLabel: (t) => (t === 'human' ? 'Person' : `${t} AI`) } }, () => gameEndFrameHtml(vmEnd).includes('>Person</span>') && typeLabel('easy') === 'easy AI')
+      && withPort({ ui: { typeLabel: () => '' } }, () => typeLabel('easy') === 'Easy bot')
+      && withPort({ ui: { typeLabel: () => { throw new Error('x'); } } }, () => typeLabel('human') === 'Human'));
+  }
 }
 
 // ---------- B9. playback.js ----------
@@ -748,6 +766,8 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
     const info = sessionInfo(ctl, 5);
     check('hooks: sessionInfo carries the deal counter under its own name, and the live state', info[G.deal.counter] === ctl.state[G.deal.counter] && info.state === ctl.state && info.startedAt === 5 && info.players === ctl.seats.length);
     check('hooks: a finished game is not "started" (Quit asks nothing, nothing is abandoned)', hasStarted(ctl) === false && hasStarted(null) === false);
+    const withX = createController({ seats: seatsFor(minN, [0]), seed: 5, extras: { mode: 'full' } });
+    check('hooks: sessionInfo carries the setup extras (kit 2.1.2) only when the game was started with some', sessionInfo(withX, 1).extras.mode === 'full' && !('extras' in sessionInfo(createController({ seats: seatsFor(minN, [0]), seed: 5 }), 1)));
   } finally {
     if (hadWindow) globalThis.window = prev; else delete globalThis.window;
   }

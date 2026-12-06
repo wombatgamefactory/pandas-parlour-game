@@ -280,8 +280,12 @@ if (part('bug')) {
   const abandoned = (await events(page)).filter((c) => c[1] === 'game_abandoned');
   check('analytics: game_abandoned fires once when leaving a running game', before === 0 && abandoned.length === 1, `${before} -> ${abandoned.length}`);
   const ab = abandoned[0] ? abandoned[0][2] : {};
-  // a game's own parameters (G.analytics.params) are its game_end results: none may ride on an abandoned game
-  check('analytics: game_abandoned carries usage and progress, not results (no result key, and none of the port\'s own analytics.params)', Object.keys(ab).every((k) => ALLOWED_PARAMS.includes(k) && !/winn|rank|tiebreak/.test(k) && !G.analytics.params.includes(k)) && ab.tricks >= 1 && ab.hands >= 0 && ab.human_players === 1 && ab.bot_players === N1 - 1 && ab.player_count === N1, JSON.stringify(ab));
+  // a game's own parameters (G.analytics.params) are its game_end results: none may ride on an abandoned game, except the setup parameters its
+  // analytics.startParams adds by design to every event of a game (kit 2.1.2): the ones this game's own game_start event carried
+  const startEvent = (await events(page)).find((c) => c[1] === 'game_start');
+  const setupNames = startEvent ? Object.keys(startEvent[2]).filter((k) => G.analytics.params.includes(k)) : [];
+  if (setupNames.length) info(`game_abandoned: the setup parameters of analytics.startParams (${setupNames.join(', ')}) are allowed on it`);
+  check('analytics: game_abandoned carries usage and progress, not results (no result key, and none of the port\'s own analytics.params)', Object.keys(ab).every((k) => ALLOWED_PARAMS.includes(k) && !/winn|rank|tiebreak/.test(k) && (!G.analytics.params.includes(k) || setupNames.includes(k))) && ab.tricks >= 1 && ab.hands >= 0 && ab.human_players === 1 && ab.bot_players === N1 - 1 && ab.player_count === N1, JSON.stringify(ab));
   check('store: an abandoned game is not recorded', (await page.evaluate((k) => localStorage.getItem(k), STORED.storeKey)) === null);
   await page.close();
 }

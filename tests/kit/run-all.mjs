@@ -18,7 +18,7 @@ const HERE = new URL('./', import.meta.url);
 const TESTS = new URL('../', import.meta.url);
 const ENGINE_ONLY = process.argv.includes('--engine');
 
-const KIT_SUITES = ['purity.mjs', 'kit-intact.mjs', 'port-contract.mjs', 'smoke.mjs', 'controller.mjs', 'bot-driver.mjs', 'stats-node.mjs', 'ui-node.mjs', 'options.mjs', 'duel.mjs'];
+const KIT_SUITES = ['purity.mjs', 'kit-intact.mjs', 'port-contract.mjs', 'smoke.mjs', 'controller.mjs', 'bot-driver.mjs', 'stats-node.mjs', 'ui-node.mjs', 'options.mjs', 'duel.mjs', 'startparams.mjs'];
 const KIT_ENGINE_SUITES = ['purity.mjs', 'port-contract.mjs', 'smoke.mjs'];
 
 let support;

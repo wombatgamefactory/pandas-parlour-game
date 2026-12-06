@@ -346,7 +346,25 @@ function J(x) { return JSON.stringify(x); }
   check('analytics: game_name is the port\'s analyticsName on every event', calls.every((c) => c[2].game_name === names.analyticsName) && A.gameName() === names.analyticsName);
   check('analytics: game_end carries counts, seat kinds, the duration and the result summary', ge.player_count === n && ge.human_players === 1 && ge.bot_players === n - 1 && ge.bot_levels === levels && ge.duration_seconds === 125 && ge.hands === g.state[deal.log].length && ge.tricks === g.state.measures.tricks && typeof ge.winner_seat_type === 'string' && /^(yes|no)$/.test(ge.tiebreak_used) && ge.winning_score === g.state.result.winningScore && ge.winning_margin === g.state.result.margin && Number.isInteger(ge.human_rank), J(ge));
   check('analytics: game_end carries the game\'s own extras, and only those', Object.entries(analytics.gameEnd({ ...base, state: g.state, result: g.state.result })).every(([k, v]) => v === undefined || ge[k] === v));
-  check('analytics: game_start carries the base only', same(Object.keys(calls[0][2]), ['game_name', 'player_count', 'human_players', 'bot_players', 'bot_levels', 'rules_code']) && calls[0][2].rules_code === 'std');
+  // kit 2.1.3: the kit's base is read on a copy of the port WITHOUT analytics.startParams (a game that has one adds its own names to every event of a game: kit 2.1.2).
+  // The game's real start event is then checked against that base: the same values, the game's names added, nothing else.
+  const START_BASE = ['game_name', 'player_count', 'human_players', 'bot_players', 'bot_levels', 'rules_code'];
+  const saved = calls.splice(0);
+  withPort({ analytics: { ...analytics, startParams: undefined } });
+  A._reset(); A.trackGameStart(base);
+  const plainStart = calls.splice(0)[0][2];
+  useGame(null);
+  A._reset(); A.trackGameStart(base);
+  const realStart = calls.splice(0)[0][2];
+  A._reset();
+  calls.push(...saved);
+  check('analytics: game_start carries the base only (read with startParams removed from the port)', same(Object.keys(plainStart), START_BASE) && plainStart.rules_code === 'std');
+  const startNames = Object.keys(realStart).filter((k) => !START_BASE.includes(k));
+  check(typeof analytics.startParams === 'function'
+    ? 'analytics: with the port startParams the start event has the same base, plus only names from analytics.params, in whitelist order'
+    : 'analytics: the game has no startParams, so its real start event is the base only',
+  START_BASE.every((k) => realStart[k] === plainStart[k]) && startNames.every((k) => analytics.params.includes(k)) && (typeof analytics.startParams === 'function' || startNames.length === 0)
+    && same(Object.keys(realStart), A.allowedParams().filter((k) => k in realStart)), J(realStart));
   check('analytics: hand_end is a deal end: the number and its trick count, nothing else of the game', calls[1][2].hand_number === 1 && calls[1][2].tricks === g.state[deal.log][0].tricks.length && !('hands' in calls[1][2]) && calls[1][2].duration_seconds === 0);
   check('analytics: every parameter is on the whitelist and is a number or a short token', calls.every((c) => Object.entries(c[2]).every(([k, v]) => A.allowedParams().includes(k) && (typeof v === 'number' || /^[A-Za-z0-9_,.+-]{1,60}$/.test(v)))));
   check('analytics: parameters come out in whitelist order', calls.every((c) => { const ks = Object.keys(c[2]); return same(ks, A.allowedParams().filter((k) => ks.includes(k))); }));
@@ -398,7 +416,7 @@ function J(x) { return JSON.stringify(x); }
   withStart(() => ({ [MODE]: 'two words' }));
   calls.length = 0; A._reset(); A.trackGameStart(base);
   check('analytics: a startParams value that is a sentence is dropped like any other', calls.length === 1 && !(MODE in calls[0][2]));
-  useGame(null);
+  withPort({ analytics: { ...analytics, startParams: undefined } }); // the game's own startParams (if any) removed: the event is the kit's alone
   calls.length = 0; A._reset(); A.trackGameStart({ ...base, extras: { mode: 'full' } });
   check('analytics: without startParams the game_start event is exactly the old one (no extras, no extra key)', calls.length === 1 && same(Object.keys(calls[0][2]), ['game_name', 'player_count', 'human_players', 'bot_players', 'bot_levels', 'rules_code']));
   useGame(null);

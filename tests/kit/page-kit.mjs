@@ -78,6 +78,14 @@ export function makeDuelSiteCopy(root) {
   return siteCopyWith(root, 'kit-duel-site-', 'duel-site-port.js', 'port-duel-base.js'); // not port-real.js: the options and phase copies are made from this one and use that name
 }
 
+/**
+ * kit 2.1.3: a copy of the repo whose port adds one analytics.startParams parameter (tests/kit/fixtures/startparams-site-port.js), so the kit's
+ * tests are run on a game whose events carry setup parameters whatever the game does. Returns the folder.
+ */
+export function makeStartParamsSiteCopy(root) {
+  return siteCopyWith(root, 'kit-startparams-site-', 'startparams-site-port.js', 'port-startparams-base.js');
+}
+
 function siteCopyWith(root, prefix, fixture, inner = 'port-real.js') {
   const dest = tmpFolder(prefix);
   copyTree(root, dest, { rename: (rel) => (rel === 'src/game/port.js' ? `src/game/${inner}` : rel) });

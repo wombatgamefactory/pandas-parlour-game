@@ -3,4 +3,4 @@
 // contract; minor = a new optional port field, kit test or kit file; major = a new required field,
 // a changed signature or meaning, or a changed markup contract.
 
-export const KIT_VERSION = '2.1.2';
+export const KIT_VERSION = '2.1.3';

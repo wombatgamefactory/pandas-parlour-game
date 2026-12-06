@@ -70,9 +70,17 @@ export function makeOptionsSiteCopy(root) {
   return siteCopyWith(root, 'kit-options-site-', 'options-site-port.js');
 }
 
-function siteCopyWith(root, prefix, fixture) {
+/**
+ * kit 2.1.1: a copy of the repo whose port is narrowed to two seats (tests/kit/fixtures/duel-site-port.js: playerCounts [2], maxSeats 2),
+ * so the kit's tests can be run on a duel whatever the game offers. Returns the folder. Only for a game that offers 2 players.
+ */
+export function makeDuelSiteCopy(root) {
+  return siteCopyWith(root, 'kit-duel-site-', 'duel-site-port.js', 'port-duel-base.js'); // not port-real.js: the options and phase copies are made from this one and use that name
+}
+
+function siteCopyWith(root, prefix, fixture, inner = 'port-real.js') {
   const dest = tmpFolder(prefix);
-  copyTree(root, dest, { rename: (rel) => (rel === 'src/game/port.js' ? 'src/game/port-real.js' : rel) });
+  copyTree(root, dest, { rename: (rel) => (rel === 'src/game/port.js' ? `src/game/${inner}` : rel) });
   // the wrapper port is a fixture (not a .mjs, so the purity scan does not read it as one of this suite's own imports)
   const wrapper = fs.readFileSync(new URL(`./fixtures/${fixture}`, import.meta.url), 'utf8');
   fs.writeFileSync(path.join(dest, 'src/game/port.js'), wrapper);

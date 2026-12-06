@@ -522,7 +522,13 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
   }
   // a game with paced bots: the bots answer one redraw at a time, a dimmed card gives a reason, the report button stays
   const page = await newPage();
-  await begin(page, { players: MAIN_N, types: ['easy', 'easy', 'human', 'easy', 'easy'].slice(0, MAIN_N) }, 'seed=12&botdelay=250');
+  // kit 2.1.1: the human sits third (seat 3) when there is one, else last, so a two-seat game has a human and one bot. `botReplies` is how many separate
+  // bot redraws the page must show after the human's card: 2 for three or more seats (as before: three bursts, counting the click's own, and 500 ms),
+  // 1 for a duel, where one bot can only answer once before the human is up again.
+  const humanAt = Math.min(2, MAIN_N - 1);
+  const botReplies = Math.min(2, MAIN_N - 1);
+  if (botReplies < 2) note(`bot pacing: ${MAIN_N} seats leave one bot, so the page must show ${1 + botReplies} separate redraws over ${250 * botReplies} ms (3 over 500 ms with three or more seats)`);
+  await begin(page, { players: MAIN_N, types: Array.from({ length: MAIN_N }, (_, i) => (i === humanAt ? 'human' : 'easy')) }, 'seed=12&botdelay=250');
   await page.waitForSelector('.hand .card', { timeout: 20000 });
   await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
   await page.evaluate(() => { window.__t = []; const t0 = performance.now(); new MutationObserver(() => window.__t.push(Math.round(performance.now() - t0))).observe(document.getElementById('app'), { childList: true, subtree: true }); });
@@ -532,7 +538,7 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
   await page.waitForSelector('.hand .card.is-legal, #continue, .overlay', { timeout: 30000 });
   const times = await page.evaluate(() => window.__t);
   const bursts = times.reduce((n, t, i) => n + (i === 0 || t - times[i - 1] > 80 ? 1 : 0), 0);
-  check('bot turns are visibly paced: their replies came as separate redraws spread over time (not all at once)', bursts >= 3 && times[times.length - 1] >= 500, `${bursts} bursts, last redraw at ${times[times.length - 1]} ms`);
+  check('bot turns are visibly paced: their replies came as separate redraws spread over time (not all at once)', bursts >= 1 + botReplies && times[times.length - 1] >= 250 * botReplies, `${bursts} bursts, last redraw at ${times[times.length - 1]} ms`);
   await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
   const blockedTitles = await page.$$eval('.hand .card.is-blocked', (cs) => cs.map((c) => c.title));
   check('your turn: every dimmed card has a reason in its tooltip', blockedTitles.every((t) => t.length > 10), JSON.stringify(blockedTitles.slice(0, 2)));

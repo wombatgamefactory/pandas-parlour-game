@@ -457,7 +457,14 @@ if (part('options')) {
   const inSeats = await page.$$eval('fieldset.seatform', (fs) => fs.map((f) => !!f.querySelector('select[name^="kit-probe-seat"]')));
   check('options: setup.seatFieldsHtml is drawn inside every seat\'s fieldset', inSeats.length === G.identity.maxSeats && inSeats.every(Boolean), JSON.stringify(inSeats));
   check(`options: a seat hidden at ${n} players hides its extra field with it`, (await page.locator('select[name^="kit-probe-seat"]:visible').count()) === n);
-  check('options: setup.extraFieldsHtml is drawn right after the seats', await page.$eval('#kit-probe-fields', (e) => !!e.previousElementSibling && e.previousElementSibling.classList.contains('setup__seats')));
+  // kit 2.1.1: a game with its own extraFieldsHtml has its fields first (the wrapper adds the probe after them), so the probe is found by walking
+  // back over the game's own siblings to the seats; a game with none must have the probe directly after the seats, exactly as before.
+  const ownFields = typeof G.setup.extraFieldsHtml === 'function';
+  check(`options: setup.extraFieldsHtml is drawn right after the seats${ownFields ? ' (after the own extra fields of the game)' : ''}`, await page.$eval('#kit-probe-fields', (e, walk) => {
+    let prev = e.previousElementSibling;
+    while (walk && prev && !prev.classList.contains('setup__seats')) prev = prev.previousElementSibling;
+    return !!prev && prev.classList.contains('setup__seats');
+  }, ownFields));
   const syncs0 = (await probeOf(page)).syncs;
   await page.selectOption('select[name="kit-probe-mode"]', 'down');
   await page.selectOption('select[name="kit-probe-seat0"]', 'down');

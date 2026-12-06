@@ -311,6 +311,10 @@ const levels = G.bots.botLevels();
 const botLevel = levels.some((l) => l.id === 'easy') ? 'easy' : levels.find((l) => l.offered).id;
 const minN = Math.min(...identity.playerCounts);
 const maxN = Math.max(...identity.playerCounts);
+// kit 2.1.1: the count of the checks that want "a few seats": 3 when the game offers it (so a 3+ seat game is tested exactly as before); a game
+// whose largest count is 2 (a duel) gets its largest, because a seat count the game does not offer cannot be played.
+const trioN = Math.min(Math.max(minN, 3), maxN);
+const readN = identity.playerCounts.includes(3) ? 3 : maxN;
 const short = (s) => (s.length > 160 ? `${s.slice(0, 160)}...` : s);
 const strOf = (v) => (typeof v === 'function' ? v() : v);
 /** A card id as a whole token in markup: not part of a longer id or a file name. */
@@ -416,10 +420,11 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   const V = G.engine.VARIANTS;
   const vals = { type0: 'human', name0: '  Harbour  ', type1: 'medium', name1: '', auto: true };
   if (V[0]) vals[`rule-${V[0].name}`] = V[0].values.find((x) => x !== V[0].default);
-  const s = L.readSetup(fakeForm(vals, 3));
+  const s = L.readSetup(fakeForm(vals, readN));
   check('readSetup: players, seat types (a missing one human for seat 1, else Easy), trimmed names, rules, the forced-card box',
-    s.players === 3 && s.seats.length === identity.maxSeats && s.seats[0].type === 'human' && s.seats[0].name === 'Harbour' && s.seats[1].type === 'medium' && s.seats[2].type === 'easy'
+    s.players === readN && s.seats.length === identity.maxSeats && s.seats[0].type === 'human' && s.seats[0].name === 'Harbour' && s.seats[1].type === 'medium' && (identity.maxSeats < 3 || s.seats[2].type === 'easy')
     && s.autoPlayForced === true && V.every((v, i) => s.rules[v.name] === (i === 0 ? vals[`rule-${v.name}`] : v.default)), JSON.stringify(s));
+  if (identity.maxSeats < 3) console.log(`  info: readSetup: the third-seat clause (a missing seat type reads as Easy) is skipped: the game has ${identity.maxSeats} seats at most`);
   check('readSetup: an empty form reads as 4 players, seat 1 human, standard rules, and never throws', (() => { const e = L.readSetup({ elements: {}, querySelector: () => null }); return e.players === 4 && e.seats[0].type === 'human' && V.every((v) => e.rules[v.name] === v.default); })());
   check('uniqueNames: case-insensitive, empty names kept empty', JSON.stringify(L.uniqueNames(['Harbour', 'harbour', '', 'Lantern', 'HARBOUR'])) === '["Harbour","harbour 2","","Lantern","HARBOUR 3"]');
   check('safeCode: the standard setup is std; a setup the engine refuses is std, never a throw', L.safeCode(L.defaultSetup()) === 'std' && withPort({ engine: { rulesCode: () => { throw new Error('x'); } } }, () => L.safeCode(L.defaultSetup()) === 'std'));
@@ -446,7 +451,7 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
 
 // ---------- B3 and B4. pass-and-play and hidden information ----------
 {
-  const duo = createController({ seats: seatsFor(Math.max(minN, 3), [0, 1]), seed: 21 });
+  const duo = createController({ seats: seatsFor(trioN, [0, 1]), seed: 21 });
   duo.runBots();
   const vmCover = makeVm({ ctl: duo, ui: UI0(), board: G.ui.boardFromState(duo.state, duo.humanSeats), log: [] });
   check('pass-and-play: with two humans no hand is in the view-model until its owner confirms', duo.needsHandoff() && vmCover.hand === null && vmCover.shown === null && vmCover.reasons.size === 0);
@@ -458,10 +463,10 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   const modalVm = makeVm({ ctl: duo, ui: { ...UI0(), modal: { event: {} } }, board: G.ui.boardFromState(duo.state, duo.humanSeats), log: [] });
   check('pass-and-play: while a deal-end modal is up no hand is shown', modalVm.hand === null && modalVm.myTurn === false);
 
-  const lone = createController({ seats: seatsFor(Math.max(minN, 3), [0]), seed: 21 });
+  const lone = createController({ seats: seatsFor(trioN, [0]), seed: 21 });
   lone.runBots();
   const vmLone = makeVm({ ctl: lone, ui: UI0(), board: G.ui.boardFromState(lone.state, lone.humanSeats), log: [] });
-  check('view-model: a lone human always has their hand on show (support.handSize cards), with a reason or a hint on every card when it is their turn', vmLone.hand !== null && vmLone.hand.length === support.handSize(Math.max(minN, 3)) && (!vmLone.myTurn || vmLone.hand.every((c) => vmLone.reasons.has(c))));
+  check('view-model: a lone human always has their hand on show (support.handSize cards), with a reason or a hint on every card when it is their turn', vmLone.hand !== null && vmLone.hand.length === support.handSize(trioN) && (!vmLone.myTurn || vmLone.hand.every((c) => vmLone.reasons.has(c))));
 
   let decisions = 0; const leaks = []; let coverBad = ''; let covers = 0; let afterDealEnd = 0; let afterDealEndBare = 0;
   for (let g = 0; g < 6; g++) {
@@ -686,7 +691,7 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
     for (let g = 0; g < 3; g++) {
       let board = null; let pending = false;
       playGame({
-        seats: seatsFor(Math.max(minN, 3), [0, 1]), seed: 600 + g,
+        seats: seatsFor(trioN, [0, 1]), seed: 600 + g,
         onStart: (c) => { board = P.ui.boardFromState(c.state, c.humanSeats); },
         onEvents: (c) => { const fr = P.ui.buildFrames(board, c.lastEvents, c) || []; if (fr.length) board = fr[fr.length - 1].board; },
         on: (kind, c) => {

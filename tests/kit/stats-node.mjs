@@ -8,6 +8,8 @@
 // fields, the CSV cells, the own section, the own analytics parameters) is checked for SHAPE here and for
 // its numbers in the game's own tests/stats-game.mjs.
 //
+// A game with one seat (kit 2.2) is checked for what its screen, events and reports leave out, and a game with
+// bugReport.seatView for reports that hold the seat's view only.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure. Run: node tests/kit/stats-node.mjs
 
 import { readFileSync } from 'node:fs';
@@ -47,6 +49,12 @@ const fewest = Math.min(...counts);
 const most = Math.max(...counts);
 const mid = counts.includes(3) ? 3 : counts[Math.floor(counts.length / 2)];
 const atLeast = (n, level) => Array.from({ length: n }, () => level);
+const SOLO = identity.maxSeats === 1; // kit 2.2
+// the bot levels this game offers: every game has Easy, not every game has Medium or Hard
+const OFFERED = G.bots.botLevels().filter((l) => l.offered !== false).map((l) => l.id);
+const MID_BOT = OFFERED.includes('medium') ? 'medium' : 'easy';
+const TOP_BOT = OFFERED.includes('hard') ? 'hard' : MID_BOT;
+const SEAT_ONLY = !!G.bugReport.seatView; // kit 2.2
 
 /** A finished game played by bots (the humans stand in as Easy), with the seats as the page would describe them. */
 function finishedGame(seed, seatTypes, rules = {}) {
@@ -84,7 +92,7 @@ const otherRules = SWITCH ? { [SWITCH.name]: SWITCH.value } : {};
   const store = S.createStatsStore(() => storage);
   let clock = 1_000_000;
   const rec = S.createRecorder(store, () => clock);
-  const g = finishedGame(5, [...atLeast(1, 'human'), ...atLeast(mid - 1, 'medium')].map((t, i) => (i === 1 ? 'hard' : t)));
+  const g = finishedGame(5, [...atLeast(1, 'human'), ...atLeast(mid - 1, MID_BOT)].map((t, i) => (i === 1 ? TOP_BOT : t)).slice(0, mid));
   rec.gameStart({});
   clock += 90_000;
   const r = rec.gameEnd({ state: g.state, seats: g.seats, seed: g.seed });
@@ -93,11 +101,11 @@ const otherRules = SWITCH ? { [SWITCH.name]: SWITCH.value } : {};
   check('recorder: the key order is the kit head, the game\'s fields, then seconds', same(keys.slice(0, RECORD_HEAD_KEYS.length), RECORD_HEAD_KEYS) && same(keys.slice(-RECORD_TAIL_KEYS.length), RECORD_TAIL_KEYS)
     && same(keys.slice(RECORD_HEAD_KEYS.length, -RECORD_TAIL_KEYS.length), Object.keys(stats.recordFields(g.state, g.state.result, { state: g.state, seats: g.seats, seed: g.seed }))), keys.join());
   check('recorder: id, date, seed, rules code and duration are the kit\'s', /^g[0-9a-z]+-5$/.test(r.id) && r.date === new Date(clock).toISOString() && r.seed === '5' && r.v === 1 && r.rules_code === 'std' && r.seconds === 90 && same(r.rules, g.state.rules));
-  check('recorder: seats record kind and level, in seat order', r.seats.every((s, i) => s.seat === i) && r.seats[0].type === 'human' && r.seats[0].level === null && r.seats[1].type === 'bot' && r.seats[1].level === 'hard' && r.seats.slice(1).every((s) => !('name' in s)));
+  check('recorder: seats record kind and level, in seat order', r.seats.every((s, i) => s.seat === i) && r.seats[0].type === 'human' && r.seats[0].level === null && (SOLO || (r.seats[1].type === 'bot' && r.seats[1].level === TOP_BOT)) && r.seats.slice(1).every((s) => !('name' in s)));
   check('recorder: the game\'s record fields are there and JSON-safe', roundTrip(r).seats.length === mid && Array.isArray(r[stats.keys.scores]) && Number.isInteger(r[stats.keys.deals]) && r[stats.keys.deals] === g.state[deal.log].length && Array.isArray(r.totals) && Array.isArray(r.winners));
   check('recorder: the record is plain JSON and equals what the store reads back', JSON.stringify(roundTrip(r)) === JSON.stringify(store.load().games[0]));
   check('recorder: the store holds { v: 1, games } under the port\'s storeKey', S.storeKey() === names.storeKey && same(Object.keys(JSON.parse(storage.map.get(names.storeKey))), ['v', 'games']) && JSON.parse(storage.map.get(names.storeKey)).v === 1);
-  check('recorder: an unfinished game records nothing', S.createRecorder(S.createStatsStore(() => storage)).gameEnd({ state: createController({ seats: [{ type: 'human' }, { type: 'easy' }], seed: 1 }).state, seats: [], seed: 1 }) === null);
+  check('recorder: an unfinished game records nothing', S.createRecorder(S.createStatsStore(() => storage)).gameEnd({ state: createController({ seats: [{ type: 'human' }, { type: 'easy' }].slice(0, identity.maxSeats), seed: 1 }).state, seats: [], seed: 1 }) === null);
   check('recorder: no game start means a duration of 0', S.createRecorder(S.createStatsStore(() => fakeStorage())).gameEnd({ state: g.state, seats: g.seats, seed: g.seed }).seconds === 0);
   const before = JSON.stringify(g.state);
   recordOf(g);
@@ -183,7 +191,7 @@ const otherRules = SWITCH ? { [SWITCH.name]: SWITCH.value } : {};
 // export: CSV, JSON, file names
 // =============================================================================
 const g1 = finishedGame(21, [...atLeast(1, 'human'), ...atLeast(fewest - 1, 'easy')]);
-const g2 = finishedGame(22, atLeast(most, 'medium').map((t, i) => (i === most - 1 ? 'hard' : t)), otherRules);
+const g2 = finishedGame(22, atLeast(most, MID_BOT).map((t, i) => (i === most - 1 ? TOP_BOT : t)), otherRules);
 const shared = S.createRecorder(S.createStatsStore(() => fakeStorage()));
 const r1 = shared.gameEnd({ state: g1.state, seats: g1.seats, seed: 21 });
 const r2 = withOtherCode(shared.gameEnd({ state: g2.state, seats: g2.seats, seed: 22 }));
@@ -199,10 +207,11 @@ const r2 = withOtherCode(shared.gameEnd({ state: g2.state, seats: g2.seats, seed
   check('csv: one rule_<name> column per VARIANTS row, in order', same(header.filter((h) => h.startsWith('rule_')), engine.VARIANTS.map((v) => `rule_${v.name.toLowerCase()}`)));
   const col = (name) => header.indexOf(name);
   check('csv: rows carry the date, id, seed, players and rules code', rows[1][col('seed')] === '21' && rows[1][col('id')] === r1.id && rows[1][col('date')] === r1.date && rows[1][col('players')] === String(r1.players) && rows[1][col('rules_code')] === 'std' && rows[2][col('rules_code')] === r2.rules_code);
-  check('csv: the seat columns carry the kind and a typed name; empty seats are empty', rows[1][col('seat1_type')] === 'human' && rows[1][col('seat1_name')] === 'Harbour' && rows[1][col('seat2_type')] === 'easy' && rows[1][col(`seat${identity.maxSeats}_type`)] === (identity.maxSeats > fewest ? '' : 'easy') && rows[2][col(`seat${most}_type`)] === 'hard');
+  check('csv: the seat columns carry the kind and a typed name; empty seats are empty', rows[1][col('seat1_type')] === 'human' && rows[1][col('seat1_name')] === 'Harbour' && (SOLO || rows[1][col('seat2_type')] === 'easy') && (SOLO || rows[1][col(`seat${identity.maxSeats}_type`)] === (identity.maxSeats > fewest ? '' : 'easy')) && rows[2][col(`seat${most}_type`)] === TOP_BOT);
   check('csv: the game\'s columns come from its spec', stats.csvColumns.every(([name, cell]) => rows[1][col(name)] === String(cell(r1) ?? '')));
   check('csv: the last cell is the duration', rows[1].at(-1) === String(r1.seconds));
-  check('csv: winners are 1-based', rows[1][col('winner_seats')] === r1.winners.map((s) => s + 1).join(' '));
+  if (SOLO && !header.includes('winner_seats')) console.log('  info: one seat: the game has no winner_seats column (RESULT_COLUMNS is optional at one seat)');
+  else check('csv: winners are 1-based', rows[1][col('winner_seats')] === r1.winners.map((s) => s + 1).join(' '));
   if (engine.VARIANTS.length && SWITCH) {
     const rule = engine.VARIANTS.find((v) => v.name === SWITCH.name);
     check('csv: a rule column holds the value the game was played under', rows[2][col(`rule_${rule.name.toLowerCase()}`)] === String(SWITCH.value) && rows[1][col(`rule_${rule.name.toLowerCase()}`)] === String(engine.DEFAULT_RULES[rule.name]));
@@ -246,7 +255,7 @@ const r2 = withOtherCode(shared.gameEnd({ state: g2.state, seats: g2.seats, seed
   check('summary: sums are the spec\'s sums added up', Object.keys(stats.sums(R1)).every((k) => a.sums[k] === [R1, R2, R3].reduce((t, r) => t + (stats.sums(r)[k] || 0), 0)));
   check('summary: a seat kind tally is { seats, wins, totalSum }', same(Object.keys(s.byKind.human), ['seats', 'wins', 'totalSum']) && same(Object.keys(s.bySeat[0]), ['seats', 'wins', 'totalSum']));
   check('summary: by seat kind, hand-counted', same(s.byKind.human, { seats: 2, wins: 2, totalSum: 17 }) && same(s.byKind.easy, { seats: 2, wins: 1, totalSum: 13 }) && same(s.byKind.medium, { seats: 1, wins: 0, totalSum: 2 }) && same(s.byKind.hard, { seats: 1, wins: 1, totalSum: 7 }));
-  check('summary: by seat position, hand-counted', same(s.bySeat[0], { seats: 3, wins: 2, totalSum: 19 }) && same(s.bySeat[1], { seats: 3, wins: 2, totalSum: 20 }) && s.bySeat.length === identity.maxSeats && s.bySeat.slice(2).every((t) => t.seats === 0));
+  check('summary: by seat position, hand-counted', same(s.bySeat[0], { seats: 3, wins: 2, totalSum: 19 }) && (SOLO || same(s.bySeat[1], { seats: 3, wins: 2, totalSum: 20 })) && s.bySeat.length === identity.maxSeats && s.bySeat.slice(2).every((t) => t.seats === 0));
   check('summary: human against each level counts only games with both', same(s.humanVs.easy, { games: 1, humanSeats: 1, humanWins: 1, botSeats: 1, botWins: 0 }) && same(s.humanVs.hard, { games: 1, humanSeats: 1, humanWins: 1, botSeats: 1, botWins: 1 }) && s.humanVs.medium.games === 0);
   check('summary: wins by kind never exceed seats', Object.values(s.byKind).every((t) => t.wins <= t.seats));
   check('summary: by player count is a bucket with n', same(Object.keys(s.byPlayers), ['2']) && s.byPlayers[2].n === 2 && s.byPlayers[2].games === 3 && s.byPlayers[2].seatDeals === 12 && same(Object.keys(s.byPlayers[2]), ['n', ...Object.keys(a)]));
@@ -267,32 +276,58 @@ function J(x) { return JSON.stringify(x); }
 {
   const html = V.statsHtml({ games: [r1, r2] }, 'all');
   const h3 = [...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
-  const common = ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', 'Ties and the tiebreak', 'By rules'];
+  const TIES = stats.tiebreak.title || 'Ties and the tiebreak'; // kit 2.3: the game may give the section another heading
+  const common = SOLO ? ['By rules'] : ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', TIES, 'By rules'];
+  // one seat: read with the game's lead, section, notes and columns left out, so only the kit's screen is looked at
+  let bare = '';
+  if (SOLO) {
+    withPort({ stats: { ...stats, lead: null, section: { title: 'Probe section', html: () => '' }, rulesNote: '', columns: {} } });
+    bare = V.statsHtml({ games: [r1, r2] }, 'all');
+    useGame(null);
+  }
+  const bareH3 = [...bare.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
+  if (SOLO) check('stats screen: one seat: no win rates, player counts, margins or ties', !/Win rate|Human against|Scores by player count|Ties and the tiebreak|Level on top|Tiebreak|Shared win|winning margin|Avg margin/.test(bare), bareH3.join(' | '));
   check('stats screen: the common section titles, in order', common.every((t) => h3.includes(t)) && same(h3.filter((t) => common.includes(t)), common), h3.join(' | '));
-  check('stats screen: the human against bot section appears when a game has both', h3.includes('Human against each bot level') && h3.indexOf('Human against each bot level') === 1);
-  if (stats.section) {
-    check('stats screen: the game\'s own section sits after "Scores by player count" and before "Ties and the tiebreak"', h3.indexOf(stats.section.title) === h3.indexOf('Scores by player count') + 1 && h3.indexOf(stats.section.title) === h3.indexOf('Ties and the tiebreak') - 1, h3.join(' | '));
+  if (!SOLO) check('stats screen: the human against bot section appears when a game has both', h3.includes('Human against each bot level') && h3.indexOf('Human against each bot level') === 1);
+  if (SOLO) check('stats screen: one seat: the game\'s own section, then By rules, and nothing else', same(bareH3, ['Probe section', 'By rules']) && (!stats.section || h3.includes(stats.section.title)), `${bareH3.join(' | ')} / ${h3.join(' | ')}`);
+  else if (stats.section) {
+    check('stats screen: the game\'s own section sits after "Scores by player count" and before the section on ties', h3.indexOf(stats.section.title) === h3.indexOf('Scores by player count') + 1 && h3.indexOf(stats.section.title) === h3.indexOf(TIES) - 1, h3.join(' | '));
   } else check('stats screen: no game section means no extra heading', h3.length === 5 + 1);
-  check('stats screen: the tiebreak rule and the "decided" label come from the spec', html.includes(stats.tiebreak.rule) && html.includes(`${stats.tiebreak.decided || 'Tiebreak decided it'}: <b>`));
+  if (!SOLO) check('stats screen: the tiebreak rule and the "decided" label come from the spec', html.includes(stats.tiebreak.rule) && html.includes(`${stats.tiebreak.decided || 'Tiebreak decided it'}: <b>`));
+  if (!SOLO) {
+    // kit 2.3: the heading of the section on ties, and "By rules" only when there is something to compare
+    const heads3 = (patch, games) => { withPort(patch); try { return [...V.statsHtml({ games }, 'all').matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]); } finally { useGame(null); } };
+    const { title: _title, ...plainTies } = stats.tiebreak;
+    const plain = heads3({ stats: { ...stats, tiebreak: plainTies } }, [r1, r2]);
+    const named = heads3({ stats: { ...stats, tiebreak: { ...plainTies, title: 'Level <scores>' } } }, [r1, r2]);
+    check('stats screen: the section on ties is "Ties and the tiebreak", or the heading the game gives, escaped, in the same place', plain.includes('Ties and the tiebreak') && !named.includes('Ties and the tiebreak') && named.indexOf('Level &lt;scores&gt;') === plain.indexOf('Ties and the tiebreak'), named.join(' | '));
+    const none = { engine: { ...port.engine, VARIANTS: [] } };
+    const some = { engine: { ...port.engine, VARIANTS: port.engine.VARIANTS && port.engine.VARIANTS.length ? port.engine.VARIANTS : [{ name: 'PROBE', code: 'probe', values: ['a', 'b'], default: 'a', valueLabels: {}, label: 'Probe', id: 'P1', description: '' }] } };
+    check('stats screen: "By rules" is shown with Playtest rules or two stored rules codes, and left out when there is nothing to compare',
+      !heads3(none, [r1]).includes('By rules') && heads3(none, [r1, r2]).includes('By rules') && heads3(some, [r1]).includes('By rules'));
+  }
   if (stats.rulesNote) check('stats screen: the rules note sits under "By rules"', html.includes(`to compare variants. ${stats.rulesNote}`));
   check('stats screen: two rules codes give a filter with both', /data-action="stats-filter"/.test(html) && /Standard rules/.test(html) && html.includes(`value="${r2.rules_code}"`) && /All games \(2\)/.test(html));
   check('stats screen: small-sample warnings, no raw values', /small sample/.test(html) && !BAD.test(html), (html.match(BAD) || [''])[0]);
   check('stats screen: the lead says how many games, and the sample warning follows it', /<p class="st__lead"><b>2<\/b> games played\./.test(html) && /<p class="st__lead">.*small sample.*<\/p>/.test(html));
   check('stats screen: a filtered screen names the rules', /<b>1<\/b> game played under /.test(V.statsHtml({ games: [r1, r2] }, r2.rules_code)));
-  if (!stats.lead) check('stats screen: the default lead is the average score per deal and the margin', new RegExp(`Average score per ${deal.word} <b>[-0-9.]+</b>, average winning margin <b>[-0-9.]+</b>\\.`).test(html));
+  if (!stats.lead && SOLO) check('stats screen: one seat: the default lead is the average score per deal, with no margin', new RegExp(`Average score per ${deal.word} <b>[-0-9.]+</b>\\.`).test(html));
+  else if (!stats.lead) check('stats screen: the default lead is the average score per deal and the margin', new RegExp(`Average score per ${deal.word} <b>[-0-9.]+</b>, average winning margin <b>[-0-9.]+</b>\\.`).test(html));
   else check('stats screen: the game\'s own lead follows "games played."', html.includes(`played. ${stats.lead(S.summarise([r1, r2], 'all'), V.helpers())}`));
   // column lists: the game's own replace the kit's, else the kit's are worded with the deal word
   const heads = (title) => { const i = html.indexOf(`<h3>${title}</h3>`); const t = html.indexOf('<table', i); return [...html.slice(t, html.indexOf('</thead>', t)).matchAll(/<th scope="col">(.*?)<\/th>/g)].map((m) => m[1]); };
   const own = stats.columns || {};
   const dflt = { kind: ['Seat type', 'Seats played', 'Wins', 'Win rate'], seat: ['Position', 'Games', 'Wins', 'Win rate'], players: ['Players', 'Games', `Avg score per ${deal.word}`, 'Avg margin', 'Avg winning score'], rules: ['Rules', 'Games', `Avg score per ${deal.word}`, 'Avg margin', 'Level on top', 'Tiebreak decided', 'Shared win'] };
   const titleOf = { kind: 'Win rate by seat type', seat: 'Win rate by seat position', players: 'Scores by player count', rules: 'By rules' };
-  for (const k of Object.keys(dflt)) {
+  if (SOLO) dflt.rules = dflt.rules.slice(0, 3); // one seat: rules, games, average score
+  for (const k of SOLO ? ['rules'] : Object.keys(dflt)) {
     const want = own[k] ? own[k].map((c) => c[0]) : dflt[k];
     check(`stats screen: the ${k} table has ${own[k] ? 'the game\'s' : 'the kit\'s'} columns`, same(heads(titleOf[k]), want), heads(titleOf[k]).join('|'));
   }
   // the shape of every table: one row header and as many cells as columns, in every row
-  const tables = [...html.matchAll(/<table class="st__table"><thead><tr>(.*?)<\/tr><\/thead><tbody>(.*?)<\/tbody>/g)];
-  check('stats screen: every row has a row header and one cell per column', tables.length >= 5 && tables.every(([, head, body]) => {
+  // (at one seat, the kit's own tables: a game's section may build one with no row header, which is its own choice)
+  const tables = [...(SOLO ? bare : html).matchAll(/<table class="st__table"><thead><tr>(.*?)<\/tr><\/thead><tbody>(.*?)<\/tbody>/g)];
+  check('stats screen: every row has a row header and one cell per column', tables.length >= (SOLO ? 1 : 5) && tables.every(([, head, body]) => {
     const cols = (head.match(/<th scope="col">/g) || []).length;
     const rows = body.match(/<tr>.*?<\/tr>/g) || [];
     return rows.length > 0 && rows.every((r) => (r.match(/<th scope="row">/g) || []).length === 1 && (r.match(/<td>/g) || []).length === cols - 1);
@@ -327,7 +362,7 @@ function J(x) { return JSON.stringify(x); }
   let now = 0;
   A._setClock(() => now);
   A._reset();
-  const g = finishedGame(41, ['human', 'medium', ...atLeast(mid - 2, 'hard')]);
+  const g = finishedGame(41, SOLO ? ['human'] : ['human', MID_BOT, ...atLeast(mid - 2, TOP_BOT)]);
   const n = g.seats.length;
   const seats = g.seats.map((s, i) => (i === 0 ? { type: 'human', name: 'Secret Name' } : s));
   const base = { seed: 424242, players: n, seats, rulesCode: 'std', state: g.state, names: ['Secret Name'] };
@@ -342,9 +377,11 @@ function J(x) { return JSON.stringify(x); }
   const evNames = calls.map((c) => c[1]);
   check('analytics: game_start, hand_end and game_end fired once each; nothing after the end', same(evNames, ['game_start', 'hand_end', 'game_end']));
   const ge = calls[2][2];
-  const levels = seats.filter((s) => s.type !== 'human').map((s) => s.type).sort().join(',');
+  const levels = seats.filter((s) => s.type !== 'human').map((s) => s.type).sort().join(',') || 'none';
   check('analytics: game_name is the port\'s analyticsName on every event', calls.every((c) => c[2].game_name === names.analyticsName) && A.gameName() === names.analyticsName);
-  check('analytics: game_end carries counts, seat kinds, the duration and the result summary', ge.player_count === n && ge.human_players === 1 && ge.bot_players === n - 1 && ge.bot_levels === levels && ge.duration_seconds === 125 && ge.hands === g.state[deal.log].length && ge.tricks === g.state.measures.tricks && typeof ge.winner_seat_type === 'string' && /^(yes|no)$/.test(ge.tiebreak_used) && ge.winning_score === g.state.result.winningScore && ge.winning_margin === g.state.result.margin && Number.isInteger(ge.human_rank), J(ge));
+  const summaryOk = SOLO ? !['winner_seat_type', 'winning_margin', 'tiebreak_used', 'human_rank'].some((k) => k in ge) && ge.winning_score === g.state.result.winningScore
+    : typeof ge.winner_seat_type === 'string' && /^(yes|no)$/.test(ge.tiebreak_used) && ge.winning_score === g.state.result.winningScore && ge.winning_margin === g.state.result.margin && Number.isInteger(ge.human_rank);
+  check(`analytics: game_end carries counts, seat kinds, the duration and the result summary${SOLO ? ' (one seat: the score, and no winner, margin, tiebreak or rank)' : ''}`, ge.player_count === n && ge.human_players === 1 && ge.bot_players === n - 1 && ge.bot_levels === levels && ge.duration_seconds === 125 && ge.hands === g.state[deal.log].length && ge.tricks === (g.state.measures ? g.state.measures.tricks : 0) && summaryOk, J(ge));
   check('analytics: game_end carries the game\'s own extras, and only those', Object.entries(analytics.gameEnd({ ...base, state: g.state, result: g.state.result })).every(([k, v]) => v === undefined || ge[k] === v));
   // kit 2.1.3: the kit's base is read on a copy of the port WITHOUT analytics.startParams (a game that has one adds its own names to every event of a game: kit 2.1.2).
   // The game's real start event is then checked against that base: the same values, the game's names added, nothing else.
@@ -466,14 +503,18 @@ function J(x) { return JSON.stringify(x); }
   B.logAction({ kind: 'play', card: 'x-1' });
   B.logEvent('error', 'x'.repeat(5000));
   const rep0 = B.buildReport({ ctl, screen: 'game' }, { title: 'T', happened: 'H', expected: 'E' });
-  check('bug report: a section that fails becomes an error object, not a lost report (no page here)', typeof rep0.environment.error === 'string' && rep0.game.kind === 'game' && rep0.schemaVersion === 1);
+  // kit 2.2: what one person's report holds as its game: the whole state, or with bugReport.seatView the seat's view
+  const heldBy = (c) => { if (!SEAT_ONLY) return roundTrip(c.state); const v = engine.viewFor(roundTrip(c.state), c.shownSeat() === null ? 0 : c.shownSeat()); if (c.shownSeat() === null) v.hand = []; return roundTrip(v); };
+  check('bug report: a section that fails becomes an error object, not a lost report (no page here)', typeof rep0.environment.error === 'string' && same(rep0.game, heldBy(ctl)) && rep0.schemaVersion === 1);
   globalThis.window = { innerWidth: 800, innerHeight: 600, devicePixelRatio: 2, addEventListener() {} };
   globalThis.location = { href: 'https://play.example/game/?seed=77#x', origin: 'https://play.example', pathname: '/game/' };
   Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'kit-test' }, configurable: true, writable: true });
   const rep = B.buildReport({ ctl, screen: 'game' }, { title: 'T', happened: 'H', expected: 'E' });
   check('bug report: never mutates the live state', JSON.stringify(ctl.state) === before);
-  check('bug report: one human gets the whole state, the controller, diagnostics, logs and the player\'s words', rep.schemaVersion === 1 && rep.gameMode === 'full' && rep.game.kind === 'game' && rep.game.n === fewest && same(rep.game, roundTrip(ctl.state)) && rep.controller.seed === 77 && Array.isArray(rep.diagnostics.cards) && rep.player.title === 'T' && rep.player.whatHappened === 'H' && rep.player.whatIExpected === 'E' && rep.actionLog.length === 1 && rep.environment.url === 'https://play.example/game/?seed=77#x' && rep.environment.screen === 'game', J(Object.keys(rep)));
-  check('bug report: the diagnostics hold the diagnostic seat\'s legal plays and why each card is blocked', same(rep.diagnostics.cards.map((c) => c.card), ctl.state.hands[rep.diagnostics.seat]) && rep.diagnostics.seatType === 'human' && Array.isArray(rep.diagnostics.legalActions) && rep.diagnostics.cards.every((c) => c.blockReason === null || typeof c.blockReason === 'string'));
+  const oneOk = SEAT_ONLY ? rep.gameMode === 'seat-view' && same(rep.game, heldBy(ctl)) && rep.controller.seed === null && rep.environment.url === 'https://play.example/game/'
+    : rep.gameMode === 'full' && rep.game.kind === 'game' && rep.game.n === fewest && same(rep.game, roundTrip(ctl.state)) && rep.controller.seed === 77 && rep.environment.url === 'https://play.example/game/?seed=77#x';
+  check(`bug report: one human gets ${SEAT_ONLY ? 'the seat\'s view (no seed)' : 'the whole state'}, the controller, diagnostics, logs and the player's words`, rep.schemaVersion === 1 && oneOk && Array.isArray(rep.diagnostics.cards) && rep.player.title === 'T' && rep.player.whatHappened === 'H' && rep.player.whatIExpected === 'E' && rep.actionLog.length === 1 && rep.environment.screen === 'game', J(Object.keys(rep)));
+  check('bug report: the diagnostics hold the diagnostic seat\'s legal plays and why each card is blocked', same(rep.diagnostics.cards.map((c) => c.card), engine.viewFor(roundTrip(ctl.state), rep.diagnostics.seat).hand) && rep.diagnostics.seatType === 'human' && Array.isArray(rep.diagnostics.legalActions) && rep.diagnostics.cards.every((c) => c.blockReason === null || typeof c.blockReason === 'string'));
   check('bug report: is JSON-safe and long strings are clipped', J(roundTrip(rep)) === J(rep) && rep.eventLog[0].message.length === 2000);
   check('bug report: the id starts with the port\'s reportIdPrefix', rep.id.startsWith(`${names.reportIdPrefix}-`) && /^[a-z0-9-]+-\d{8}-\d{6}-[a-z0-9]{1,4}$/.test(rep.id), rep.id);
   const none = B.buildReport({ ctl: null });
@@ -520,7 +561,7 @@ function J(x) { return JSON.stringify(x); }
   check('bug report: blocked storage gives an empty archive and a false save, not an error', B.loadArchive().length === 0 && B.archiveReport(rep) === false);
   delete globalThis.localStorage;
   check('bug report: no storage at all is the same', B.loadArchive().length === 0 && B.archiveReport(rep) === false);
-  check('bug report: the form says what is saved: the whole game, or only the seat\'s view', /every hand dealt/.test(B.leadText('full')) && /never another player's cards/.test(B.leadText('seat-view')) && !/every hand/.test(B.leadText('seat-view')) && B.leadText(null) === B.leadText('full'));
+  check('bug report: the form says what is saved: the whole game, or only the seat\'s view', /every hand dealt/.test(B.leadText('full')) && (SOLO ? /still face down/ : /never another player's cards/).test(B.leadText('seat-view')) && !/every hand/.test(B.leadText('seat-view')) && B.leadText(null) === B.leadText('full'));
   check('bug report: the file name is the id and a short slug of the title', B.reportFilename({ id: 'a-1', player: { title: 'My Odd, Title!' } }) === 'a-1-my-odd-title.json' && B.reportFilename({ id: 'a-1', player: { title: '' } }) === 'a-1.json');
   // the cover guard: no modal while the pass-and-play cover is up
   let made = 0;
@@ -540,9 +581,11 @@ function J(x) { return JSON.stringify(x); }
   tables.push([{ type: 'human' }, { type: 'human' }, ...(fewest > 2 ? atLeast(fewest - 2, 'easy').map((type) => ({ type })) : [])]);
   tables.push([{ type: 'human' }, { type: 'human' }, ...(mid > 2 ? atLeast(mid - 2, 'easy').map((type) => ({ type })) : [])]);
   tables.push(atLeast(most, 'human').map((type) => ({ type })));
-  const seedsOf = [91, 92];
+  // kit 2.2: with bugReport.seatView the same holds for one human and for none (a game with one seat has only those)
+  if (SEAT_ONLY) for (const type of ['human', 'easy']) tables.push([{ type }, ...atLeast(fewest - 1, 'easy').map((t) => ({ type: t }))]);
+  const seedsOf = SOLO ? [91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102] : [91, 92];
   for (const seats of tables) {
-    if (!counts.includes(seats.length)) continue;
+    if (!counts.includes(seats.length) || (!SEAT_ONLY && seats.filter((x) => x.type === 'human').length < 2)) continue;
     for (const seed of seedsOf) {
       const ctl = createController({ seats, seed });
       B._resetLogs();
@@ -553,7 +596,8 @@ function J(x) { return JSON.stringify(x); }
         if (step % 5 === 0) {
           const st = ctl.state;
           const shown = ctl.shownSeat();
-          for (const sh of [shown, null]) {
+          // only a shared screen can have nobody on show: a lone human's hand always is (kit 2.2 reads lone reports here)
+          for (const sh of ctl.humanSeats.length >= 2 ? [shown, null] : [shown]) {
             if (sh === null) ctl.reveal(null);
             const rep = B.buildReport({ ctl, screen: 'game' }, { title: 't', happened: 'h' });
             reports++;
@@ -571,7 +615,8 @@ function J(x) { return JSON.stringify(x); }
             if (sh === null) view.hand = [];
             if (J(rep.game) !== J(roundTrip(view))) bad ||= 'the game section is not the seat view';
             if (sh === null && ((rep.game.hand || ['x']).length || rep.diagnostics !== null)) bad ||= 'a hand or diagnostics shown with nobody on show';
-            if (sh !== null && (!same(rep.game.hand, st.hands[sh]) || !rep.diagnostics || !same(rep.diagnostics.cards.map((c) => c.card), st.hands[sh]))) bad ||= 'the seat\'s own hand is missing';
+            const mine = sh === null ? null : engine.viewFor(roundTrip(st), sh).hand;
+            if (sh !== null && (!same(rep.game.hand, mine) || !rep.diagnostics || !same(rep.diagnostics.cards.map((c) => c.card), mine))) bad ||= 'the seat\'s own hand is missing';
             if (sh === null) ctl.reveal(shown);
           }
         }
@@ -582,14 +627,25 @@ function J(x) { return JSON.stringify(x); }
       }
     }
   }
-  check(`bug report (GF1): with two or more humans it holds only the shown seat's view: no unseen card, no seed, the address cut to origin and path (${reports} reports, ${checkedIds} with hidden cards to look for)`, bad === '' && reports > 40 && checkedIds > 20, bad || `${reports} reports, ${checkedIds} checked`);
+  if (SOLO && !SEAT_ONLY) console.log('  info: one seat and no bugReport.seatView: a report is the whole state, so the GF1 seat-view checks are skipped');
+  else check(`bug report (GF1): with ${SEAT_ONLY ? (SOLO ? 'one human or none (bugReport.seatView)' : 'any number of humans (bugReport.seatView)') : 'two or more humans'} it holds only the shown seat's view: no unseen card, no seed, the address cut to origin and path (${reports} reports, ${checkedIds} with hidden cards to look for)`, bad === '' && reports > 40 && checkedIds > 20, bad || `${reports} reports, ${checkedIds} checked`);
   console.log(`  GF1: ${reports} shared-screen reports read, ${checkedIds} of them with hidden cards to look for`);
   // one human and no human keep the whole state
   const solo = createController({ seats: [{ type: 'human' }, ...atLeast(fewest - 1, 'easy').map((type) => ({ type }))], seed: 5 });
   const rs = B.buildReport({ ctl: solo });
-  check('bug report (GF1): with one human the report is the whole state, seed and address', rs.gameMode === 'full' && rs.controller.seed === 5 && rs.environment.url.includes('?seed=77') && same(rs.game, roundTrip(solo.state)));
+  if (!SEAT_ONLY) check('bug report (GF1): with one human the report is the whole state, seed and address', rs.gameMode === 'full' && rs.controller.seed === 5 && rs.environment.url.includes('?seed=77') && same(rs.game, roundTrip(solo.state)));
+  else check('bug report: bugReport.seatView: with one human the report is the seat\'s view, with no seed', rs.gameMode === 'seat-view' && rs.controller.seed === null && !rs.environment.url.includes('?'));
   const bots = createController({ seats: atLeast(fewest, 'easy').map((type) => ({ type })), seed: 6 });
-  check('bug report (GF1): with no human it is the whole state too', B.buildReport({ ctl: bots }).gameMode === 'full');
+  check(`bug report (GF1): with no human it is ${SEAT_ONLY ? 'still the view only (bugReport.seatView)' : 'the whole state too'}`, B.buildReport({ ctl: bots }).gameMode === (SEAT_ONLY ? 'seat-view' : 'full'));
+  // kit 2.2: the field on its own, on this game's port: one human, the view of the seat and no seed
+  withPort({ bugReport: { ...port.bugReport, seatView: true } });
+  const only = createController({ seats: [{ type: 'human' }, ...atLeast(fewest - 1, 'easy').map((type) => ({ type }))], seed: 5 });
+  only.runBots();
+  const ro = B.buildReport({ ctl: only });
+  const roText = J(ro);
+  check('bug report: bugReport.seatView set on any game: seat view, no seed, no hidden card', ro.gameMode === 'seat-view' && ro.controller.seed === null && !roText.includes('"rng"') && support.hiddenCards(only.state, 0).every((c) => !J(ro.game).includes(`"${c}"`)) && ro.diagnostics && ro.diagnostics.seat === 0, ro.gameMode);
+  check('bug report: the form of a seat-view report never says every hand is in it', !/every hand/.test(B.leadText('seat-view')));
+  useGame(null);
   delete globalThis.window; delete globalThis.location;
   check('bug report: with no page the button and shortcut install silently', (() => { try { B.installBugReporter(() => ({ ctl: null })); B.openBugModal(); B.closeBugModal(); return true; } catch { return false; } })());
 }

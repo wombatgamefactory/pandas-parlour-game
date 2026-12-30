@@ -9,22 +9,22 @@ import { RULEBOOK_URL } from '../src/game-config.js';
 import { conservation as gameConservation } from './lib.mjs';
 
 /** Node suites of this game's own, run after the kit's (names under tests/). A missing file is skipped with a note. */
-export const NODE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'stats-game.mjs', 'ui-game.mjs'];
+export const NODE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'stats-game.mjs', 'ui-game.mjs', 'walk.mjs', 'walk-bots.mjs'];
 /** This game's own browser files, run by the kit's browser suite of the same family when it has finished. */
-export const GAME_BROWSER_SUITES = { ui: ['ui-game-browser.mjs'], stats: ['stats-game-browser.mjs'], qa: ['qa/qa-game.mjs'] };
+export const GAME_BROWSER_SUITES = { ui: ['ui-game-browser.mjs', 'walk-browser.mjs'], stats: ['stats-game-browser.mjs'], qa: ['qa/qa-game.mjs'] };
 /** The subset that needs only the engine and bots (run-all --engine). */
-export const ENGINE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs'];
+export const ENGINE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'walk.mjs', 'walk-bots.mjs'];
 
 /** Every card must be in exactly one of the nine places of the rules: returns { ok, problem }. */
 export const conservation = gameConservation;
 
 /**
  * Game-specific invariants checked after every action of the smoke games: a problem sentence, or null.
- * The counter never holds more than 4 cards, the stock never grows within a round, no score is negative.
+ * The counter never holds more than its size (4 cards; 6 places when the panda walks), the stock never grows within a round, no score is negative.
  * `previous` is a copy of the state before the action (null at the start of a game).
  */
 export function invariants(state, events, previous) {
-  if (state.counter.length > 4) return 'counter above 4';
+  if (state.counter.length > state.params.counterSize) return `counter above ${state.params.counterSize}`;
   if (previous && previous.roundNo === state.roundNo && state.stock.length > previous.stock.length) return 'the stock grew';
   if (state.totals.some((t) => t < 0)) return `a negative total ${JSON.stringify(state.totals)}`;
   return null;
@@ -41,8 +41,8 @@ export { sameBoard } from '../src/ui/board.js';
 /** True when the view-model carries only public information. It holds the shown seat's own hand, so false. */
 export const VM_IS_PUBLIC = false;
 
-/** Cards dealt to each seat at n players, and deals (rounds) in a whole game. */
-export const handSize = (n) => CONSTANTS.HAND_SIZE[n];
+/** Cards dealt to each seat at n players (fewer when the panda walks), and deals (rounds) in a whole game. */
+export const handSize = (n, rules = {}) => (rules && rules.PANDA_WALKS === 'on' ? CONSTANTS.WALK.HAND_SIZE : CONSTANTS.HAND_SIZE)[n];
 export const dealsPerGame = (n) => CONSTANTS.ROUNDS_PER_GAME[n];
 
 /** The smoke harness: games per run, a livelock cap, and named combinations of switches beyond "all non-default". */

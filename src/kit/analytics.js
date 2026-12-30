@@ -6,7 +6,8 @@
  * easy / medium / hard / shared), the winning score and margin, whether the tiebreak decided it
  * (tiebreak_used), the best human rank and the number of tricks, plus whatever the game adds through
  * game().analytics.gameEnd(info) (its own counts, and trump_trick_pct where the game sends it: the kit
- * never computes that one).
+ * never computes that one). Kit 2.2: a game with one seat has nobody to beat, so its game_end has no
+ * winner_seat_type, winning_margin, tiebreak_used or human_rank; winning_score is the score.
  *
  * Since kit 2.1.2 a game may also add parameters that describe how the game was set up (a mode, a match length)
  * through game().analytics.startParams(info): they are read once when the game starts and travel on every event
@@ -142,6 +143,8 @@ export function trackHandEnd(info) {
 export function resultSummary(info) {
   const res = info.result;
   const st = info.state;
+  const tricks = st && st.measures ? st.measures.tricks : 0;
+  if (game().identity.maxSeats === 1) return { winning_score: res.winningScore, tricks }; // kit 2.2
   const kinds = info.seats.map(kindOf);
   const winnerKinds = new Set(res.winners.map((s) => kinds[s]));
   const humanRanks = res.ranking.filter((r) => kinds[r.seat] === 'human').map((r) => r.rank);
@@ -151,7 +154,7 @@ export function resultSummary(info) {
     winning_margin: res.margin,
     tiebreak_used: res.tiebreakUsed ? 'yes' : 'no',
     human_rank: humanRanks.length ? Math.min(...humanRanks) : undefined,
-    tricks: st && st.measures ? st.measures.tricks : 0,
+    tricks,
   };
 }
 

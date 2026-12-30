@@ -73,6 +73,7 @@ export function pandaReply(counter, ledSuit, trump, pandaTrumps = true) {
  * play against the counter as it is NOW (after he has played, use trick.panda instead).
  */
 export function pandaReplyFor(stateOrView, ledSuit) {
+  if (stateOrView.walk) return stateOrView.counter[stateOrView.walk.pos]; // the walking panda plays the card he stands at
   return pandaReply(stateOrView.counter, ledSuit, stateOrView.trump, stateOrView.params.pandaTrumps);
 }
 
@@ -100,13 +101,15 @@ export function feedsPanda(stateOrView, card) {
  * @param {string|null} panda    the panda's card in this trick, or null
  * @param {string|null} ledSuit
  * @param {string|null} trump
+ * @param {string|null} [job]    the walking panda's job (walk.js): who gets his card. Null or 'best' is the normal rule.
+ *   With 'lowest' and 'second' the "winner" is whoever gets the panda's card, not the highest card.
  * @returns {{ winner:number, card:string, byPanda:boolean, byTrump:boolean,
  *   bestSeat:number|null, bestCard:string|null } | null}
  *   winner: a seat, or -1 for the panda. byTrump: the winning card is not of the led suit (only a trump
  *   can win so). bestSeat / bestCard: the best of the players' cards alone (R4.8: who leads after a
  *   panda win). Null when no card is down yet.
  */
-export function trickWinner(plays, panda, ledSuit, trump) {
+export function trickWinner(plays, panda, ledSuit, trump, job = null) {
   let bestSeat = null; let bestCard = null; let bestKey = -1;
   for (const p of plays) {
     const k = cardKey(p.card, ledSuit, trump);
@@ -115,6 +118,18 @@ export function trickWinner(plays, panda, ledSuit, trump) {
   let winner = bestSeat; let card = bestCard;
   if (panda !== null && panda !== undefined && cardKey(panda, ledSuit, trump) > bestKey) { winner = -1; card = panda; }
   if (card === null) return null;
+  if (job === 'lowest' || job === 'second') {
+    const all = plays.map((p) => ({ seat: p.seat, card: p.card }));
+    if (panda) all.push({ seat: -1, card: panda });
+    let got;
+    if (job === 'lowest') {
+      got = all.filter((x) => cardSuit(x.card) === ledSuit).sort((a, b) => cardValue(a.card) - cardValue(b.card))[0];
+    } else {
+      const order = all.filter((x) => cardKey(x.card, ledSuit, trump) >= 0).sort((a, b) => cardKey(b.card, ledSuit, trump) - cardKey(a.card, ledSuit, trump));
+      got = order[1] || order[0];
+    }
+    winner = got.seat; card = got.card;
+  }
   return { winner, card, byPanda: winner === -1, byTrump: cardSuit(card) !== ledSuit, bestSeat, bestCard };
 }
 

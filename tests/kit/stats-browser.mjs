@@ -14,6 +14,7 @@
 //   widths       the stats screen at 1440 and 390 px with 24 seeded games: no sideways scroll, each table in its own box
 // What is the game's own (its record fields, its CSV columns, its section of the screen) is in the game's own file,
 // support.GAME_BROWSER_SUITES.stats, which this suite runs when it has finished.
+// A game with one seat (kit 2.2): no win rates, player counts, ties or shared screen; those checks are skipped with an info line.
 // Flags: --require, --part=a,b, --kit-only. Screenshots go to the folder named by SHOT_DIR when it is set.
 // Run: node tests/kit/stats-browser.mjs [--require] [--part=games,bug] [--kit-only]
 
@@ -27,7 +28,7 @@ import { allowedParams, EVENT_NAMES } from '../../src/kit/analytics.js';
 import { createStatsStore, createRecorder, storeKey } from '../../src/kit/stats-store.js';
 import { createController } from '../../src/kit/controller.js';
 import { statsHtml } from '../../src/kit/stats-view.js';
-import { pageKit, G, COUNTS, MIN_N, MAIN_N, MID_N, SWITCH, VARIANTS, WORD, rulesWith, switchCode } from './page-kit.mjs';
+import { pageKit, G, COUNTS, MIN_N, MAIN_N, MID_N, SWITCH, VARIANTS, WORD, rulesWith, switchCode, SOLO } from './page-kit.mjs';
 import { dealsOk, dealsText, minDeals } from './deals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -106,15 +107,22 @@ if (part('games')) {
   check('stats from the end screen: 2 games played', /^\s*2\s+games played/.test(lead), lead);
   const codes = await page.$$eval('.st__table tbody th', (ths) => ths.map((t) => t.textContent.trim()));
   const sections = await page.$$eval('.st h3', (hs) => hs.map((h) => h.textContent));
-  if (SWITCH) {
+  if (SOLO) {
+    // (the kit's own headings are named: the game's section may have headings of its own)
+    const gone = ['Win rate by seat type', 'Human against each bot level', 'Win rate by seat position', 'Scores by player count', 'Ties and the tiebreak'];
+    check('stats: one seat: none of the kit\'s win-rate, player-count or tie sections; the game\'s own section, and By rules only with Playtest rules',
+      gone.every((t) => !sections.includes(t)) && (!G.stats.section || sections.includes(G.stats.section.title)) && sections.includes('By rules') === (VARIANTS.length > 0), sections.join(' | '));
+    if (SWITCH) check('stats: both rules codes are listed in the by-rules table, standard first', codes.includes('Standard rules') && codes.includes(CODE2) && codes.indexOf('Standard rules') < codes.indexOf(CODE2), codes.join(' | '));
+  } else if (SWITCH) {
     check('stats: both rules codes are listed in the by-rules table, standard first', codes.includes('Standard rules') && codes.includes(CODE2) && codes.indexOf('Standard rules') < codes.indexOf(CODE2), codes.join(' | ')); // an exact row for the code: the table shows the bare rules code
-    check('stats: all the kit\'s sections present, and the game\'s own', ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', 'Ties and the tiebreak', 'By rules', ...(G.stats.section ? [G.stats.section.title] : [])].every((s) => sections.includes(s)), sections.join(' | '));
+    check('stats: all the kit\'s sections present, and the game\'s own', ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', G.stats.tiebreak.title || 'Ties and the tiebreak', 'By rules', ...(G.stats.section ? [G.stats.section.title] : [])].every((s) => sections.includes(s)), sections.join(' | '));
   } else {
-    check('stats: all the kit\'s sections present, and the game\'s own', ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', 'Ties and the tiebreak', ...(G.stats.section ? [G.stats.section.title] : [])].every((s) => sections.includes(s)), sections.join(' | '));
-    info('this game has no Playtest switches: both games are played under the standard rules, and the by-rules table is not required');
+    check('stats: all the kit\'s sections present, and the game\'s own', ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', G.stats.tiebreak.title || 'Ties and the tiebreak', ...(G.stats.section ? [G.stats.section.title] : [])].every((s) => sections.includes(s)) && !sections.includes('By rules'), sections.join(' | '));
+    info('this game has no Playtest switches: both games are played under the standard rules, and there is no by-rules table');
   }
   const dlgText = await page.textContent('.dialog');
-  check(`stats: scores by player count has ${N2} and ${N1} players`, dlgText.includes(`${N2} players`) && dlgText.includes(`${N1} players`));
+  if (SOLO) info('one seat: there is no scores-by-player-count table');
+  else check(`stats: scores by player count has ${N2} and ${N1} players`, dlgText.includes(`${N2} players`) && dlgText.includes(`${N1} players`));
   check('stats: small sample flagged', (await page.locator('.st__small').count()) > 0);
   if (SWITCH) {
     await page.selectOption('[data-action=stats-filter]', CODE2);
@@ -166,10 +174,13 @@ if (part('games')) {
   check('analytics: values are numbers or short tokens', calls.every((c) => Object.values(c[2] || {}).every((v) => typeof v === 'number' || TOKEN.test(v))));
   check('analytics: stats_exported fired for csv and json', names.filter((n) => n === 'stats_exported').length === 2);
   const ge = calls.filter((c) => c[1] === 'game_end').map((c) => c[2]);
-  check('analytics: game_end carries the result summary, rules_code and counts, with game_name from names.analyticsName',
+  if (SOLO) check('analytics: one seat: game_end carries the score, rules_code and counts, and no winner, margin, tiebreak or rank',
+    ge.length === 2 && ge[0].rules_code === 'std' && ge[1].rules_code === CODE2 && ge[0].player_count === 1 && ge[0].hands === D1 && ge[1].hands === D2
+    && ge.every((g) => g.game_name === STORED.analyticsName && Number.isInteger(g.winning_score) && !['winner_seat_type', 'winning_margin', 'tiebreak_used', 'human_rank'].some((k) => k in g) && g.human_players === 0 && g.bot_levels.startsWith('easy')), JSON.stringify(ge));
+  else check('analytics: game_end carries the result summary, rules_code and counts, with game_name from names.analyticsName',
     ge.length === 2 && ge[0].rules_code === 'std' && ge[1].rules_code === CODE2 && ge[0].player_count === N1 && ge[0].hands === D1 && ge[1].hands === D2
     && ge.every((g) => g.game_name === STORED.analyticsName && Number.isInteger(g.winning_score) && Number.isInteger(g.winning_margin) && /^(easy|shared)$/.test(g.winner_seat_type) && /^(yes|no)$/.test(g.tiebreak_used) && g.human_players === 0 && g.human_rank === undefined && g.bot_levels.startsWith('easy')), JSON.stringify(ge));
-  check('analytics: game_end matches the stored record', stored.length === 2 && ge[0].winning_score === stored[0].winning_score && ge[0].winning_margin === stored[0].margin && ge[1].winning_score === stored[1].winning_score);
+  check('analytics: game_end matches the stored record', stored.length === 2 && ge[0].winning_score === stored[0].winning_score && (SOLO || ge[0].winning_margin === stored[0].margin) && ge[1].winning_score === stored[1].winning_score);
   const he = calls.filter((c) => c[1] === 'hand_end').map((c) => c[2]);
   check(`analytics: hand_end numbers the ${WORD}s 1 to ${D1}, then 1 to ${D2}`, JSON.stringify(he.map((h) => h.hand_number)) === JSON.stringify([...Array.from({ length: D1 }, (_, i) => i + 1), ...Array.from({ length: D2 }, (_, i) => i + 1)]), JSON.stringify(he.map((h) => h.hand_number)));
   if (SWITCH) {
@@ -256,8 +267,12 @@ if (part('bug')) {
   const rep = JSON.parse(text);
   check('bug: file name from names.reportIdPrefix, the date, an id and the title', new RegExp(`^${STORED.reportIdPrefix}-\\d{8}-\\d{6}-[a-z0-9]+-card-would-not-play\\.json$`).test(dl.suggestedFilename()), dl.suggestedFilename());
   check('bug: valid JSON that round-trips', JSON.stringify(JSON.parse(JSON.stringify(rep))) === JSON.stringify(rep) && text.trim().startsWith('{'));
-  check('bug: report has build, rules, state, diagnostics, controller and the player\'s words', rep.schemaVersion === 1 && rep.build.game === G.identity.slug && rep.controller.rulesCode === 'std' && rep.gameMode === 'full' && rep.game && rep.game.kind === 'game' && rep.diagnostics && Array.isArray(rep.diagnostics.cards) && Array.isArray(rep.diagnostics.legalActions) && rep.controller.seed === 41 && rep.player.title === 'Card would not play' && rep.player.whatHappened === 'clicked and nothing');
-  check('bug: the action log covers human and bot plays', rep.actionLog.length >= 8 && new Set(rep.actionLog.map((a) => a.seatType)).size >= 2);
+  // kit 2.2: with bugReport.seatView a one-person report is the seat's view, with no seed
+  const seatOnly = !!G.bugReport.seatView;
+  const modeOk = seatOnly ? rep.gameMode === 'seat-view' && rep.game && rep.controller.seed === null && !/[?&]seed=/.test(rep.environment.url) : rep.gameMode === 'full' && rep.game && rep.game.kind === 'game' && rep.controller.seed === 41;
+  check('bug: report has build, rules, state, diagnostics, controller and the player\'s words', rep.schemaVersion === 1 && rep.build.game === G.identity.slug && rep.controller.rulesCode === 'std' && modeOk && rep.diagnostics && Array.isArray(rep.diagnostics.cards) && Array.isArray(rep.diagnostics.legalActions) && rep.player.title === 'Card would not play' && rep.player.whatHappened === 'clicked and nothing');
+  if (SOLO) check('bug: one seat: the action log covers the human\'s plays', rep.actionLog.length >= 5 && rep.actionLog.some((a) => a.seatType === 'human'), String(rep.actionLog.length));
+  else check('bug: the action log covers human and bot plays', rep.actionLog.length >= 8 && new Set(rep.actionLog.map((a) => a.seatType)).size >= 2);
   check('bug: mailto link shown with the contact address', (await page.locator('.bug a[href^="mailto:info@wombatgamefactory.com?"]').count()) === 1);
   const archived = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORED.archiveKey);
   check('bug: a copy is archived locally (under names.archiveKey) and equals the download', archived.length === 1 && JSON.stringify(archived[0]) === JSON.stringify(rep));
@@ -291,7 +306,8 @@ if (part('bug')) {
 }
 
 // ---------- pass-and-play: no bug report while the cover is up; a report holds only the seat's own view ----------
-if (part('shared')) {
+if (part('shared') && SOLO) info('one seat: there is no shared screen, so the pass-and-play report checks are skipped');
+if (part('shared') && !SOLO) {
   const n = MID_N;
   const page = await newPage();
   await start(page, { players: n, types: ['human', 'human', 'easy', 'easy', 'easy'].slice(0, n), seed: 61 });
@@ -356,15 +372,17 @@ if (part('widths')) {
   const store = createStatsStore(() => ({ getItem: (k) => (fake.has(k) ? fake.get(k) : null), setItem: (k, v) => fake.set(k, v), removeItem: (k) => fake.delete(k) }));
   const rec = createRecorder(store, (() => { let t = Date.UTC(2026, 10, 20, 18, 0, 0); return () => (t += 61_000); })());
   const plan = [];
+  const offered = G.bots.botLevels().filter((l) => l.offered !== false).map((l) => l.id);
+  const BOTS = ['easy', 'medium', 'hard'].filter((l) => offered.includes(l)); // the levels this game has
   const SW = SWITCH ? [{}, {}, {}, SW_RULES] : [{}];
   for (let i = 0; i < 24; i++) {
     const n = COUNTS[i % COUNTS.length];
-    const kinds = ['human', ...Array.from({ length: n - 1 }, (_, j) => ['easy', 'medium', 'hard'][(i + j) % 3])];
+    const kinds = ['human', ...Array.from({ length: n - 1 }, (_, j) => BOTS[(i + j) % BOTS.length])];
     const rules = SW[i % SW.length];
     plan.push({ n, kinds, rules: SWITCH && SW_VARIANT && SW_VARIANT.onlyFor && rules === SW_RULES && !SW_VARIANT.onlyFor.includes(n) ? {} : rules, seed: 500 + i });
   }
   for (const p of plan) {
-    const ctl = createController({ seats: p.kinds.map((k) => ({ type: k === 'human' ? 'medium' : k })), seed: p.seed, rules: p.rules });
+    const ctl = createController({ seats: p.kinds.map((k) => ({ type: k === 'human' ? BOTS[Math.min(1, BOTS.length - 1)] : k })), seed: p.seed, rules: p.rules });
     ctl.runBots();
     rec.gameStart();
     rec.gameEnd({ state: ctl.state, seats: p.kinds.map((k) => ({ type: k, name: '' })), seed: p.seed });
@@ -390,11 +408,12 @@ if (part('widths')) {
       };
     });
     check(`${w}px: no horizontal page scroll, and the dialog does not overflow sideways`, m.page <= 0 && m.dialog <= 0, JSON.stringify(m));
-    // every table the stats screen builds (the kit's five: seat type, human v level, seat position, scores by player count, by rules; and any the game's own
+    // every table the stats screen builds (the kit's five: seat type, human v level, seat position, scores by player count and, with Playtest rules, by rules; and any the game's own
     // section builds) is counted from the same markup, rendered here in Node over the seeded games, so a table that vanished is a failure
     const wantTables = (statsHtml({ games: JSON.parse(seeded).games }, 'all').match(/<table/g) || []).length;
-    check(`${w}px: every table (${wantTables}) sits inside its own box, and nothing else sticks out`, wantTables >= 5 && m.tables.length === wantTables && m.tables.every((t) => t.inside) && m.outside === 0, `${m.tables.length} boxes, wanted ${wantTables}: ${JSON.stringify(m)}`);
-    if (w === 390) check('390px: the wide tables scroll inside their own box', m.tables.some((t) => t.scrolls), JSON.stringify(m.tables));
+    check(`${w}px: every table (${wantTables}) sits inside its own box, and nothing else sticks out`, wantTables >= (SOLO ? 0 : VARIANTS.length ? 5 : 4) && m.tables.length === wantTables && m.tables.every((t) => t.inside) && m.outside === 0, `${m.tables.length} boxes, wanted ${wantTables}: ${JSON.stringify(m)}`);
+    if (w === 390 && SOLO) info('one seat: no wide table, so nothing has to scroll in its box');
+    if (w === 390 && !SOLO) check('390px: the wide tables scroll inside their own box', m.tables.some((t) => t.scrolls), JSON.stringify(m.tables));
     if (SWITCH) check(`${w}px: the by-rules table lists every rules code that was played (${codesSeeded.size})`, (await page.$$eval('.st__table tbody th', (t) => t.map((x) => x.textContent.trim()))).filter((x) => x === 'Standard rules' || x.includes(CODE2)).length === codesSeeded.size);
     if (SHOT_DIR) {
       fs.mkdirSync(SHOT_DIR, { recursive: true });

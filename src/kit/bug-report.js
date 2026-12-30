@@ -12,6 +12,8 @@
 //      never another player's hand, the order of a hidden pile, or the seed, which fixes both. The
 //      address is cut to origin and path (it may carry a seed). With one human or none the report holds
 //      the whole state, which is what reproduces a bug.
+//      Kit 2.2: a game with bugReport.seatView (one player, cards hidden from that player) gets the seat's
+//      view in every report, however many humans.
 //
 // Every report also carries build { game, version } and eventTail, the last 12 action-log entries (GF10).
 //
@@ -154,16 +156,18 @@ export function buildReport(ctx, words = {}, now = new Date()) {
   const { identity } = game();
   const ctl = ctx && ctx.ctl;
   const shared = isSharedScreen(ctl);
+  // kit 2.2: bugReport.seatView keeps a one-person report to what that person may see, as a shared screen does
+  const seatOnly = !!ctl && (shared || !!game().bugReport.seatView);
   const full = ctl ? section(() => clone(ctl.state), 'state') : null;
-  const state = !ctl ? null : (shared ? section(() => seatView(clone(ctl.state), ctl), 'state') : full);
+  const state = !ctl ? null : (seatOnly ? section(() => seatView(clone(ctl.state), ctl), 'state') : full);
   const report = {
     schemaVersion: SCHEMA_VERSION,
     id: makeId(now),
     timestamp: now.toISOString(),
     build: { game: identity.slug, version: identity.footer },
-    gameMode: ctl ? (shared ? 'seat-view' : 'full') : null,
+    gameMode: ctl ? (seatOnly ? 'seat-view' : 'full') : null,
     environment: section(() => ({
-      url: shared ? `${location.origin}${location.pathname}` : location.href, // the address may carry a seed
+      url: seatOnly ? `${location.origin}${location.pathname}` : location.href, // the address may carry a seed
       userAgent: navigator.userAgent,
       viewport: { width: window.innerWidth, height: window.innerHeight },
       devicePixelRatio: window.devicePixelRatio,
@@ -176,7 +180,7 @@ export function buildReport(ctx, words = {}, now = new Date()) {
     },
     game: state,
     controller: ctl ? section(() => ({
-      seed: shared ? null : ctl.seed, // the seed fixes every hand and the order of every hidden pile
+      seed: seatOnly ? null : ctl.seed, // the seed fixes every hand and the order of every hidden pile
       rules: clone(ctl.state.rules),
       rulesCode: ctl.state.rulesCode,
       seats: clone(ctl.seats),
@@ -185,7 +189,7 @@ export function buildReport(ctx, words = {}, now = new Date()) {
       toAct: ctl.toAct(),
       botRefusals: ctl.botRefusals,
     }), 'controller') : null,
-    diagnostics: ctl && state && !state.error && !(shared && ctl.shownSeat() === null) ? section(() => diagnostics(clone(ctl.state), ctl), 'diagnostics') : null,
+    diagnostics: ctl && state && !state.error && !(seatOnly && ctl.shownSeat() === null) ? section(() => diagnostics(clone(ctl.state), ctl), 'diagnostics') : null,
     actionLog: clone(actionLog),
     eventTail: clone(actionLog.slice(-TAIL_MAX)), // the last few plays and results, for a quick read
     eventLog: clone(eventLog),
@@ -265,6 +269,9 @@ function pastHtml() {
 
 /** What the form tells the player is saved: the seat's own view on a shared screen, else the whole game. */
 export function leadText(mode) {
+  if (mode === 'seat-view' && game().identity.maxSeats === 1) { // kit 2.2: there is no other player to speak of
+    return 'This saves a file with the game as you see it on screen: never a card that is still face down. Nothing is sent automatically.';
+  }
   return mode === 'seat-view'
     ? 'This saves a file with the game as the player on screen sees it: their own hand and what is on the table, never another player\'s cards. Nothing is sent automatically.'
     : 'This saves a file with the game as it is now, including every hand dealt. Nothing is sent automatically.';

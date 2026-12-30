@@ -11,8 +11,12 @@
 //   setup.readExtras(form)             kit 2.1, optional: those fields read into setup.extras (plain JSON), which the page
 //                                      hands to engine.startGame as `extras`; never part of the rules or the rules code
 //   setup.syncExtras(form)             kit 2.1, optional: keeps those fields consistent on every change of the form
+//   setup.onAction(name, setup)        kit 2.2, optional: a click on the game's own [data-action="setup-action"] button (app.js)
 //   identity.name, tagline, rulebookUrl, footer, playerCounts, maxSeats, defaultNames; engine.VARIANTS, DEFAULT_RULES,
 //   rulesCode, resolveVariants; ui.avatarHtml (seat legends), ui.rulesText (the switches in words).
+//
+// Kit 2.2, a solo game (identity.maxSeats 1): no player count on show, no seat legend, no Player select, no name box and no
+// pass-and-play hint. The form controls stay in the page, hidden, so everything that reads the form reads it as before.
 //
 // Pure string builders plus form helpers that touch only the form they are given (no global DOM), so every one of
 // them runs in Node. The page's wiring is app.js.
@@ -28,6 +32,9 @@ export const LEVELS = [
 ];
 
 const value = (v) => (typeof v === 'function' ? v() : v);
+
+/** kit 2.2: true for a game with one seat (identity.maxSeats 1). */
+export const isSolo = () => game().identity.maxSeats === 1;
 
 /** The setup the page opens with: 4 players when offered (else the most), seat 1 human, the rest Easy, standard rules. */
 export function defaultSetup() {
@@ -60,15 +67,17 @@ function seatFieldset(i, levels, setup) {
   const { identity, ui, setup: page } = game();
   const seat = setup.seats[i] || { type: 'easy', name: '' };
   const seatExtra = typeof page.seatFieldsHtml === 'function' ? `\n      ${page.seatFieldsHtml(i, setup)}` : '';
-  const type = offered(levels, seat.type) ? seat.type : 'easy';
+  const solo = isSolo(); // kit 2.2: the one seat of the setup page is the player's, whatever the last game had (Watch the bot)
+  const type = solo ? 'human' : (offered(levels, seat.type) ? seat.type : 'easy');
   const avatar = typeof ui.avatarHtml === 'function' ? ui.avatarHtml(i, 'seatform__avatar') : '';
   const named = identity.defaultNames && identity.defaultNames.length > 0;
   const label = named ? '<span>Name</span>' : '<span>Name <small>(optional)</small></span>';
   const placeholder = named ? (identity.defaultNames[i] || `Seat ${i + 1}`) : (i === 0 ? 'You' : `Seat ${i + 1}`);
-  return `<fieldset class="seatform" data-seat="${i}"${i >= setup.players ? ' hidden' : ''}>
-      <legend>${avatar}Seat ${i + 1}</legend>
-      <label class="field"><span>Player</span><select name="type${i}">${seatTypeOptions(levels, type)}</select></label>${seatExtra}
-      <label class="field">${label}<input name="name${i}" type="text" maxlength="16" autocomplete="off" value="${esc(seat.name)}" placeholder="${esc(placeholder)}"></label>
+  const off = solo ? ' hidden' : '';
+  const legend = solo ? '' : `\n      <legend>${avatar}Seat ${i + 1}</legend>`;
+  return `<fieldset class="seatform" data-seat="${i}"${i >= setup.players ? ' hidden' : ''}>${legend}
+      <label class="field"${off}><span>Player</span><select name="type${i}">${seatTypeOptions(levels, type)}</select></label>${seatExtra}
+      <label class="field"${off}>${label}<input name="name${i}" type="text" maxlength="16" autocomplete="off" value="${esc(seat.name)}" placeholder="${esc(placeholder)}"></label>
     </fieldset>`;
 }
 
@@ -111,6 +120,17 @@ export function landingHtml(levels, setup = defaultSetup(), message = '') {
     : '';
   const extra = typeof page.extraSectionsHtml === 'function' ? `\n    ${page.extraSectionsHtml()}` : '';
   const fields = typeof page.extraFieldsHtml === 'function' ? `\n        ${page.extraFieldsHtml(setup)}` : '';
+  // kit 2.2, one seat: the count and the seat's own controls stay in the form but off the page; the seat shows only when the
+  // game has fields of its own in it (setup.seatFieldsHtml)
+  const solo = isSolo();
+  const noSeats = solo && typeof page.seatFieldsHtml !== 'function';
+  const hint = solo ? '' : '\n        <p class="hint">Set every seat to a bot to watch a game. With two or more humans you pass the device, and a cover hides each hand between turns.</p>';
+  // kit 2.4: no box in a game where no card is ever forced
+  const forcedBox = game().engine.FREE_PLAY ? '' : `<label class="check"><input type="checkbox" name="autoPlayForced" id="autoPlayForced"${setup.autoPlayForced ? ' checked' : ''}><span><b>Play forced cards for me</b><small>When you have only one card you are allowed to play, play it automatically. Leave this off while you learn which cards are legal.</small></span></label>
+        `;
+  const watch = solo
+    ? 'title="A bot plays a whole game while you watch">Watch the bot'
+    : 'title="Every seat becomes a bot and plays a whole game while you watch">Watch the bots';
   return `<div class="landing">
     <nav class="topnav" aria-label="Site">
       <span class="topnav__brand">${esc(identity.name)}</span>
@@ -131,15 +151,13 @@ export function landingHtml(levels, setup = defaultSetup(), message = '') {
     <section class="panel setup-panel" aria-labelledby="setup-title">
       <h2 id="setup-title">Set up a game</h2>
       <form id="setup-form" novalidate>
-        <fieldset class="players${identity.playerCounts.length === 1 ? ' players--fixed' : ''}"><legend>Players</legend><div class="segs">${radios}</div></fieldset>
-        <div class="setup__seats">${seats}</div>${fields}
-        <p class="hint">Set every seat to a bot to watch a game. With two or more humans you pass the device, and a cover hides each hand between turns.</p>
-        <label class="check"><input type="checkbox" name="autoPlayForced" id="autoPlayForced"${setup.autoPlayForced ? ' checked' : ''}><span><b>Play forced cards for me</b><small>When you have only one card you are allowed to play, play it automatically. Leave this off while you learn which cards are legal.</small></span></label>
-        ${rulesPanelHtml(setup)}
+        <fieldset class="players${identity.playerCounts.length === 1 ? ' players--fixed' : ''}"${solo ? ' hidden' : ''}><legend>Players</legend><div class="segs">${radios}</div></fieldset>
+        <div class="setup__seats"${noSeats ? ' hidden' : ''}>${seats}</div>${fields}${hint}
+        ${forcedBox}${rulesPanelHtml(setup)}
         <p class="form-msg" role="alert">${esc(message)}</p>
         <div class="setup__buttons">
           <button type="submit" class="btn btn--primary btn--big" id="start">Start game</button>
-          <button type="button" class="btn" id="watch" data-action="watch" title="Every seat becomes a bot and plays a whole game while you watch">Watch the bots</button>
+          <button type="button" class="btn" id="watch" data-action="watch" ${watch}</button>
         </div>
       </form>
     </section>
@@ -161,7 +179,7 @@ export function readSetup(form) {
   const { identity, engine, setup: page } = game();
   const v = (n) => (form.elements[n] ? form.elements[n].value : '');
   const checked = form.querySelector('input[name="players"]:checked');
-  const players = checked ? Number(checked.value) : 4;
+  const players = checked ? Number(checked.value) : (isSolo() ? 1 : 4);
   const seats = Array.from({ length: identity.maxSeats }, (_, i) => ({ type: v(`type${i}`) || (i === 0 ? 'human' : 'easy'), name: v(`name${i}`).trim() }));
   const rules = {};
   for (const def of engine.VARIANTS) rules[def.name] = v(`rule-${def.name}`) || def.default;

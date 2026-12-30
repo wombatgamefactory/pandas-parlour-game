@@ -21,6 +21,7 @@ import { trickSentence, describeUi, previewText, tiebreakText, roundEndText, var
 import { vmExtra } from '../ui/vm-extra.js';
 import { markReply } from '../ui/reply-marker.js';
 import { heroHtml, subLine, strip, howToPlayHtml, galleryHtml } from '../ui/landing.js';
+import { pandaChoiceHtml, syncPandaChoice } from '../ui/walk-landing.js';
 import { stats } from './stats.js';
 
 export const identity = {
@@ -107,6 +108,7 @@ export const bugReport = {
       case 'panda-plays': return { kind: 'panda-plays', roundNo: ev.roundNo, trickNo: ev.trickNo, card: ev.card };
       case 'panda-sits-out': return { kind: 'panda-sits-out', roundNo: ev.roundNo, trickNo: ev.trickNo };
       case 'trumps-set': return { kind: 'trumps-set', roundNo: ev.roundNo, suit: ev.suit, card: ev.card };
+      case 'panda-walks': return { kind: 'panda-walks', roundNo: ev.roundNo, trickNo: ev.trickNo, from: ev.from, to: ev.to, bells: ev.bells };
       case 'curio-taken': return { kind: 'curio', roundNo: ev.roundNo, trickNo: ev.trickNo, seat: ev.seat, card: ev.card };
       default: return null;
     }
@@ -143,5 +145,8 @@ export const setup = {
   subLine: () => subLine(),
   strip: () => strip(),
   howToPlayHtml: (rules) => howToPlayHtml(rules),
+  extraFieldsHtml: (s) => pandaChoiceHtml(s), // which panda: the PANDA_WALKS switch, in plain view
+  readExtras: () => ({}), // nothing of its own: the choice is stored as the switch
+  syncExtras: (form) => syncPandaChoice(form),
   extraSectionsHtml: () => galleryHtml(), // the gallery of card faces
 };

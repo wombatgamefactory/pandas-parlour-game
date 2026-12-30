@@ -18,8 +18,8 @@ const OLD_CODE = ['dec', 'k-48'].join('');
 const { check, done } = suite('stats-game');
 const { stats, bugReport, names, identity } = game();
 const BAD = /undefined|NaN|\[object/;
-const CODES = ['std', 'pt-off', 'cur-3', 'pt-off+cur-3'];
-const SWITCHES = { std: {}, 'pt-off': { PANDA_TRUMPS: 'off' }, 'cur-3': { CURIO: '3' }, 'pt-off+cur-3': { PANDA_TRUMPS: 'off', CURIO: '3' } };
+const CODES = ['std', 'pt-off', 'cur-3', 'pt-off+cur-3', 'walk-on']; // the walking panda is a game of its own: its code stands alone
+const SWITCHES = { std: {}, 'pt-off': { PANDA_TRUMPS: 'off' }, 'cur-3': { CURIO: '3' }, 'pt-off+cur-3': { PANDA_TRUMPS: 'off', CURIO: '3' }, 'walk-on': { PANDA_WALKS: 'on' } };
 
 const memory = () => {
   const map = new Map();
@@ -58,6 +58,7 @@ check('names: the default seat names are the four example players', same(identit
 }
 {
   // shape under every switch and every player count, against the engine's own numbers
+  const walkScore = (cards) => cards.reduce((a, c) => a + (c.split('-')[0] === cards[0].split('-')[0] ? 3 : 1), 0); // the walking panda: the first card's suit 3, others 1
   let ok = true; let why = '';
   for (const n of [2, 3, 4]) {
     for (const code of CODES) {
@@ -78,7 +79,7 @@ check('names: the default seat names are the four example players', same(identit
       if (r.zero_rounds !== sum((x) => x.zero_score_seats) || r.zero_rounds !== r.round_log.reduce((a, x) => a + x.seats.filter((s) => s.score === 0).length, 0)) probs.push('zero');
       if (r.shared_suit_rounds !== r.round_log.filter((x) => x.shared_suit).length) probs.push('shared suit');
       if (r.stock_out_rounds !== r.round_log.filter((x) => x.stock_out).length) probs.push('stock out');
-      if (!r.round_log.every((x) => x.seats.length === n && x.seats.every((s, i) => s.score === r.round_scores[x.round - 1][i] && s.score === s.kept + s.curios * (code.includes('cur-3') ? 3 : 2)))) probs.push('seat rows');
+      if (!r.round_log.every((x) => x.seats.length === n && x.seats.every((s, i) => s.score === r.round_scores[x.round - 1][i] && s.score === (code === 'walk-on' ? walkScore(st.roundLog[x.round - 1].seats[i].curios) : s.kept + s.curios * (code.includes('cur-3') ? 3 : 2))))) probs.push('seat rows');
       if (!same(r.totals, r.round_scores.reduce((a, row) => a.map((v, i) => v + row[i]), new Array(n).fill(0)))) probs.push('totals');
       if (r.trump_tricks !== st.measures.pandaTrumpWins + st.measures.playerTrumpWins) probs.push('trump tricks');
       if (JSON.stringify(r).match(/"(hands?|stock|backRoom|rng)"/)) probs.push('hidden field');
@@ -155,9 +156,9 @@ function hand(over) {
   check('summary: all four rules codes split apart', (() => {
     const all = CODES.map((code, i) => hand({ id: `k${i}`, rules_code: code }));
     const y = summarise(all);
-    return y.byRules.length === 4 && y.byRules[0].code === 'std' && CODES.every((code) => y.codes.some((cc) => cc.code === code && cc.games === 1));
+    return y.byRules.length === 5 && y.byRules[0].code === 'std' && CODES.every((code) => y.codes.some((cc) => cc.code === code && cc.games === 1));
   })());
-  check('summary: the codes the switches can make are exactly the four', CODES.length === 2 ** VARIANTS.length && summarise(CODES.map((code, i) => hand({ id: `m${i}`, rules_code: code }))).allTotal === 4 && summarise([hand({ rules_code: 'cur-4' })]).allTotal === 0);
+  check('summary: the codes the switches can make are exactly the five', CODES.length === 2 ** (VARIANTS.length - 1) + 1 && summarise(CODES.map((code, i) => hand({ id: `m${i}`, rules_code: code }))).allTotal === 5 && summarise([hand({ rules_code: 'cur-4' })]).allTotal === 0);
 
   const html = statsHtml({ games: [a, b, c] }, 'all');
   const h3 = [...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
@@ -175,7 +176,7 @@ function hand(over) {
 
 // ---------- the CSV ----------
 {
-  const HEADER = ['date', 'id', 'seed', 'players', 'rules_code', 'rule_panda_trumps', 'rule_curio', 'seat1_type', 'seat1_name', 'seat2_type', 'seat2_name', 'seat3_type', 'seat3_name', 'seat4_type', 'seat4_name',
+  const HEADER = ['date', 'id', 'seed', 'players', 'rules_code', 'rule_panda_trumps', 'rule_curio', 'rule_panda_walks', 'seat1_type', 'seat1_name', 'seat2_type', 'seat2_name', 'seat3_type', 'seat3_name', 'seat4_type', 'seat4_name',
     'rounds', 'round_scores', 'totals', 'curio_totals', 'ranks', 'winner_seats', 'shared_win', 'tiebreak_used', 'tied_on_total', 'winning_score', 'margin',
     'tricks', 'trump_tricks', 'panda_tricks', 'curios', 'zero_rounds', 'shared_suit_rounds', 'stock_out_rounds', 'round_trumps', 'duration_seconds'];
   const header = csvColumnNames();

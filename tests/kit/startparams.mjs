@@ -1,5 +1,5 @@
 // startparams.mjs - kit 2.1.3: proves the kit's analytics tests hold for a game whose analytics.startParams adds setup parameters to every event of a
-// game (kit 2.1.2; Ahab and the Whale sends its mode so). Kit suite; never edited in a game.
+// game (kit 2.1.2; a game with modes sends its mode so). Kit suite; never edited in a game.
 //
 // The game is copied with its port given one startParams parameter (fixtures/startparams-site-port.js: a name in analytics.params, value 'single') and
 // the kit's own suites are run there, in their own processes:

@@ -19,6 +19,10 @@
 //                ([data-action="option"][data-option] buttons flip ui.options, cleared after every action) and
 //                engine.cardAction(state, seat, card, options) for the action a card click sends; ui.onFrame(root, vm)
 //                after every render of the game screen
+//   kit 2.2      optional port fields: ui.nextGame(state, setup) is asked once per finished game for the words on "Play
+//                again" and the next setup's extras (Play again, and Change setup from that finished game, use them);
+//                a [data-action="setup-action"][data-name] button on the setup page calls setup.onAction(name, setup) and, when
+//                that answers, the setup page is redrawn where it stands (ui.gameEndText and ui.onGameEnd: overlays.js, hooks.js)
 //
 // Every part is a separately exported kit module, so a game that cannot use this file can still compose them in a
 // thin main.js of its own (the fallback; see README.md). Importing this file in Node does nothing: boot() runs only
@@ -72,6 +76,7 @@ export function boot(doc = document) {
   let setupMessage = '';
   let pump = null; // { stamp, sid, cancelled }: the bot turn being played
   let sid = 0; // session counter
+  let nextUp = { sid: -1, value: null }; // kit 2.2: ui.nextGame's answer for the finished game of session `sid`
   let processedEvents = null;
   let shownBoard = null; // the table as last shown (equals ui.boardFromState once playback has finished)
   let logEntries = [];
@@ -207,6 +212,46 @@ export function boot(doc = document) {
     render();
   }
 
+  // ---------- after a game (kit 2.2) ----------
+  /** ui.nextGame's answer for the finished game on screen ({ label?, extras? }), asked once per game; null otherwise. */
+  function nextOf() {
+    if (!ctl || !ctl.isFinished() || typeof G.ui.nextGame !== 'function') return null;
+    if (nextUp.sid !== sid) {
+      let value = null;
+      try { value = G.ui.nextGame(ctl.state, lastSetup); } catch (err) { logEvent('hook-failed', `ui.nextGame: ${err && err.message ? err.message : err}`); }
+      nextUp = { sid, value: value && typeof value === 'object' ? value : null };
+    }
+    return nextUp.value;
+  }
+  /** The setup "Play again" starts, and "Change setup" draws: the last one, with the next extras when the game gave some. */
+  function followingSetup() {
+    const next = nextOf();
+    return next && next.extras !== undefined ? { ...lastSetup, extras: next.extras } : lastSetup;
+  }
+
+  /** The setup page drawn again where it stands, after the game's own button changed something (setup.onAction). */
+  function redrawSetup(setup, name) {
+    lastSetup = setup;
+    const top = window.scrollY;
+    const open = !!(doc.getElementById('rules-panel') || {}).open;
+    app.innerHTML = landingHtml(G.bots.botLevels(), setup, setupMessage);
+    const form = doc.getElementById('setup-form');
+    if (form) syncSetupForm(form);
+    if (open && doc.getElementById('rules-panel')) doc.getElementById('rules-panel').open = true;
+    window.scrollTo(0, top);
+    const again = [...app.querySelectorAll('[data-action="setup-action"]')].find((b) => b.dataset.name === name);
+    if (again) again.focus({ preventScroll: true });
+  }
+
+  function handleSetupAction(el) {
+    const form = el.closest('form');
+    if (!form || typeof G.setup.onAction !== 'function') return;
+    const setup = readSetup(form);
+    let out = null;
+    try { out = G.setup.onAction(el.dataset.name, setup); } catch (err) { logEvent('hook-failed', `setup.onAction: ${err && err.message ? err.message : err}`); }
+    if (out) redrawSetup(out.extras !== undefined ? { ...setup, extras: out.extras } : setup, el.dataset.name);
+  }
+
   // ---------- landing ----------
   function renderLanding(setup = lastSetup) {
     endSession();
@@ -232,7 +277,7 @@ export function boot(doc = document) {
       const frame = dealEndFrameHtml(vm, null);
       if (frame) return frame;
     }
-    if (over && !ui.frame && !ui.endClosed) return gameEndFrameHtml(vm);
+    if (over && !ui.frame && !ui.endClosed) return gameEndFrameHtml(vm, nextOf());
     return '';
   }
 
@@ -241,7 +286,7 @@ export function boot(doc = document) {
     const overlay = overlayHtml(vm, over);
     return `${topbarHtml({ speedLabel: playback.speedLabel() })}
     <div class="game${over && ui.endClosed ? ' game--ended' : ''}" data-busy="${ui.frame ? 1 : 0}">
-      ${over && ui.endClosed && !ui.frame ? endBarHtml(vm) : ''}
+      ${over && ui.endClosed && !ui.frame ? endBarHtml(vm, nextOf()) : ''}
       ${rulesFlagHtml(vm)}
       <div class="col col--main">
         ${G.ui.tableHtml(vm)}
@@ -403,9 +448,13 @@ export function boot(doc = document) {
         await pace;
         pace = Promise.resolve();
         if (p.cancelled || ctl !== me) return;
+        // This question is answered, so its pump is retired BEFORE the answer is applied: applying calls onChange, which
+        // can draw the screen and call pumpBots at once, and a free action leaves the next question with the same stamp.
+        if (pump === p) pump = null;
         const out = me.applyBotResult(task, result);
         if (out === 'stale') return;
         if (out) return; // applied: onChange started the playback and will ask for the next turn
+        if (pump === null) pump = p; // refused (nothing was applied or drawn): still this pump's question, so no second one starts
         task = me.botTask(); // refused: ask again (the failure cap guarantees this ends)
         if (!task) return;
       }
@@ -429,11 +478,12 @@ export function boot(doc = document) {
       case 'reveal': if (ctl) { ui.options = {}; ctl.reveal(Number(el.dataset.seat)); } break;
       case 'option': handleOption(el.dataset.option, el); break;
       case 'continue': handleContinue(); break;
-      case 'again': startSession(lastSetup); break;
-      case 'new': setupMessage = ''; renderLanding(lastSetup); break;
+      case 'again': startSession(followingSetup()); break;
+      case 'new': setupMessage = ''; lastSetup = followingSetup(); renderLanding(lastSetup); break;
       case 'quit':
         if (hasStarted(ctl) && typeof window.confirm === 'function' && !window.confirm('Leave this game and go back to setup? The game in progress will be lost.')) break;
         setupMessage = '';
+        lastSetup = followingSetup();
         renderLanding(lastSetup);
         break;
       case 'review': ui.endClosed = true; render(); break;
@@ -462,6 +512,7 @@ export function boot(doc = document) {
         }
         break;
       }
+      case 'setup-action': handleSetupAction(el); break; // kit 2.2: the game's own button on the setup page
       case 'rulebook': hooks.onRulesOpened('pdf'); break; // the link itself opens the rule book
       default: break;
     }

@@ -24,6 +24,7 @@ function trickFrom(t) {
     plays: t.plays.map((p) => ({ seat: p.seat, card: p.card })),
     panda: t.panda, pandaSatOut: t.pandaSatOut,
     winner: null, winningCard: null, byPanda: false, byTrump: false, done: false,
+    ...(t.job ? { job: t.job, place: t.place } : {}),
   };
 }
 
@@ -48,6 +49,8 @@ export function boardFromState(state, humanSeats = []) {
     stockCount: state.stock.length,
     trump: state.trump,
     trumpCard: state.trumpCard,
+    walk: state.walk ? copy(state.walk) : null, // the walking panda: { jobs, pos }
+    params: copy(state.params),
     suits: [...state.suits],
     firstWins: [...state.firstWins],
     curios: state.curios.map((c) => [...c]),
@@ -89,6 +92,7 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.stockCount = ev.stockCount;
       b.trump = null;
       b.trumpCard = null;
+      b.walk = ev.walk ? copy(ev.walk) : null;
       b.suits = Array.from({ length: n }, () => null);
       b.firstWins = Array.from({ length: n }, () => null);
       b.curios = Array.from({ length: n }, () => []);
@@ -105,6 +109,7 @@ export function reduceBoard(board, ev, ctx = {}) {
         b.trick = {
           n: ev.trickNo, leader: ev.seat, seats: Array.from({ length: n }, (_, k) => (ev.seat + k) % n), ledSuit: ev.ledSuit, plays: [],
           panda: null, pandaSatOut: false, winner: null, winningCard: null, byPanda: false, byTrump: false, done: false,
+          ...(b.walk ? { job: b.walk.jobs[b.walk.pos], place: b.walk.pos } : {}),
         };
       }
       const t = b.trick;
@@ -145,7 +150,7 @@ export function reduceBoard(board, ev, ctx = {}) {
       return b;
     case 'suit-set':
       b.suits[ev.seat] = ev.suit;
-      b.firstWins[ev.seat] = ev.card;
+      if (!ev.walk) b.firstWins[ev.seat] = ev.card; // the walking panda: the first card taken is among the curios
       b.fx = { suitSet: ev.seat };
       b.steps.push(copy(ev));
       return b;
@@ -168,6 +173,11 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.counter = [...ev.counter];
       b.stockCount = ev.stockCount;
       b.fx = { restock: ev.card };
+      b.steps.push(copy(ev));
+      return b;
+    case 'panda-walks':
+      b.walk.pos = ev.to;
+      b.fx = { walked: ev.to };
       b.steps.push(copy(ev));
       return b;
     case 'no-restock':
@@ -197,7 +207,7 @@ export function sameBoard(a, b) {
 }
 
 /** Events that get a beat of their own with a log line (one beat per consequence, R5.7). */
-const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1500, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450 };
+const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1500, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450, 'panda-walks': 1300 };
 
 /**
  * Frames for the events of ONE action, starting from `board` (what is on screen now).
@@ -241,6 +251,8 @@ export function buildFrames(board, events, ctx) {
         break;
       default:
         if (BEATS[ev.type] !== undefined) {
+          // The walking panda's card was on show before the lead, so it needs no beat or log line of its own.
+          if (b.walk && ev.type === 'panda-plays') { push(reduceBoard(b, ev, ctx), { kind: ev.type, hold: 0 }); break; }
           const line = ctx.describe(ev, ctx.names);
           push(reduceBoard(b, ev, ctx), { kind: ev.type, hold: line ? BEATS[ev.type] : 0, ...(line ? { log: line, logKind: 'info' } : {}) });
         }

@@ -155,6 +155,48 @@ small { font-size: 0.8em; }
 .suitlabel--small .suitlabel__badge { width: 16px; height: 16px; }
 .suitlabel b { font-weight: 800; }
 
+/* the walking panda: six jobs in a ring. Phones: two rows of three, the second row backwards, so it reads clockwise. */
+.shop--walk .shop__title { margin-bottom: 8px; }
+.ring { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.place { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 4px 6px; border: 2px solid var(--line); border-radius: 10px; background: var(--paper); position: relative; }
+.place:nth-child(4) { order: 6; } .place:nth-child(5) { order: 5; } .place:nth-child(6) { order: 4; }
+.place__job { display: flex; flex-direction: column; align-items: center; line-height: 1.1; text-align: center; }
+.place__job b { font-size: 0.8rem; white-space: nowrap; }
+.place__job small { font-size: 0.66rem; color: var(--ink-soft); }
+.place__card { position: relative; width: min(100%, 58px); }
+.place__card .counter__ghost { width: 100%; }
+.place__panda { position: absolute; left: -16px; bottom: -4px; width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--gold); background: var(--paper-2); z-index: 3; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); }
+.place.is-here { border-color: var(--gold); background: #fff0c9; box-shadow: 0 0 0 2px var(--gold); }
+.place.is-next { border: 2px dashed var(--accent); }
+.place.is-next::after { content: 'next'; position: absolute; top: -9px; right: 4px; background: var(--accent); color: #fff; font-size: 0.6rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 6px; padding: 0 6px; }
+.jobbars { display: inline-flex; align-items: flex-end; gap: 2px; height: 20px; margin-bottom: 2px; }
+.jobbars i { width: 11px; background: var(--ink-soft); opacity: 0.4; border-radius: 2px 2px 0 0; font-style: normal; font-size: 0.55rem; line-height: 1; color: #fff; text-align: center; }
+.jobbars i:nth-child(1) { height: 20px; } .jobbars i:nth-child(2) { height: 15px; } .jobbars i:nth-child(3) { height: 10px; }
+.jobbars--best i:nth-child(1), .jobbars--second i:nth-child(2), .jobbars--lowest i:nth-child(3) { background: var(--accent); opacity: 1; }
+.bell { position: absolute; top: -5px; left: -5px; z-index: 2; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.bell svg { width: 14px; height: 14px; fill: var(--ink); display: block; }
+.bell--inline { position: static; display: inline-grid; vertical-align: -5px; margin-left: 6px; }
+.tplay__card { position: relative; }
+.tplay--panda.is-prize .tplay__card .cardimg { box-shadow: 0 0 0 3px var(--gold); border-radius: 6%; }
+.tplay--panda.is-prize.is-winner .tplay__card .cardimg { box-shadow: 0 0 0 4px var(--good); }
+.trick__job { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 8px; padding: 4px 10px; background: #fff0c9; border: 2px solid var(--gold); border-radius: 10px; }
+.step--panda-walks { border-left-color: var(--gold); background: #fff0c9; font-weight: 600; }
+.mini--own .cardimg { box-shadow: 0 0 0 2px var(--gold); border-radius: 6%; }
+
+/* long rows of the panda's cards wrap inside the seat */
+.schip--curios { flex-wrap: wrap; white-space: normal; max-width: 100%; box-sizing: border-box; }
+.shop--walk .shop__piles { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+.shop--walk .pile__from { display: none; }
+
+/* the setup page: which panda */
+.which { border: 0; padding: 0; margin: 12px 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.which legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.which__opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; }
+.which__opt input { margin-top: 4px; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+.which__opt span { display: flex; flex-direction: column; }
+.which__opt:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.which__new { font-style: normal; font-size: 0.65rem; font-weight: 900; text-transform: uppercase; background: var(--gold); border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
+
 /* seats */
 .seat { align-self: start; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; min-width: 0; position: relative; container-type: inline-size; }
 .seat.is-turn { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(217, 162, 27, 0.75); }
@@ -372,6 +414,10 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
 
 /* ---------- wider screens ---------- */
 @media (min-width: 560px) {
+  .ring { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .place:nth-child(n) { order: 0; }
+  .which { grid-template-columns: 1fr 1fr; }
+  .which legend { grid-column: 1 / -1; }
   .gallery__groups { grid-template-columns: 4fr 4fr 1fr; }
 }
 @media (min-width: 700px) {
@@ -394,6 +440,15 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
   .pile__card { width: 68px; }
   .pile figcaption { align-items: center; font-size: 0.74rem; }
   .gallery__cards > * { max-width: 120px; }
+  .shop--walk { grid-template-columns: auto minmax(0, 1fr); }
+  .shop--walk .shop__panda { flex-direction: row; width: auto; text-align: left; align-items: center; }
+  .shop--walk .shop__avatar { width: 44px; height: 44px; }
+  .shop--walk .shop__counter { grid-column: 1 / -1; grid-row: 2; }
+  .shop--walk .shop__piles { justify-self: end; grid-template-columns: repeat(3, auto); gap: 16px; }
+  .shop--walk .pile { flex-direction: row; text-align: left; }
+  .shop--walk .pile__card { width: 36px; }
+  .shop--walk .pile figcaption { align-items: flex-start; }
+  .place__card { width: min(100%, 74px); }
   .how__example { --tw: 72px; }
   .reck .mini { width: 38px; }
 }
@@ -421,6 +476,9 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
   .seat__chips .schip--suit .schip__name i { display: none; }
   .tplay__who--panda .tplay__avatar { display: none; }
   .tplay .mark { font-size: 0.5rem; padding: 0 2px; }
+  .shop--walk .pile .suitlabel { gap: 2px; }
+  .shop--walk .pile .suitlabel b { font-size: 0.7rem; }
+  .shop--walk .pile__card { width: 30px; }
 }
 
 /* On a phone the button is smaller and tucked into the corner, so it does not sit on a seat's "cards in hand" number. */

@@ -10,7 +10,7 @@
 //   cardAction   engine.cardAction: without it a hint gets exactly two arguments; with it the hint gets the action the click
 //                would send under the page's options, and that action plays through the controller
 //   contract     port-contract accepts the four fields (and still rejects a reserved one) on a scratch copy of src/ whose port
-//                is the wrapper, and names what is wrong when a field is broken
+//                is the wrapper, and names what is wrong when a field is broken; the same for kit 2.2's end-of-game fields
 // The page's own wiring (the option button, the card click, ui.onFrame after each render) is proved in a browser by
 // tests/kit/ui-browser.mjs, part 'options', on a scratch copy of the whole repo.
 
@@ -37,6 +37,8 @@ const realPort = await import('../../src/game/port.js');
 const REAL = game();
 const COUNTS = REAL.identity.playerCounts;
 const MIN_N = Math.min(...COUNTS);
+const SOLO = REAL.identity.maxSeats === 1; // kit 2.2: one seat, so there is no second seat's field and no pass-and-play hint
+const SECOND = SOLO ? 0 : 1; // the seat whose probe field the checks below turn
 const levels = REAL.bots.botLevels();
 const botLevel = levels.some((l) => l.id === 'easy') ? 'easy' : levels.find((l) => l.offered).id;
 
@@ -84,6 +86,10 @@ function spyStart(portLike, calls) {
   check('deals: without dealsRange the range is [dealsPerGame, dealsPerGame] (every check is the old equality)', J(rangeOf(fixed, 3)) === '[4,4]');
   check('deals: with dealsRange the range is the game\'s', J(rangeOf(ranged, 2)) === '[3,5]' && J(rangeOf(onlyRange, 2)) === '[1,1]');
   check('deals: dealsRange alone is enough; dealsPerGame inside the range is accepted', dealsProblem(onlyRange, [2]) === null && dealsProblem(ranged, [2, 3]) === null);
+  const byRules = { dealsPerGame: (n, r) => (r && r.LENGTH === 'short' ? 1 : n), dealsRange: (n, r) => (r && r.LENGTH === 'open' ? [1, 9] : [byRules.dealsPerGame(n, r), byRules.dealsPerGame(n, r)]) };
+  check('deals: the rules reach dealsPerGame and dealsRange, and none means the standard ones (kit 2.2.1)',
+    J(rangeOf(byRules, 4)) === '[4,4]' && J(rangeOf(byRules, 4, { LENGTH: 'short' })) === '[1,1]' && J(rangeOf(byRules, 4, { LENGTH: 'open' })) === '[1,9]'
+    && J(rangeOf({ dealsPerGame: byRules.dealsPerGame }, 4, { LENGTH: 'short' })) === '[1,1]' && dealsProblem(byRules, [2, 3]) === null);
   check('deals: a malformed range, a dealsPerGame outside it, or neither function, is reported',
     dealsProblem({ dealsRange: () => [0, 2] }, [2]) !== null && dealsProblem({ dealsRange: () => [3, 2] }, [2]) !== null && dealsProblem({ dealsRange: () => 3 }, [2]) !== null
     && dealsProblem({ dealsPerGame: () => 6, dealsRange: () => [3, 5] }, [2]) !== null && dealsProblem({}, [2]) !== null);
@@ -114,11 +120,11 @@ function spyStart(portLike, calls) {
     check('setup, with: setup.seatFieldsHtml sits in every seat\'s fieldset, after Player and before the name',
       seatForms.length === REAL.identity.maxSeats && seatForms.every((f, i) => /name="type\d+"[\s\S]*name="kit-probe-seat\d+"[\s\S]*name="name\d+"/.test(f) && f.includes(`name="kit-probe-seat${i}"`)));
     check('setup, with: setup.extraFieldsHtml comes after the seats and before the hint and the forced-card box',
-      html.indexOf('id="kit-probe-fields"') > html.indexOf('class="setup__seats"') && html.indexOf('id="kit-probe-fields"') < html.indexOf('id="autoPlayForced"') && html.indexOf('id="kit-probe-fields"') < html.indexOf('<p class="hint">'));
-    const form = fakeForm({ type0: 'human', type1: botLevel, 'kit-probe-mode': 'down', 'kit-probe-seat1': 'down' });
+      html.indexOf('id="kit-probe-fields"') > html.indexOf('class="setup__seats"') && html.indexOf('id="kit-probe-fields"') < html.indexOf(game().engine.FREE_PLAY ? 'class="setup__buttons"' : 'id="autoPlayForced"') && (SOLO || html.indexOf('id="kit-probe-fields"') < html.indexOf('<p class="hint">')));
+    const form = fakeForm({ type0: 'human', type1: botLevel, 'kit-probe-mode': 'down', [`kit-probe-seat${SECOND}`]: 'down' });
     const s = L.readSetup(form);
     check('setup, with: readSetup carries extras from setup.readExtras, and nothing of them in the rules',
-      s.extras && s.extras.probe && s.extras.probe.mode === 'down' && s.extras.probe.seats[1] === 'down' && s.extras.probe.seats[0] === 'up'
+      s.extras && s.extras.probe && s.extras.probe.mode === 'down' && s.extras.probe.seats[SECOND] === 'down' && (SOLO || s.extras.probe.seats[0] === 'up')
       && J(s.rules) === J(Object.fromEntries(G.engine.VARIANTS.map((v) => [v.name, v.default]))), J(s));
     check('setup, with: the extras do not change the rules code (no "non-standard rules" flag)', L.safeCode(s) === 'std');
     const syncs = probe().syncs;
@@ -205,8 +211,7 @@ function spyStart(portLike, calls) {
   try {
     fs.cpSync(path.join(ROOT, 'src'), path.join(tmp, 'src'), { recursive: true });
     fs.renameSync(path.join(tmp, 'src/game/port.js'), path.join(tmp, 'src/game/port-real.js'));
-    fs.mkdirSync(path.join(tmp, 'tests/kit'), { recursive: true });
-    for (const f of ['port-contract.mjs', 'options-port.mjs']) fs.copyFileSync(path.join(ROOT, 'tests/kit', f), path.join(tmp, 'tests/kit', f));
+    fs.cpSync(path.join(ROOT, 'tests/kit'), path.join(tmp, 'tests/kit'), { recursive: true }); // a port may import a test wrapper (solo.mjs's copy does)
     /** Runs port-contract against the wrapper port, with `expr` building the exported groups from `p` (the wrapper's port). */
     const contract = (expr = 'p') => {
       const lines = [
@@ -240,6 +245,15 @@ function spyStart(portLike, calls) {
     check('contract: ui.typeLabel passes', okLabel.ok, okLabel.out.split('\n').filter((l) => /problem|port-contract:/.test(l)).slice(0, 3).join(' | '));
     check('contract: a ui.typeLabel that gives an empty string is named', say(contract("{ ...p, ui: { ...p.ui, typeLabel: () => '' } }"), /ui\.typeLabel\('/));
     check('contract: a ui.typeLabel that is not a function is named', say(contract("{ ...p, ui: { ...p.ui, typeLabel: 'x' } }"), /ui\.typeLabel is .* but must be a function/));
+    // kit 2.2: ui.gameEndText, nextGame, onGameEnd, setup.onAction and bugReport.seatView
+    const okEnd = contract("{ ...p, ui: { ...p.ui, gameEndText: () => ({ kicker: 'k', headline: 'h', line: 'l', won: false }), nextGame: (s, setup) => ({ label: 'Again', extras: { ...(setup.extras || {}) } }), onGameEnd: () => {} }, setup: { ...p.setup, onAction: () => false }, bugReport: { ...p.bugReport, seatView: true } }");
+    check('contract: the kit 2.2 fields pass', okEnd.ok, okEnd.out.split('\n').filter((l) => /problem|port-contract:/.test(l)).slice(0, 3).join(' | '));
+    check('contract: a gameEndText that gives no object is named', say(contract("{ ...p, ui: { ...p.ui, gameEndText: () => 'x' } }"), /ui\.gameEndText\(vm\) gave/));
+    check('contract: a gameEndText whose won is not true or false is named', say(contract("{ ...p, ui: { ...p.ui, gameEndText: () => ({ won: 'no' }) } }"), /ui\.gameEndText\(vm\)/));
+    check('contract: a nextGame that gives no object is named', say(contract("{ ...p, ui: { ...p.ui, nextGame: () => 'x' } }"), /ui\.nextGame\(state, setup\) gave/));
+    check('contract: an onGameEnd that throws with no storage is named', say(contract("{ ...p, ui: { ...p.ui, onGameEnd: () => { throw new Error('storage blocked'); } } }"), /ui\.onGameEnd\(state, info\) threw/));
+    check('contract: a setup.onAction that is not a function is named', say(contract("{ ...p, setup: { ...p.setup, onAction: 'x' } }"), /setup\.onAction is .* but must be a function/));
+    check('contract: a bugReport.seatView that is not true or false is named', say(contract("{ ...p, bugReport: { ...p.bugReport, seatView: 'yes' } }"), /bugReport\.seatView is .* but must be true or false/));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

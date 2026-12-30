@@ -3,12 +3,13 @@
 // top nav and the footer are the kit's (src/kit/landing.js); the port's `setup` group points here.
 // The How to play is generated from the Playtest switches (spec Q6): it says "3 points" with CURIO 3, leaves out
 // the panda's trump when PANDA_TRUMPS is off and gives the hand sizes of the deck (1 to 12). Words are the rule
-// book's (rule book v7): round, the counter, the stock, the back room, curio, your suit, the Trump card.
+// book's (rule book v8): round, the counter, the stock, the back room, curio, your suit, the Trump card.
 
 import { DEFAULT_RULES, DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS, cardName, rulesCode } from '../engine/index.js';
 import { GAME_NAME, RULEBOOK_URL, AT_A_GLANCE } from '../game-config.js';
 import { assetUrl, img, badgeImg, cardImg, cardBackImg, trumpCardImg, esc } from './assets.js';
 import { variantNote } from './text.js';
+import { walkHowToPlayHtml } from './walk-landing.js';
 
 const ICON_PLAYERS = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="13" cy="12" r="6" fill="#e3a82b"/><path d="M3 34c0-7 4.5-12 10-12s10 5 10 12z" fill="#e3a82b"/><circle cx="28" cy="12" r="6" fill="#8e2f45"/><path d="M18 34c0-7 4.5-12 10-12s10 5 10 12z" fill="#8e2f45"/></svg>';
 const ICON_TIME = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#e3a82b" stroke-width="3"/><path d="M20 10v10l7 4" stroke="#8e2f45" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>';
@@ -94,6 +95,7 @@ function exampleHtml(cv, pandaTrumps = true) {
 /** The rules in plain steps, as a new player needs them; generated from the switches (Q6). */
 export function howToPlayHtml(rules = DEFAULT_RULES) {
   const r = { ...DEFAULT_RULES, ...rules };
+  if (r.PANDA_WALKS === 'on') return walkHowToPlayHtml();
   const top = CONSTANTS.DECK_RANKS;
   const deck = top * DISPLAY_SUIT_ORDER.length;
   const hs = CONSTANTS.HAND_SIZE;

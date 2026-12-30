@@ -32,6 +32,7 @@ function knownCodes() {
   for (const v of VARIANTS) combos = combos.flatMap((c) => v.values.map((val) => [...c, [v, val]]));
   return new Set(combos.map((c) => {
     const parts = c.filter(([v, val]) => val !== v.default).map(([v, val]) => `${v.code}-${val}`);
+    if (c.some(([v, val]) => v.name === 'PANDA_WALKS' && val === 'on')) return 'walk-on'; // a game of its own (rulesCode)
     return parts.length ? parts.join('+') : 'std';
   }));
 }
@@ -121,5 +122,5 @@ export const stats = {
 
   section: { title: 'The panda and the shop', html: (s, h) => pandaSection(s, h) },
 
-  rulesNote: 'pt-off: the panda never trumps. cur-3: a curio is worth 3.',
+  rulesNote: 'pt-off: the panda never trumps. cur-3: a curio is worth 3. walk-on: the walking panda, a different game, so its scores do not compare with the others.',
 };

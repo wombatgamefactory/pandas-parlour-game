@@ -11,14 +11,22 @@
 //                   The kit puts the small-sample note on the last cell of each row, unless a cell of
 //                   that row already carries one (a game that wants it elsewhere writes h.small() itself).
 //   section         { title, html(s, h) }: the game's own section, after "Scores by player count"
-//   tiebreak        { rule, decided? }: the sentence and the label under "Ties and the tiebreak"
+//   tiebreak        { rule, decided?, title? }: the sentence and the label under "Ties and the tiebreak", and (kit 2.3) another
+//                   heading in its place, for a game in which "tie" already means something else
 //   rulesNote       a sentence added under "By rules"
 // `s` is summarise()'s result (see stats-store.js); `s.all` is the bucket of the games on show. `h` is
 // helpers(): { pct, num, per, ratio, plural, small, table, esc, codeLabel, kindLabel }.
 //
+// Kit 2.2: a game with one seat (identity.maxSeats 1) has no win rates, no player counts and no ties: the screen is the lead,
+// the filter, the game's own section, and "By rules" (rules, games, average score) only when the game has Playtest rules or
+// games under two rules codes are stored.
+//
 // Common section titles (asserted by the kit tests and the browser suites): "Win rate by seat type",
 // "Human against each bot level", "Win rate by seat position", "Scores by player count", "Ties and the
 // tiebreak", "By rules".
+//
+// Kit 2.3: "By rules" is left out of every game's screen, as it was of a one-seat game's, when there is nothing to compare: no
+// Playtest rules in the port and only one rules code stored.
 //
 // Nothing in this file reads game() at module load.
 
@@ -95,19 +103,20 @@ export function statsHtml(data, filter = 'all') {
 
   const h = helpers();
   const cols = { ...defaultColumns(deal.word), ...stats.columns };
+  if (game().identity.maxSeats === 1) return soloHtml(s, h, stats.columns && stats.columns.rules ? cols.rules : cols.rules.slice(0, 3));
 
   const kindRows = KINDS.filter((k) => s.byKind[k].seats).map((k) => rowHtml(cols.kind, s.byKind[k], k, h, s.byKind[k].seats));
   const vsRows = Object.entries(s.humanVs).filter(([, v]) => v.games).map(([level, v]) =>
     `<tr><th scope="row">Human v ${LEVEL_LABEL[level]} bot</th><td>${v.games}</td><td>${pct(v.humanWins, v.humanSeats)}</td><td>${pct(v.botWins, v.botSeats)}${small(v.games)}</td></tr>`);
   const posRows = s.bySeat.map((t, i) => (t.seats ? rowHtml(cols.seat, t, i + 1, h, t.seats) : ''));
   const playerRows = Object.keys(s.byPlayers).sort().map((n) => rowHtml(cols.players, s.byPlayers[n], n, h, s.byPlayers[n].games));
-  const ruleRows = s.byRules.map((r) => rowHtml(cols.rules, r, r.code, h, r.games));
   const t = s.ties;
   const lead = stats.lead
     ? stats.lead(s, h)
     : `Average score per ${deal.word} <b>${num(s.avgScorePerDeal)}</b>, average winning margin <b>${num(s.avgMargin)}</b>.`;
   const own = stats.section ? `\n    <h3>${stats.section.title}</h3>\n    ${stats.section.html(s, h)}` : '';
   const decided = stats.tiebreak.decided || 'Tiebreak decided it';
+  const rules = byRulesHtml(s, h, cols.rules);
 
   return `<div class="st">
     <p class="st__lead"><b>${s.total}</b> game${s.total === 1 ? '' : 's'} played${s.filter === 'all' ? '' : ` under ${esc(codeLabel(s.filter))}`}. ${lead}${small(s.total)}</p>
@@ -120,12 +129,31 @@ export function statsHtml(data, filter = 'all') {
     ${table(cols.seat.map((c) => c[0]), posRows)}
     <h3>Scores by player count</h3>
     ${table(cols.players.map((c) => c[0]), playerRows)}${own}
-    <h3>Ties and the tiebreak</h3>
+    <h3>${esc(stats.tiebreak.title || 'Ties and the tiebreak')}</h3>
     <p class="st__muted">${stats.tiebreak.rule}</p>
-    <p>Level on the top total: <b>${t.tied}</b> of ${t.games} (${pct(t.tied, t.games)}). ${decided}: <b>${t.tiebreak}</b> (${pct(t.tiebreak, t.games)}). Win shared: <b>${t.shared}</b> (${pct(t.shared, t.games)}).${small(t.games)}</p>
-    <h3>By rules</h3>
+    <p>Level on the top total: <b>${t.tied}</b> of ${t.games} (${pct(t.tied, t.games)}). ${decided}: <b>${t.tiebreak}</b> (${pct(t.tiebreak, t.games)}). Win shared: <b>${t.shared}</b> (${pct(t.shared, t.games)}).${small(t.games)}</p>${rules}
+    <p class="st__muted">Stored in this browser only (last ${MAX_GAMES} games). Nothing here is sent anywhere.</p>
+  </div>`;
+}
+
+/** The "By rules" section, or '' when there is nothing to compare (see the header). `ruleCols` is its column list. */
+function byRulesHtml(s, h, ruleCols) {
+  const { stats, engine } = game();
+  if (!engine.VARIANTS.length && s.byRules.length < 2) return '';
+  return `\n    <h3>By rules</h3>
     <p class="st__muted">Every game, split by the rules it was played under, to compare variants.${stats.rulesNote ? ` ${stats.rulesNote}` : ''}</p>
-    ${table(cols.rules.map((c) => c[0]), ruleRows)}
+    ${table(ruleCols.map((c) => c[0]), s.byRules.map((r) => rowHtml(ruleCols, r, r.code, h, r.games)))}`;
+}
+
+/** kit 2.2: the stats screen of a game with one seat (see the header). `ruleCols` is the "By rules" column list. */
+function soloHtml(s, h, ruleCols) {
+  const { deal, stats } = game();
+  const lead = stats.lead ? stats.lead(s, h) : `Average score per ${deal.word} <b>${num(s.avgScorePerDeal)}</b>.`;
+  const own = stats.section ? `\n    <h3>${stats.section.title}</h3>\n    ${stats.section.html(s, h)}` : '';
+  const rules = byRulesHtml(s, h, ruleCols);
+  return `<div class="st">
+    <p class="st__lead"><b>${s.total}</b> game${s.total === 1 ? '' : 's'} played${s.filter === 'all' ? '' : ` under ${esc(codeLabel(s.filter))}`}. ${lead}${small(s.total)}</p>
+    ${filterHtml(s)}${own}${rules}
     <p class="st__muted">Stored in this browser only (last ${MAX_GAMES} games). Nothing here is sent anywhere.</p>
   </div>`;
 }

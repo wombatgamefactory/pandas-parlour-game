@@ -25,6 +25,9 @@ import * as support from '../../game-support.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const G = game();
+/** kit 2.2: a one-seat game hides the seat's Player select and name box; the select is still set. */
+const SOLO = G.identity.maxSeats === 1;
+const FORCE = SOLO ? { force: true } : {};
 export const SUB = `${G.identity.slug}-game`;
 
 // ---------- the sub-path site ----------
@@ -99,14 +102,14 @@ export async function playBrowserGame(page, BASE, config) {
   await page.waitForSelector('#setup-form');
   await page.check(`input[name=players][value="${players}"]`);
   for (let i = 0; i < players; i++) {
-    await page.selectOption(`select[name=type${i}]`, types[i]);
-    if (names[i]) await page.fill(`input[name=name${i}]`, names[i]);
+    await page.selectOption(`select[name=type${i}]`, types[i], FORCE);
+    if (names[i] && !SOLO) await page.fill(`input[name=name${i}]`, names[i]);
   }
   if (Object.keys(rules).length) {
     await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
     for (const [k, v] of Object.entries(rules)) await page.selectOption(`select[name="rule-${k}"]`, String(v));
   }
-  if (forced) await page.check('#autoPlayForced');
+  if (forced && (await page.locator('#autoPlayForced').count())) await page.check('#autoPlayForced');
   await page.evaluate(() => { window.__snaps.length = 0; });
   await page.click('#start');
   const rnd = mulberry(humanSeed * 7919 + 13);
@@ -198,14 +201,14 @@ export async function createQa(tag = process.env.QA_TAG || '') {
   async function configure(page, { players = 4, types = [], names = [], rules = {}, auto = false } = {}) {
     await page.check(`input[name=players][value="${players}"]`);
     for (let i = 0; i < players; i++) {
-      await page.selectOption(`select[name=type${i}]`, types[i] || (i === 0 ? 'human' : 'easy'));
-      if (names[i]) await page.fill(`input[name=name${i}]`, names[i]);
+      await page.selectOption(`select[name=type${i}]`, types[i] || (i === 0 ? 'human' : 'easy'), FORCE);
+      if (names[i] && !SOLO) await page.fill(`input[name=name${i}]`, names[i]);
     }
     if (Object.keys(rules).length) {
       await page.evaluate(() => { const p = document.getElementById('rules-panel'); if (p) p.open = true; });
       for (const [k, v] of Object.entries(rules)) await page.selectOption(`select[name="rule-${k}"]`, v);
     }
-    if (auto) await page.check('#autoPlayForced');
+    if (auto && (await page.locator('#autoPlayForced').count())) await page.check('#autoPlayForced');
   }
   async function begin(page, o = {}, q = 'seed=1&botdelay=0') {
     await open(page, q);

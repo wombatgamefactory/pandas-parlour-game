@@ -28,7 +28,10 @@
 //   * the overlays (deal end with #continue, game end with every seat and its four buttons) and both deal-end modes:
 //     the playback modal (playback.js: waits for Continue with a human seated, by itself with bots only, then GF14)
 //     and a resting engine phase (through tests/kit/phase-port.mjs: canContinue, Continue, then a cover);
-//   * hooks.js: GF6 (a stats failure cannot stop analytics) and sessionInfo.
+//   * hooks.js: GF6 (a stats failure cannot stop analytics) and sessionInfo;
+//   * kit 2.2: ui.gameEndText, the next game's button words, a result with no winner, ui.onGameEnd, and the setup page of a
+//     one-seat game (proved on any game through a port narrowed to one seat).
+// A game with one seat has no pass-and-play and no ranking: those checks are skipped with an info line.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,7 +42,7 @@ import { makeRng, rngPick } from '../../src/kit/rng.js';
 import * as L from '../../src/kit/landing.js';
 import { makeVm } from '../../src/kit/viewmodel.js';
 import { previewOnClone, previewState } from '../../src/kit/preview.js';
-import { coverHtml, dealEndFrameHtml, gameEndFrameHtml, typeLabel } from '../../src/kit/overlays.js';
+import { coverHtml, dealEndFrameHtml, gameEndFrameHtml, endBarHtml, typeLabel } from '../../src/kit/overlays.js';
 import { createPlayback, dealEndClosed, modalAutoMs, delayFromQuery, seedFromQuery, speedsFor } from '../../src/kit/playback.js';
 import { createHooks, sessionInfo, hasStarted } from '../../src/kit/hooks.js';
 import { makePhasePort, END_PHASE } from './phase-port.mjs';
@@ -54,6 +57,8 @@ const G = game();
 const { identity } = G;
 const SHELL = fs.existsSync(path.join(ROOT, 'src', 'kit', 'app.js')); // kit 2.x: the page shell exists
 const BAD = /undefined|NaN|\[object/;
+const SOLO = identity.maxSeats === 1; // kit 2.2
+const info = (s) => console.log(`  info: ${s}`);
 
 // ---------- the page ----------
 {
@@ -306,6 +311,16 @@ function portWith(patch = {}) {
   return out;
 }
 const withPort = (patch, fn) => { useGame(portWith(patch)); try { return fn(game()); } finally { useGame(null); } };
+/**
+ * The game's port with everything the game writes into the setup page and the end frames blanked, so a check of the kit's own
+ * words and attributes never reads a game's (its How to play, score pad, names for things or field markup). `patch` goes on top.
+ */
+const kitOnly = (patch = {}) => ({
+  identity: { name: 'Probe', tagline: 'Probe', footer: 'Probe', defaultNames: [], rulebookUrl: '', ...patch.identity },
+  engine: { VARIANTS: [], ...patch.engine },
+  setup: { heroHtml: () => '', subLine: 'Probe', strip: [], howToPlayHtml: () => '', extraSectionsHtml: undefined, seatFieldsHtml: undefined, extraFieldsHtml: undefined, readExtras: undefined, syncExtras: undefined, ...patch.setup },
+  ui: { avatarHtml: undefined, typeLabel: undefined, rulesText: undefined, scorePadHtml: undefined, rankTotalHtml: () => '', tiebreakText: () => '', gameEndText: undefined, ...patch.ui },
+});
 const UI0 = () => ({ selected: null, preview: null, note: '', panels: {}, frame: null, modal: null, endClosed: false });
 const levels = G.bots.botLevels();
 const botLevel = levels.some((l) => l.id === 'easy') ? 'easy' : levels.find((l) => l.offered).id;
@@ -383,7 +398,12 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
     check('landing: no Playtest panel when the game has no switches', !html.includes('id="rules-panel"'));
   }
   check('landing: a game with no switches gets no panel and no note (VARIANTS emptied)', withPort({ engine: { VARIANTS: [] } }, () => !/id="rules-panel"|id="rules-note"|class="rule"/.test(L.landingHtml(levels, L.defaultSetup(), ''))));
-  check('landing: "Play forced cards for me" is there and off', /Play forced cards for me/.test(html) && !/id="autoPlayForced" checked/.test(html) && setup0.autoPlayForced === false);
+  check('landing: with engine.FREE_PLAY there is no "Play forced cards for me" box, and nothing else on the page changes', (() => {
+    const at = (free) => withPort({ engine: { FREE_PLAY: free } }, () => L.landingHtml(levels, L.defaultSetup(), ''));
+    const cut = at(false).replace(/<label class="check"><input type="checkbox" name="autoPlayForced"[\s\S]*?<\/label>\n {8}/, '');
+    return !/autoPlayForced/.test(at(true)) && /autoPlayForced/.test(at(false)) && at(true) === cut;
+  })());
+  if (!G.engine.FREE_PLAY) check('landing: "Play forced cards for me" is there and off', /Play forced cards for me/.test(html) && !/id="autoPlayForced" checked/.test(html) && setup0.autoPlayForced === false);
   check('landing: #how-body holds setup.howToPlayHtml(DEFAULT_RULES)', html.includes(`<div id="how-body" data-code="std">${G.setup.howToPlayHtml({ ...G.engine.DEFAULT_RULES })}</div>`));
   check('landing: the top nav has How to play and Stats, and the rule-book link exactly when identity.rulebookUrl is set',
     /data-action="open-rules"/.test(navOf(html)) && /data-action="open-stats"/.test(navOf(html)) && /data-action="rulebook"/.test(navOf(html)) === !!identity.rulebookUrl
@@ -401,20 +421,42 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   check('seat menu: Human, then the offered levels; no level that is not offered (simulator bots)', /value="human"/.test(opts) && offeredIds.every((id) => opts.includes(`value="${id}"`))
     && levels.filter((l) => l.offered === false).every((l) => !opts.includes(`value="${l.id}"`)), short(opts));
   check('seat menu: a level the registry does not offer is shown disabled', /value="hard" disabled/.test(L.seatTypeOptions(levels.filter((l) => l.id !== 'hard'), 'easy')));
-  if (typeof G.ui.avatarHtml === 'function') check('landing: each seat legend carries ui.avatarHtml(seat, "seatform__avatar")', html.includes(`<legend>${G.ui.avatarHtml(0, 'seatform__avatar')}Seat 1</legend>`));
+  if (SOLO) info('one seat: there is no seat legend, so no avatar in one');
+  else if (typeof G.ui.avatarHtml === 'function') check('landing: each seat legend carries ui.avatarHtml(seat, "seatform__avatar")', html.includes(`<legend>${G.ui.avatarHtml(0, 'seatform__avatar')}Seat 1</legend>`));
   check('landing: with identity.defaultNames the seats are pre-filled and the names are the placeholders', withPort({ identity: { defaultNames: ['Zia', 'Quin', 'Rae', 'Tov', 'Uma', 'Vic'] } }, () => {
     const h = L.landingHtml(levels, L.defaultSetup(), '');
-    return /name="name0"[^>]*value="Zia" placeholder="Zia"/.test(h) && /name="name1"[^>]*value="Quin" placeholder="Quin"/.test(h) && !/\(optional\)/.test(h);
+    return /name="name0"[^>]*value="Zia" placeholder="Zia"/.test(h) && (SOLO || /name="name1"[^>]*value="Quin" placeholder="Quin"/.test(h)) && !/\(optional\)/.test(h);
   }));
   check('landing: without default names the boxes are empty, optional, and say You / Seat n', withPort({ identity: { defaultNames: [] } }, () => {
     const h = L.landingHtml(levels, L.defaultSetup(), '');
-    return /name="name0"[^>]*value="" placeholder="You"/.test(h) && /name="name1"[^>]*value="" placeholder="Seat 2"/.test(h) && /\(optional\)/.test(h);
+    return /name="name0"[^>]*value="" placeholder="You"/.test(h) && (SOLO || /name="name1"[^>]*value="" placeholder="Seat 2"/.test(h)) && /\(optional\)/.test(h);
   }));
   check('landing: the default setup is 4 players when offered (else the most), seat 1 human, the rest Easy, standard rules',
     setup0.players === (identity.playerCounts.includes(4) ? 4 : maxN) && setup0.seats.length === identity.maxSeats && setup0.seats[0].type === 'human' && setup0.seats.slice(1).every((s) => s.type === 'easy') && JSON.stringify(setup0.rules) === JSON.stringify(G.engine.DEFAULT_RULES));
   check('landing: a game with one player count shows it as plain text (players--fixed, the radio kept checked but out of the tab order); several counts keep the segmented control',
     withPort({ identity: { playerCounts: [maxN], maxSeats: maxN } }, () => { const h = L.landingHtml(levels, L.defaultSetup(), ''); return /class="players players--fixed"/.test(h) && new RegExp(`name="players" value="${maxN}" checked tabindex="-1"`).test(h); })
     && withPort({ identity: { playerCounts: [2, 3], maxSeats: 3 } }, () => { const h = L.landingHtml(levels, L.defaultSetup(), ''); return /class="players"/.test(h) && !h.includes('players--fixed') && !h.includes('tabindex="-1"'); }));
+  // kit 2.2: the setup page of a one-seat game, on this game's port narrowed to one seat (the same checks for a game that is one
+  // already), with everything the game writes into the page left out
+  const ONE = { playerCounts: [1], maxSeats: 1 };
+  withPort(kitOnly({ identity: ONE }), () => {
+    const last = { ...L.defaultSetup(), seats: [{ type: 'easy', name: '' }] }; // the last game was watched
+    const h = L.landingHtml(levels, last, '');
+    check('one seat: the player count is in the form and not on the page', /<fieldset class="players players--fixed" hidden>/.test(h) && /name="players" value="1" checked/.test(h));
+    check('one seat: no seat legend; the Player select and the name box are in the form and hidden', !/Seat 1<\/legend>/.test(h) && /<label class="field" hidden><span>Player<\/span><select name="type0">/.test(h) && /<label class="field" hidden><span>Name[\s\S]*?name="name0"/.test(h));
+    check('one seat: with no seat fields of the game\'s own the seat box is hidden', h.includes('<div class="setup__seats" hidden>'));
+    check('one seat: the Player select is the player\'s again after a watched game', /<option value="human" selected>/.test(h));
+    check('one seat: no pass-and-play hint, and the watch button suits one player', !/class="hint"|pass the device|Watch the bots/i.test(h) && /data-action="watch" title="A bot plays a whole game while you watch">Watch the bot<\/button>/.test(h));
+    check('one seat: the default setup is one player, and an empty form reads as one', L.defaultSetup().players === 1 && L.readSetup({ elements: {}, querySelector: () => null }).players === 1);
+  });
+  check('one seat: a game with seat fields of its own keeps the seat box on the page', withPort(kitOnly({ identity: ONE, setup: { seatFieldsHtml: () => '<i id="probe-seat"></i>', readExtras: () => ({}) } }), () => {
+    const h = L.landingHtml(levels, L.defaultSetup(), '');
+    return h.includes('<div class="setup__seats">') && h.includes('<i id="probe-seat"></i>');
+  }));
+  if (!SOLO) check('more than one seat: the setup page hides nothing of the count or the seats, and keeps the hint and "Watch the bots"', withPort(kitOnly(), () => {
+    const h = L.landingHtml(levels, L.defaultSetup(), '');
+    return !/ hidden>(<legend>Players|<span>Player|<span>Name)|class="setup__seats" hidden|<fieldset class="players[^>]* hidden>/.test(h) && /<p class="hint">Set every seat/.test(h) && />Watch the bots<\/button>/.test(h);
+  }));
   check('landing: the form message is shown escaped', L.landingHtml(levels, setup0, 'Too <many> seats').includes('<p class="form-msg" role="alert">Too &lt;many&gt; seats</p>'));
 }
 
@@ -425,10 +467,10 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   if (V[0]) vals[`rule-${V[0].name}`] = V[0].values.find((x) => x !== V[0].default);
   const s = L.readSetup(fakeForm(vals, readN));
   check('readSetup: players, seat types (a missing one human for seat 1, else Easy), trimmed names, rules, the forced-card box',
-    s.players === readN && s.seats.length === identity.maxSeats && s.seats[0].type === 'human' && s.seats[0].name === 'Harbour' && s.seats[1].type === 'medium' && (identity.maxSeats < 3 || s.seats[2].type === 'easy')
+    s.players === readN && s.seats.length === identity.maxSeats && s.seats[0].type === 'human' && s.seats[0].name === 'Harbour' && (SOLO || s.seats[1].type === 'medium') && (identity.maxSeats < 3 || s.seats[2].type === 'easy')
     && s.autoPlayForced === true && V.every((v, i) => s.rules[v.name] === (i === 0 ? vals[`rule-${v.name}`] : v.default)), JSON.stringify(s));
   if (identity.maxSeats < 3) console.log(`  info: readSetup: the third-seat clause (a missing seat type reads as Easy) is skipped: the game has ${identity.maxSeats} seats at most`);
-  check('readSetup: an empty form reads as 4 players, seat 1 human, standard rules, and never throws', (() => { const e = L.readSetup({ elements: {}, querySelector: () => null }); return e.players === 4 && e.seats[0].type === 'human' && V.every((v) => e.rules[v.name] === v.default); })());
+  check(`readSetup: an empty form reads as ${SOLO ? 1 : 4} players, seat 1 human, standard rules, and never throws`, (() => { const e = L.readSetup({ elements: {}, querySelector: () => null }); return e.players === (SOLO ? 1 : 4) && e.seats[0].type === 'human' && V.every((v) => e.rules[v.name] === v.default); })());
   check('uniqueNames: case-insensitive, empty names kept empty', JSON.stringify(L.uniqueNames(['Harbour', 'harbour', '', 'Lantern', 'HARBOUR'])) === '["Harbour","harbour 2","","Lantern","HARBOUR 3"]');
   check('safeCode: the standard setup is std; a setup the engine refuses is std, never a throw', L.safeCode(L.defaultSetup()) === 'std' && withPort({ engine: { rulesCode: () => { throw new Error('x'); } } }, () => L.safeCode(L.defaultSetup()) === 'std'));
   if (V[0]) check('safeCode: a switch changes the code', L.safeCode({ players: 4, rules: { ...G.engine.DEFAULT_RULES, [V[0].name]: V[0].values.find((x) => x !== V[0].default) } }) !== 'std');
@@ -453,7 +495,8 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
 }
 
 // ---------- B3 and B4. pass-and-play and hidden information ----------
-{
+if (SOLO) info('one seat: nobody to hide a hand from at the table, so the pass-and-play, cover and GF14 checks are skipped');
+if (!SOLO) {
   const duo = createController({ seats: seatsFor(trioN, [0, 1]), seed: 21 });
   duo.runBots();
   const vmCover = makeVm({ ctl: duo, ui: UI0(), board: G.ui.boardFromState(duo.state, duo.humanSeats), log: [] });
@@ -466,17 +509,20 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   const modalVm = makeVm({ ctl: duo, ui: { ...UI0(), modal: { event: {} } }, board: G.ui.boardFromState(duo.state, duo.humanSeats), log: [] });
   check('pass-and-play: while a deal-end modal is up no hand is shown', modalVm.hand === null && modalVm.myTurn === false);
 
+}
+{
   const lone = createController({ seats: seatsFor(trioN, [0]), seed: 21 });
   lone.runBots();
   const vmLone = makeVm({ ctl: lone, ui: UI0(), board: G.ui.boardFromState(lone.state, lone.humanSeats), log: [] });
   check('view-model: a lone human always has their hand on show (support.handSize cards), with a reason or a hint on every card when it is their turn', vmLone.hand !== null && vmLone.hand.length === support.handSize(trioN) && (!vmLone.myTurn || vmLone.hand.every((c) => vmLone.reasons.has(c))));
 
   let decisions = 0; const leaks = []; let coverBad = ''; let covers = 0; let afterDealEnd = 0; let afterDealEndBare = 0;
-  for (let g = 0; g < 6; g++) {
-    const n = Math.max(2, identity.playerCounts[g % identity.playerCounts.length]);
+  const games = SOLO ? 12 : 6; // one seat: a game holds fewer decisions
+  for (let g = 0; g < games; g++) {
+    const n = Math.max(SOLO ? 1 : 2, identity.playerCounts[g % identity.playerCounts.length]);
     let pending = false;
     playGame({
-      seats: seatsFor(n, [0, 1]), seed: 300 + g,
+      seats: seatsFor(n, SOLO ? [0] : [0, 1]), seed: 300 + g,
       rules: g % 2 && support.SWITCH ? { [support.SWITCH.name]: support.SWITCH.value } : {},
       on: (kind, ctl) => {
         if (kind === 'deal-end') { pending = true; return; }
@@ -503,9 +549,9 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
       },
     });
   }
-  check(`hidden information: six two-human games, every decision: no hidden card in ui.tableHtml, ui.handBoxHtml or ui.sideHtml${support.VM_IS_PUBLIC ? ', nor in the view-model' : ''}`, decisions > 50 && leaks.length === 0, `${decisions} decisions; ${leaks.join(' | ')}`);
-  check('pass-and-play: every cover names its player and holds no card id', covers > 10 && !coverBad, `${covers} covers; ${coverBad}`);
-  check('GF14: after a deal end with two humans seated the next human to act always gets a cover', afterDealEnd >= 3 && afterDealEndBare === 0, `${afterDealEnd} covers after a deal end, ${afterDealEndBare} bare hands`);
+  check(`hidden information: ${SOLO ? `${games} one-player` : 'six two-human'} games, every decision: no hidden card in ui.tableHtml, ui.handBoxHtml or ui.sideHtml${support.VM_IS_PUBLIC ? ', nor in the view-model' : ''}`, decisions > 50 && leaks.length === 0, `${decisions} decisions; ${leaks.join(' | ')}`);
+  if (!SOLO) check('pass-and-play: every cover names its player and holds no card id', covers > 10 && !coverBad, `${covers} covers; ${coverBad}`);
+  if (!SOLO) check('GF14: after a deal end with two humans seated the next human to act always gets a cover', afterDealEnd >= 3 && afterDealEndBare === 0, `${afterDealEnd} covers after a deal end, ${afterDealEndBare} bare hands`);
 }
 
 // ---------- B5. the markup contract ----------
@@ -551,7 +597,8 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
 // ---------- B6. the board walk ----------
 {
   let actions = 0; let drift = 0; let first = '';
-  for (let g = 0; g < 200; g++) {
+  const walk = SOLO ? 400 : 200; // one seat: half as many decisions a game, so twice the games
+  for (let g = 0; g < walk; g++) {
     const n = identity.playerCounts[g % identity.playerCounts.length];
     const humans = g % 3 === 2 ? [] : (g % 3 === 1 && n >= 2 ? [0, 1] : [0]);
     let board = null;
@@ -567,7 +614,7 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
       },
     });
   }
-  check('board walk: after every action of 200 seeded games the last frame\'s board equals ui.boardFromState(state) (support.sameBoard)', drift === 0 && actions > 2000, `${actions} actions, ${drift} drifts; first: ${first}`);
+  check(`board walk: after every action of ${walk} seeded games the last frame\'s board equals ui.boardFromState(state) (support.sameBoard)`, drift === 0 && actions > 2000, `${actions} actions, ${drift} drifts; first: ${first}`);
 }
 
 // ---------- B7. GF3: the hint is worked out on an all-manual copy ----------
@@ -624,7 +671,10 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
       if (f && !modal) { modal = f.modal; dealVm = makeVm({ ctl: c, ui: { ...UI0(), frame: f, modal: f.modal }, board: f.board, log: [] }); }
     },
   });
-  if (G.dealEndMode === 'modal') {
+  // kit 2.2: a one-seat game of one deal may show no deal-end frame at all: its end is the game's end
+  const noDealFrame = SOLO && !modal && (typeof support.dealsPerGame === 'function' && support.dealsPerGame(maxN) === 1);
+  if (G.dealEndMode === 'modal' && noDealFrame) info('one seat, one deal: no frame carries a modal, so there is no deal-end frame to check');
+  else if (G.dealEndMode === 'modal') {
     check('modal mode: a deal end gives a frame with a modal', !!modal);
     const html = modal ? dealEndFrameHtml(dealVm, modal) : '';
     check('overlays: the deal-end frame has #continue and is marked by the deal word', /id="continue"/.test(html) && /data-action="continue"/.test(html) && html.includes(`data-overlay="${G.deal.word}"`) && html.includes(`end--${G.deal.word}`) && !BAD.test(html), short(html));
@@ -632,8 +682,10 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   }
   const vmEnd = makeVm({ ctl, ui: UI0(), board: G.ui.boardFromState(ctl.state, ctl.humanSeats), log: [] });
   const end = ctl.isFinished() ? gameEndFrameHtml(vmEnd) : '';
-  check('overlays: the game-end frame ranks every seat and offers Play again, Change setup, Look at the table and Stats',
-    (end.match(/<li class="rank/g) || []).length === ctl.seats.length && ['again', 'new', 'review', 'open-stats'].every((a) => end.includes(`data-action="${a}"`)) && /class="end end--game"/.test(end) && !BAD.test(end), short(end));
+  // one seat: "no ranking" is read with the game's own parts of the frame left out (its score pad may use a class "rank")
+  const bareEnd = SOLO && ctl.isFinished() ? withPort(kitOnly(), () => gameEndFrameHtml(vmEnd)) : '';
+  check(`overlays: the game-end frame ${SOLO ? 'has a headline and no ranking (one seat)' : 'ranks every seat'} and offers Play again, Change setup, Look at the table and Stats`,
+    (SOLO ? bareEnd !== '' && !/class="rank|id="tiebreak"/.test(bareEnd) && /<h2 id="end-title">[^<]+<\/h2>/.test(end) : (end.match(/<li class="rank/g) || []).length === ctl.seats.length) && ['again', 'new', 'review', 'open-stats'].every((a) => end.includes(`data-action="${a}"`)) && /class="end end--game"/.test(end) && !BAD.test(end), short(end));
   check('view-model: no hand turn and no Continue once the game is over', vmEnd.myTurn === false && vmEnd.canContinue === false);
   if (ctl.isFinished()) {
     // kit 2.1.2: the rules line, the ranking total and the seat-type words
@@ -642,13 +694,37 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
     check('overlays: a game with no Playtest rules has no rules line (VARIANTS empty)', withPort({ engine: { VARIANTS: [] } }, () => !gameEndFrameHtml(vmEnd).includes('end__rules')));
     if (hasRules) check('overlays: a game with Playtest rules keeps its rules line, "Standard rules." under the standard ones', vmEnd.state.rulesCode !== 'std' || end.includes('<p class="end__rules">Standard rules.</p>'));
     const nRanks = ctl.seats.length;
-    check('overlays: ui.rankTotalHtml giving "" leaves .rank__total out of every row, anything else keeps it', withPort({ ui: { rankTotalHtml: () => '' } }, () => { const h = gameEndFrameHtml(vmEnd); return !h.includes('rank__total') && (h.match(/<li class="rank/g) || []).length === nRanks; })
+    if (SOLO) info('one seat: no ranking row, so ui.rankTotalHtml and the seat badge are not drawn');
+    else check('overlays: ui.rankTotalHtml giving "" leaves .rank__total out of every row, anything else keeps it', withPort({ ui: { rankTotalHtml: () => '' } }, () => { const h = gameEndFrameHtml(vmEnd); return !h.includes('rank__total') && (h.match(/<li class="rank/g) || []).length === nRanks; })
       && withPort({ ui: { rankTotalHtml: () => '<b>3</b> pts' } }, () => (gameEndFrameHtml(vmEnd).match(/class="rank__total"/g) || []).length === nRanks));
     const own = typeof realPort.ui.typeLabel === 'function';
-    if (!own) check('overlays: without ui.typeLabel a bot badge says "Easy bot" and a human "Human"', typeLabel('easy') === 'Easy bot' && typeLabel('human') === 'Human' && /<span class="badge badge--human">Human<\/span>/.test(end));
-    check('overlays: ui.typeLabel decides the words on the ranking badge (and an empty or throwing one falls back to the kit words)', withPort({ ui: { typeLabel: (t) => (t === 'human' ? 'Person' : `${t} AI`) } }, () => gameEndFrameHtml(vmEnd).includes('>Person</span>') && typeLabel('easy') === 'easy AI')
+    if (!own && !SOLO) check('overlays: without ui.typeLabel a bot badge says "Easy bot" and a human "Human"', typeLabel('easy') === 'Easy bot' && typeLabel('human') === 'Human' && /<span class="badge badge--human">Human<\/span>/.test(end));
+    if (!SOLO) check('overlays: ui.typeLabel decides the words on the ranking badge (and an empty or throwing one falls back to the kit words)', withPort({ ui: { typeLabel: (t) => (t === 'human' ? 'Person' : `${t} AI`) } }, () => gameEndFrameHtml(vmEnd).includes('>Person</span>') && typeLabel('easy') === 'easy AI')
       && withPort({ ui: { typeLabel: () => '' } }, () => typeLabel('easy') === 'Easy bot')
       && withPort({ ui: { typeLabel: () => { throw new Error('x'); } } }, () => typeLabel('human') === 'Human'));
+
+    // kit 2.2: the game's own words at the end, the next game's button, and a result with no winner. Everything the game writes
+    // into the frames (score pad, ranking totals, tiebreak line, seat words) is left out, so only the kit's markup is read.
+    withPort(kitOnly(), () => {
+      const h = gameEndFrameHtml(vmEnd); const bar = endBarHtml(vmEnd);
+      check('game end, no ui.gameEndText: "Game over", no line, no data-won, and "Play again" on the frame and the bar',
+        h.includes('<p class="end__kicker">Game over</p>') && !/end__line|data-won/.test(h + bar) && h.includes('data-action="again">Play again</button>') && bar.includes('<b>Game over.</b>') && bar.includes('data-action="again">Play again</button>'), short(bar));
+      check('game end: ui.nextGame\'s label is the words on the button, on the frame and the bar, escaped; an empty one leaves "Play again"',
+        gameEndFrameHtml(vmEnd, { label: 'Next <one>' }).includes('data-action="again">Next &lt;one&gt;</button>') && endBarHtml(vmEnd, { label: 'Next <one>' }).includes('data-action="again">Next &lt;one&gt;</button>')
+        && gameEndFrameHtml(vmEnd, { label: '' }) === h && gameEndFrameHtml(vmEnd, null) === h && endBarHtml(vmEnd, {}) === bar);
+      const lost = { ...vmEnd, state: { ...vmEnd.state, result: { ...vmEnd.state.result, winners: [], shared: false } } };
+      let text = '';
+      try { text = gameEndFrameHtml(lost) + endBarHtml(lost); } catch (e) { text = `threw ${e.message}`; }
+      check(`game end: a result with no winner says "${SOLO ? 'You did not win' : 'Nobody wins'}" and never throws`, text.includes(`<h2 id="end-title">${SOLO ? 'You did not win' : 'Nobody wins'}</h2>`) && !BAD.test(text) && !/threw/.test(text), short(text));
+    });
+    withPort(kitOnly({ ui: { gameEndText: () => ({ kicker: 'Kick <a>', headline: 'Head & line', line: 'Under <b>', won: false }) } }), () => {
+      const h = gameEndFrameHtml(vmEnd); const bar = endBarHtml(vmEnd);
+      check('game end: ui.gameEndText gives the kicker, headline and line (escaped) and marks a lost game',
+        h.includes('<div class="end end--game" data-won="no" role="dialog"') && h.includes('<p class="end__kicker">Kick &lt;a&gt;</p>') && h.includes('<h2 id="end-title">Head &amp; line</h2>') && h.includes('<p class="end__line" id="end-line">Under &lt;b&gt;</p>'), short(h));
+      check('game end: the end bar says the same', bar.includes('<div class="endbar" role="status" data-won="no">') && bar.includes('<b>Kick &lt;a&gt;.</b> Head &amp; line'), short(bar));
+    });
+    check('game end: a won game is marked, and a gameEndText that throws leaves the kit\'s own words', withPort(kitOnly({ ui: { gameEndText: () => ({ won: true }) } }), () => gameEndFrameHtml(vmEnd).includes('data-won="yes"') && gameEndFrameHtml(vmEnd).includes('>Game over</p>'))
+      && withPort(kitOnly({ ui: { gameEndText: () => { throw new Error('x'); } } }), () => gameEndFrameHtml(vmEnd) === withPort(kitOnly(), () => gameEndFrameHtml(vmEnd))));
   }
 }
 
@@ -693,9 +769,9 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
     && JSON.stringify(speedsFor(500).map((s) => s.ms)) === '[500,200,0]');
   check('playback: ?botdelay is clamped to 0..5000 and ?seed starts the count (none: null)', delayFromQuery('?botdelay=99999') === 5000 && delayFromQuery('?botdelay=0') === 0 && delayFromQuery('') === 800 && seedFromQuery('?seed=12') === 12 && seedFromQuery('') === null);
   check('playback: a modal waits for ever with a human seated, else max(600, 4500 x speed)', modalAutoMs(1, 800) === Infinity && modalAutoMs(0, 800) === 4500 && modalAutoMs(0, 0) === 600);
-  const gf = createController({ seats: seatsFor(Math.max(minN, 2), [0, 1]), seed: 9 });
-  gf.reveal(0);
-  check('GF14: dealEndClosed forgets the shown hand with two or more humans, and does nothing with one', dealEndClosed(gf) === true && gf.shownSeat() === null && dealEndClosed(createController({ seats: seatsFor(minN, [0]), seed: 9 })) === false);
+  const gf = SOLO ? null : createController({ seats: seatsFor(Math.max(minN, 2), [0, 1]), seed: 9 });
+  if (gf) gf.reveal(0);
+  if (gf) check('GF14: dealEndClosed forgets the shown hand with two or more humans, and does nothing with one', dealEndClosed(gf) === true && gf.shownSeat() === null && dealEndClosed(createController({ seats: seatsFor(minN, [0]), seed: 9 })) === false);
 }
 
 // ---------- B10. phase mode: the game's own engine phase, or else the test-only wrapper that rests the engine at each deal end ----------
@@ -705,11 +781,14 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
   try {
     const P = game();
     check(nativePhase ? 'phase mode: the own port of the game is in phase mode' : 'phase mode: the wrapper port is in phase mode', P.dealEndMode === 'phase' && P.deal.endPhase === (nativePhase ? G.deal.endPhase : END_PHASE));
+    // kit 2.2: the wrapper never rests after the last deal, so a one-seat game of one deal has no rest to look at
+    const noRest = SOLO && !nativePhase && typeof support.dealsPerGame === 'function' && support.dealsPerGame(minN) === 1;
+    if (noRest) info('one seat, one deal: no deal end rests, so the resting-frame checks are skipped');
     let rests = 0; let restBad = ''; let covered = 0; let bare = 0;
-    for (let g = 0; g < 3; g++) {
+    for (let g = 0; g < 3 && !noRest; g++) {
       let board = null; let pending = false;
       playGame({
-        seats: seatsFor(trioN, [0, 1]), seed: 600 + g,
+        seats: seatsFor(trioN, SOLO ? [0] : [0, 1]), seed: 600 + g,
         onStart: (c) => { board = P.ui.boardFromState(c.state, c.humanSeats); },
         onEvents: (c) => { const fr = P.ui.buildFrames(board, c.lastEvents, c) || []; if (fr.length) board = fr[fr.length - 1].board; },
         on: (kind, c) => {
@@ -725,14 +804,14 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
         },
       });
     }
-    check('phase mode: at a resting deal end with humans seated the view-model says canContinue, shows no hand, and the frame has #continue (never during a replay frame)', rests >= 3 && !restBad, `${rests} rests; ${restBad}`);
-    check('phase mode: Continue, then the next human to act gets a cover (GF14)', covered >= 3 && bare === 0, `${covered} covers, ${bare} bare hands`);
+    if (!noRest) check('phase mode: at a resting deal end with humans seated the view-model says canContinue, shows no hand, and the frame has #continue (never during a replay frame)', rests >= 3 && !restBad, `${rests} rests; ${restBad}`);
+    if (!SOLO) check('phase mode: Continue, then the next human to act gets a cover (GF14)', covered >= 3 && bare === 0, `${covered} covers, ${bare} bare hands`);
     const bots = createController({ seats: seatsFor(minN, []), seed: 610 });
     let board = P.ui.boardFromState(bots.state, []);
     let last = bots.lastEvents;
     bots.subscribe(() => { if (bots.lastEvents !== last) { last = bots.lastEvents; const fr = P.ui.buildFrames(board, last, bots) || []; if (fr.length) board = fr[fr.length - 1].board; } });
     let note = '';
-    for (let k = 0; k < 5000 && !bots.isFinished() && !note; k++) {
+    for (let k = 0; k < 5000 && !bots.isFinished() && !note && !noRest; k++) {
       if (bots.isDealEnd()) {
         const vm = makeVm({ ctl: bots, ui: UI0(), board: P.ui.boardFromState(bots.state, []), log: [] });
         const html = dealEndFrameHtml(vm, null);
@@ -741,7 +820,7 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
       }
       bots.stepBot();
     }
-    check('phase mode: an all-bot table rests with no Continue, says the next deal comes in a moment, and the bot step plays the continue action', note === 'ok', note);
+    if (!noRest) check('phase mode: an all-bot table rests with no Continue, says the next deal comes in a moment, and the bot step plays the continue action', note === 'ok', note);
     bots.runBots();
     check('phase mode: an all-bot game plays to the end through every rest', bots.isFinished());
   } finally {
@@ -767,6 +846,37 @@ function playGame({ seats, seed, rules = {}, on = () => {}, onEvents = () => {},
     check('hooks: sessionInfo carries the deal counter under its own name, and the live state', info[G.deal.counter] === ctl.state[G.deal.counter] && info.state === ctl.state && info.startedAt === 5 && info.players === ctl.seats.length);
     check('hooks: a finished game is not "started" (Quit asks nothing, nothing is abandoned)', hasStarted(ctl) === false && hasStarted(null) === false);
     const withX = createController({ seats: seatsFor(minN, [0]), seed: 5, extras: { mode: 'full' } });
+    // kit 2.2: ui.onGameEnd, once per finished game, told whether a person played; it can never stop stats or analytics
+    const ends = []; let recorded = 0;
+    // (the made-up extras are kept from the game's own engine, which need not take them)
+    const startGame = ({ extras: _extras, ...args }) => realPort.engine.startGame(args);
+    withPort({ engine: { startGame }, ui: { onGameEnd: (state, i) => ends.push({ phase: state.phase, ...i }) } }, () => {
+      for (const [humans, extras] of [[[0], { mode: 'x' }], [[], undefined]]) {
+        const h = createHooks({ recorder: { gameStart() {}, gameEnd: () => { recorded++; } } });
+        const c = createController({ seats: seatsFor(minN, humans), seed: 701, ...(extras ? { extras } : {}) });
+        h.start(c);
+        c.subscribe(() => h.events(c.lastEvents));
+        const rng = makeRng('ui-node-hooks');
+        for (let k = 0; k < 6000 && !c.isFinished(); k++) {
+          if (c.isBotTurn()) c.stepBot();
+          else if (c.isDealEnd()) c.play({ ...game().deal.continueAction });
+          else c.play(rngPick(rng, c.legalActions()));
+        }
+        h.events(c.lastEvents); // the last batch again: the hook has already had this game
+      }
+    });
+    check('hooks: ui.onGameEnd runs once per finished game, with the final state, the extras and whether a person played seat 1',
+      ends.length === 2 && recorded === 2 && ends[0].phase === 'over' && ends[0].human === true && ends[0].extras.mode === 'x' && ends[1].human === false && ends[1].extras === undefined, JSON.stringify(ends));
+    sent.length = 0;
+    withPort({ ui: { onGameEnd: () => { throw new Error('no room'); } } }, () => {
+      let stored = 0;
+      const h = createHooks({ recorder: { gameStart() {}, gameEnd: () => { stored++; } } });
+      const c = createController({ seats: seatsFor(minN, []), seed: 702 });
+      h.start(c);
+      c.subscribe(() => h.events(c.lastEvents));
+      c.runBots();
+      check('hooks: a ui.onGameEnd that throws stops neither the stats record nor game_end, and is reported', stored === 1 && sent.some((a) => a[1] === 'game_end') && h.failures().length === 1 && /ui\.onGameEnd: no room/.test(h.failures()[0]), h.failures().join(' | '));
+    });
     check('hooks: sessionInfo carries the setup extras (kit 2.1.2) only when the game was started with some', sessionInfo(withX, 1).extras.mode === 'full' && !('extras' in sessionInfo(createController({ seats: seatsFor(minN, [0]), seed: 5 }), 1)));
   } finally {
     if (hadWindow) globalThis.window = prev; else delete globalThis.window;

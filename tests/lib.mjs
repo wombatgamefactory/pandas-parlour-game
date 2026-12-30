@@ -92,7 +92,7 @@ export function conservation(state) {
     state.trick.plays.forEach((p) => places.push([p.card, 'trick']));
     if (state.trick.panda) places.push([state.trick.panda, 'panda in trick']);
   }
-  state.counter.forEach((c) => places.push([c, 'counter']));
+  state.counter.forEach((c) => { if (c !== null) places.push([c, 'counter']); }); // a place of the walking panda can be empty
   state.stock.forEach((c) => places.push([c, 'stock']));
   state.firstWins.forEach((c, s) => { if (c) places.push([c, `first win ${s}`]); });
   state.piles.forEach((p, s) => p.forEach((c) => places.push([c, `pile ${s}`])));

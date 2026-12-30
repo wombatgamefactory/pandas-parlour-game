@@ -7,6 +7,10 @@
 //   hooks.leave();             the page leaves a game (Quit, Change setup, a new game): abandoned if it had started
 //   hooks.onVariantChange(info), hooks.onRulesOpened(source), hooks.onStatsOpened(), hooks.onStatsExported()
 //
+// Kit 2.2: a game that keeps its own progress has ui.onGameEnd(state, { human, extras }), called once per finished game, before
+// the stats record and the analytics event (so both may read what it saved). `human` says whether seat 1 was a person; `extras`
+// is the setup extras of that game (undefined without them).
+//
 // Each hook is guarded, so a failure can never reach the game, and a failed hook is written to the bug report's
 // event log ('hook-failed'). GF6: the local stats record is written in a try/finally, so a stats failure can never
 // stop the analytics event that follows it.
@@ -64,6 +68,10 @@ export function createHooks({ recorder = createRecorder(statsStore), now = () =>
   const onGameStart = guard('onGameStart', (info) => { try { recorder.gameStart(info); } finally { analytics.trackGameStart(info); } });
   const onTrickEnd = guard('onTrickEnd', (info) => analytics.trackTrickEnd(info));
   const onHandEnd = guard('onHandEnd', (info) => analytics.trackHandEnd(info));
+  const onProgress = guard('ui.onGameEnd', (info) => { // kit 2.2: the game's own record of a finished game
+    const { ui } = game();
+    if (typeof ui.onGameEnd === 'function') ui.onGameEnd(info.state, { human: info.humanSeats.includes(0), extras: info.extras });
+  });
   const onGameEnd = guard('onGameEnd', (info) => { try { recorder.gameEnd(info); } finally { analytics.trackGameEnd(info); } });
   const onVariantChange = guard('onVariantChange', (info) => analytics.trackVariantChanged(info));
   const onRulesOpened = guard('onRulesOpened', () => analytics.trackRulesOpened());
@@ -98,6 +106,7 @@ export function createHooks({ recorder = createRecorder(statsStore), now = () =>
         else if (ev.type === deal.events.end) onHandEnd({ ...info, event: ev, record: ctl.state[deal.log][ev[deal.counter]] });
         else if (ev.type === deal.events.gameEnd && !gameOverFired) {
           gameOverFired = true;
+          onProgress(info);
           onGameEnd({ ...info, result: ev, durationMs: now() - startedAt });
         }
       }

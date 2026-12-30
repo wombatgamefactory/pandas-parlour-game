@@ -7,7 +7,7 @@
 //   with --browser     tests/kit/ui-browser.mjs --kit-only --part=landing,human,pass,options     the page at two seats
 //                      tests/kit/qa/qa-run.mjs --only=Checklist                                  the bot-pacing scenario with one bot
 // (the browser runs need Playwright; without it they print SKIPPED, or fail with --require; they run one after another, never in parallel).
-// A game that does not offer 2 players has no duel to test: this suite says so and passes. A game that is already two-seat only (Ahab and the Whale) is
+// A game that does not offer 2 players has no duel to test: this suite says so and passes. A game that is already two-seat only is
 // its own proof: every other kit suite already runs at two seats, so the scratch copy is skipped with a printed note.
 // Run: node tests/kit/duel.mjs [--browser] [--require]
 

@@ -17,7 +17,10 @@
 //   5. when src/kit/app.js exists (kit 2.x), requires the ui and setup groups too;
 //   6. kit 2.1's optional fields, when set: the setup extras come as a set (fields and readExtras), their field names do not
 //      clash with the kit's own form, readExtras copes with an empty form and engine.startGame takes what it gives; and
-//      engine.cardAction gives an action the engine accepts for a legal card.
+//      engine.cardAction gives an action the engine accepts for a legal card;
+//   7. kit 2.2's optional fields, when set, on the finished game of step 4: ui.gameEndText, ui.nextGame (whose extras the
+//      engine must take) and ui.onGameEnd (which must cope with no page and no storage); and for a game with one seat, that
+//      stats.recordFields gives the totals and winners lists the kit needs to read a record back.
 //
 // Every problem is printed on its own line, all of them, then the process exits 1.
 //   port-contract: <what is wrong>. Fix src/game/port.js (kit <version>).
@@ -91,6 +94,7 @@ const T = {
   int: { expect: 'an integer', ok: isInt },
   posNum: { expect: 'a positive number of milliseconds', ok: (v) => typeof v === 'number' && Number.isFinite(v) && v > 0 },
   fn: { expect: 'a function', ok: isFn },
+  bool: { expect: 'true or false', ok: (v) => typeof v === 'boolean' },
   obj: { expect: 'a plain object', ok: isObj },
   rows: { expect: 'an array', ok: Array.isArray },
   action: { expect: "an action object such as { type: 'continue' }", ok: (v) => isObj(v) && isStr(v.type) },
@@ -100,7 +104,7 @@ const T = {
   events: { expect: 'an object { start, trick, end, gameEnd } of four engine event names', ok: isObj },
   keys: { expect: "an object { scores, deals } of two record field names such as 'hand_scores' and 'hands'", ok: isObj },
   csvColumns: { expect: 'an array of [name, (record) => cell] pairs', ok: (v) => Array.isArray(v) && v.every((c) => Array.isArray(c) && c.length === 2 && isStr(c[0]) && isFn(c[1])) },
-  tiebreak: { expect: 'an object { rule, decided? } with rule a string', ok: (v) => isObj(v) && isStr(v.rule) && (v.decided === undefined || isStr(v.decided)) },
+  tiebreak: { expect: 'an object { rule, decided?, title? } with rule a string', ok: (v) => isObj(v) && isStr(v.rule) && (v.decided === undefined || isStr(v.decided)) && (v.title === undefined || isStr(v.title)) },
   columns: { expect: 'an object whose keys are kind, seat, players or rules, each an array of [label, (row, h) => html] pairs', ok: (v) => isObj(v) && Object.entries(v).every(([k, list]) => ['kind', 'seat', 'players', 'rules'].includes(k) && Array.isArray(list) && list.every((c) => Array.isArray(c) && c.length === 2 && isStr(c[0]) && isFn(c[1]))) },
   section: { expect: 'an object { title, html(s, h) }', ok: (v) => isObj(v) && isStr(v.title) && isFn(v.html) },
   strip: { expect: 'an array of { icon, value, label } (or a function that returns one)', ok: (v) => isFn(v) || (Array.isArray(v) && v.every((x) => isObj(x))) },
@@ -114,7 +118,7 @@ const SPEC = {
   names: [['storeKey', T.str, true], ['archiveKey', T.str, true], ['exportPrefix', T.str, true], ['reportIdPrefix', T.str, true], ['analyticsName', T.str, true]],
   engine: [['startGame', T.fn, true], ['applyAction', T.fn, true], ['getValidActions', T.fn, true], ['getPlayBlockReason', T.fn, true], ['getActionBlockReason', T.fn, true],
     ['viewFor', T.fn, true], ['legalActionsFromView', T.fn, true], ['describeEvent', T.fn, true],
-    ['VARIANTS', T.rows, false], ['DEFAULT_RULES', T.obj, false], ['rulesCode', T.fn, false], ['resolveVariants', T.fn, false], ['CARD_PHASES', T.strs, false], ['cloneState', T.fn, false], ['cardAction', T.fn, false]],
+    ['VARIANTS', T.rows, false], ['DEFAULT_RULES', T.obj, false], ['rulesCode', T.fn, false], ['resolveVariants', T.fn, false], ['CARD_PHASES', T.strs, false], ['FREE_PLAY', T.bool, false], ['cloneState', T.fn, false], ['cardAction', T.fn, false]],
   deal: [['word', T.wordEnum, true], ['counter', T.counterEnum, true], ['log', T.logEnum, true], ['events', T.events, true],
     ['logKind', T.str, false], ['endPhase', T.str, false], ['continueAction', T.action, false]],
   bots: [['getBot', T.fn, true], ['botLevels', T.fn, true], ['hardTimeBudgetMs', T.posNum, false]],
@@ -122,12 +126,13 @@ const SPEC = {
   stats: [['keys', T.keys, true], ['recordFields', T.fn, true], ['csvColumns', T.csvColumns, true], ['tiebreak', T.tiebreak, true],
     ['sums', T.fn, false], ['columns', T.columns, false], ['lead', T.fn, false], ['section', T.section, false], ['rulesNote', T.str, false], ['isRecord', T.fn, false]],
   analytics: [['params', T.strs, true], ['gameEnd', T.fn, false], ['startParams', T.fn, false]],
-  bugReport: [['actionEntry', T.fn, true]],
+  bugReport: [['actionEntry', T.fn, true], ['seatView', T.bool, false]],
   ui: [['boardFromState', T.fn, true], ['buildFrames', T.fn, true], ['tableHtml', T.fn, true], ['handBoxHtml', T.fn, true], ['sideHtml', T.fn, true], ['dealEndPanel', T.fn, true],
     ['rankTotalHtml', T.fn, true], ['tiebreakText', T.fn, true], ['previewCard', T.fn, true], ['previewText', T.fn, true],
-    ['dealEndLog', T.fn, false], ['scorePadHtml', T.fn, false], ['avatarHtml', T.fn, false], ['rulesText', T.fn, false], ['typeLabel', T.fn, false], ['vmExtra', T.fn, false], ['onPreview', T.fn, false], ['onFrame', T.fn, false]],
+    ['dealEndLog', T.fn, false], ['scorePadHtml', T.fn, false], ['avatarHtml', T.fn, false], ['rulesText', T.fn, false], ['typeLabel', T.fn, false], ['vmExtra', T.fn, false], ['onPreview', T.fn, false], ['onFrame', T.fn, false],
+    ['gameEndText', T.fn, false], ['nextGame', T.fn, false], ['onGameEnd', T.fn, false]],
   setup: [['heroHtml', T.fn, true], ['subLine', T.strOrFn, true], ['strip', T.strip, true], ['howToPlayHtml', T.fn, true], ['extraSectionsHtml', T.fn, false],
-    ['seatFieldsHtml', T.fn, false], ['extraFieldsHtml', T.fn, false], ['readExtras', T.fn, false], ['syncExtras', T.fn, false]],
+    ['seatFieldsHtml', T.fn, false], ['extraFieldsHtml', T.fn, false], ['readExtras', T.fn, false], ['syncExtras', T.fn, false], ['onAction', T.fn, false]],
 };
 
 // Designed but NOT built yet: no default, never read, rejected by name.
@@ -219,6 +224,42 @@ function cardActionChecks(engine, identity) {
     try { engine.applyAction(st, legal[0]); } catch { return; }
   }
   problem('2.3', 'engine.cardAction is set but the first 500 decisions of a game held no card decision in engine.CARD_PHASES to try it on');
+}
+
+// ---------- kit 2.2: what happens at the end of a game ----------
+
+/** ui.gameEndText, ui.nextGame and ui.onGameEnd on the finished game `ctl`, each only when set. */
+async function gameEndChecks(port, ctl, info) {
+  const ui = port.ui || {};
+  const st = ctl.state;
+  if (isFn(ui.gameEndText)) {
+    let out;
+    try {
+      const { makeVm } = await import(new URL('src/kit/viewmodel.js', ROOT).href);
+      const flags = { selected: null, preview: null, note: '', panels: {}, frame: null, modal: null, endClosed: false, options: {} };
+      out = ui.gameEndText(makeVm({ ctl, ui: flags, board: ui.boardFromState(st, ctl.humanSeats), log: [] }));
+    } catch (e) { out = new Error(e.message); }
+    const words = (k) => out[k] === undefined || typeof out[k] === 'string';
+    check(isObj(out) && !(out instanceof Error) && words('kicker') && words('headline') && words('line') && (out.won === undefined || typeof out.won === 'boolean'), '2.6',
+      `ui.gameEndText(vm) ${out instanceof Error ? `threw (${out.message})` : `gave ${show(out)}`} on a finished game but must give { kicker?, headline?, line?, won? } (strings, and won true or false)`);
+  }
+  if (isFn(ui.nextGame)) {
+    const setup = { players: info.players, seats: info.seats, rules: { ...st.rules }, autoPlayForced: false, ...(ctl.extras !== undefined ? { extras: ctl.extras } : {}) };
+    let next;
+    try { next = ui.nextGame(st, setup); } catch (e) { next = new Error(e.message); }
+    const ok = next === null || next === undefined || (isPlain(next) && (next.label === undefined || typeof next.label === 'string') && (next.extras === undefined || (isPlain(next.extras) && !jsonProblem(next.extras))));
+    if (check(ok, '2.6', `ui.nextGame(state, setup) ${next instanceof Error ? `threw (${next.message})` : `gave ${show(next)}`} on a finished game but must give { label?, extras? } (a string and plain JSON) or null`) && next && next.extras !== undefined) {
+      try {
+        const out = port.engine.startGame({ seed: 'port-contract-next', players: info.players, rules: {}, firstDealer: null, manualSeats: [], extras: next.extras });
+        check(isObj(out) && isObj(out.state), '2.3', 'engine.startGame({ ..., extras }) with the extras of ui.nextGame must return { state, events }');
+      } catch (e) { problem('2.3', `engine.startGame({ ..., extras }) threw with the extras ui.nextGame gave (${e.message})`); }
+    }
+  }
+  if (isFn(ui.onGameEnd)) {
+    let error = null;
+    try { ui.onGameEnd(st, { human: false, extras: ctl.extras }); } catch (e) { error = e; }
+    check(!error, '2.6', `ui.onGameEnd(state, info) threw with no page and no storage (${error && error.message}); it must cope with blocked storage`);
+  }
 }
 
 // ---------- 0. a bare Node process ----------
@@ -472,6 +513,9 @@ if (port) {
           }
         }
       }
+      // kit 2.2: a solo record is still read back only with these two lists
+      if (identity.maxSeats === 1 && isObj(fields)) check(Array.isArray(fields.totals) && Array.isArray(fields.winners), '5', 'stats.recordFields() must return a totals list and a winners list (winners [] for a lost game), or the kit drops the record when it reads it back');
+      if (okObj(port.ui)) await gameEndChecks(port, ctl, info);
       // ui.typeLabel (kit 2.1.2): words for every seat type in this game.
       if (okObj(port.ui) && isFn(port.ui.typeLabel)) {
         for (const t of new Set(ctl.seats.map((x) => x.type))) {

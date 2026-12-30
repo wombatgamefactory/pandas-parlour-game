@@ -65,8 +65,9 @@ await scenario('Pass-and-play: the cover names no card, score or other seat\'s d
 
 await scenario('Every non-standard rules value: How to play, table note, count and end screen agree', async () => {
   const combos = [];
-  for (const def of VARIANTS) for (const value of def.values.filter((x) => x !== def.default)) combos.push({ rules: { [def.name]: value }, label: `${def.name}=${value}`, code: `${def.code}-${value}` });
-  combos.push({ rules: Object.fromEntries(VARIANTS.map((d) => [d.name, d.values.find((x) => x !== d.default)])), label: 'both', code: VARIANTS.map((d) => `${d.code}-${d.values.find((x) => x !== d.default)}`).join('+') });
+  const own = VARIANTS.filter((d) => d.name !== 'PANDA_WALKS'); // the walking panda is another game: the next scenario
+  for (const def of own) for (const value of def.values.filter((x) => x !== def.default)) combos.push({ rules: { [def.name]: value }, label: `${def.name}=${value}`, code: `${def.code}-${value}` });
+  combos.push({ rules: Object.fromEntries(own.map((d) => [d.name, d.values.find((x) => x !== d.default)])), label: 'both', code: own.map((d) => `${d.code}-${d.values.find((x) => x !== d.default)}`).join('+') });
   for (const c of combos) {
     const off = c.rules.PANDA_TRUMPS === 'off';
     const cv = Number(c.rules.CURIO || 2);
@@ -92,11 +93,35 @@ await scenario('Every non-standard rules value: How to play, table note, count a
     // the count under this switch (an all-bot game shows it for a moment before it carries on by itself)
     const p4 = await newPage(1280, 900);
     await begin(p4, { players: 3, types: ['easy', 'easy', 'easy'], rules: c.rules }, 'seed=64&botdelay=40');
-    await p4.waitForSelector('#continue, .end--game', { timeout: 60000 });
-    const countText = await p4.evaluate(() => (document.querySelector('[data-overlay=round] .end__note:not(.reck__left)') || { textContent: '' }).textContent);
+    // read in the same instant it appears: a second look can come after the page has carried on
+    const countText = await p4.waitForFunction(() => { const e = document.querySelector('[data-overlay=round] .end__note:not(.reck__left)'); return e ? e.textContent : null; }, null, { timeout: 60000 }).then((h) => h.jsonValue());
     check(`${c.label}: the round count says a curio is worth ${cv}`, new RegExp(`plus ${cv} points for each curio`).test(countText), countText);
     await p4.close();
   }
+});
+
+await scenario('The walking panda: How to play, table note, count, end screen and record agree', async () => {
+  const rules = { PANDA_WALKS: 'on' };
+  const page = await newPage();
+  await begin(page, { players: 3, types: ['human', 'easy', 'easy'], rules }, 'seed=61&botdelay=0');
+  const flag = await page.textContent('#rules-flag');
+  check('walking: the table note names it', /the walking panda/.test(flag) && /Not the standard game/.test(flag), flag);
+  await page.click('.topbar [data-action=open-rules]');
+  const how = await page.textContent('.dialog .how');
+  check('walking: How to play is its own, with its hand sizes and points', /Look where the panda is standing/.test(how) && /14 cards each at 2 players, 10 at 3, 8 at 4/.test(how) && /3 points each/.test(how) && !/sits out/.test(how));
+  await page.close();
+  const p3 = await newPage();
+  await begin(p3, { players: 3, types: ['easy', 'medium', 'hard'], rules }, 'seed=63&botdelay=0');
+  await finish(p3);
+  check('walking: the end panel names the rules', (await p3.textContent('.end__rules')).includes('Playtest rules were on'));
+  const stored = (await storedGames(p3, STORE))[0];
+  check('walking: the stored rules code is walk-on, 30 tricks', stored.rules_code === 'walk-on' && stored.tricks === 30, `${stored.rules_code} ${stored.tricks}`);
+  await p3.close();
+  const p4 = await newPage(1280, 900);
+  await begin(p4, { players: 3, types: ['easy', 'easy', 'easy'], rules }, 'seed=64&botdelay=40');
+  const countText = await p4.waitForFunction(() => { const e = document.querySelector('[data-overlay=round] .end__note'); return e ? e.textContent : null; }, null, { timeout: 60000 }).then((h) => h.jsonValue());
+  check('walking: the round count says 3 points and 1 point', /3 points for each of the panda's cards of your suit, and 1 point for each other/.test(countText), countText);
+  await p4.close();
 });
 
 await scenario('Stats screen, split by rules code', async () => {

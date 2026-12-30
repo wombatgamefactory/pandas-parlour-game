@@ -58,6 +58,7 @@ export function viewFor(state, seat) {
     stockCount: state.stock.length,
     trump: state.trump,
     trumpCard: state.trumpCard,
+    walk: state.walk ? { jobs: [...state.walk.jobs], pos: state.walk.pos } : null,
     suits: [...state.suits],
     firstWins: [...state.firstWins],
     curios: state.curios.map((c) => [...c]),
@@ -98,7 +99,7 @@ export function legalActionsFromView(view) {
  * whole set. Sorted in engine order. Works on a state too.
  */
 export function seenCards(v) {
-  const seen = new Set(v.counter);
+  const seen = new Set(v.counter.filter((c) => c !== null)); // a place in the walking panda's ring can be empty
   const add = (t) => { for (const p of t.plays) seen.add(p.card); if (t.panda) seen.add(t.panda); };
   for (const t of v.tricks) add(t);
   if (v.trick) add(v.trick);
@@ -210,6 +211,7 @@ export function determinise(view, rng) {
     stock,
     trump: view.trump,
     trumpCard: view.trumpCard,
+    walk: view.walk ? { jobs: [...view.walk.jobs], pos: view.walk.pos } : null,
     suits: [...view.suits],
     firstWins: [...view.firstWins],
     piles,

@@ -13,12 +13,16 @@
 
 import { legalActionsFromView, getValidActions, seenCards, shownVoids } from '../engine/index.js';
 import { baseChoose } from './base-policy.js';
+import { walkChoose } from './walk-policy.js';
+
+/** The walking panda is another game with its own policy. */
+const choose = (ctx) => (ctx.walk ? walkChoose(ctx) : baseChoose(ctx));
 
 /** The context a view gives the policy (see base-policy.js). */
 export function contextFromView(view) {
   return {
     seat: view.seat, hand: view.hand, counter: view.counter, trump: view.trump, suit: view.suits[view.seat],
-    params: view.params, trick: view.trick, seen: view.seen, voids: view.voids,
+    params: view.params, trick: view.trick, walk: view.walk, seen: view.seen, voids: view.voids,
   };
 }
 
@@ -26,7 +30,7 @@ export function contextFromView(view) {
 export function contextFromState(st) {
   const seat = st.toAct;
   return {
-    seat, hand: st.hands[seat], counter: st.counter, trump: st.trump, suit: st.suits[seat], params: st.params, trick: st.trick,
+    seat, hand: st.hands[seat], counter: st.counter, trump: st.trump, suit: st.suits[seat], params: st.params, trick: st.trick, walk: st.walk,
     get seen() { return seenCards(st); },
     get voids() { return shownVoids(st); },
   };
@@ -39,14 +43,14 @@ const actionFor = (legal, card) => legal.find((a) => a.card === card);
 export function chooseMediumFromView(view) {
   const legal = legalActionsFromView(view);
   if (legal.length === 1) return legal[0];
-  return actionFor(legal, baseChoose(contextFromView(view)));
+  return actionFor(legal, choose(contextFromView(view)));
 }
 
 /** The Medium choice for the seat to act in a full state (Hard's rollouts; no view is built). */
 export function mediumActionFromState(st) {
   const legal = getValidActions(st);
   if (legal.length === 1) return legal[0];
-  return actionFor(legal, baseChoose(contextFromState(st)));
+  return actionFor(legal, choose(contextFromState(st)));
 }
 
 export const mediumBot = {

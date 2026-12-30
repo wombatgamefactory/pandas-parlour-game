@@ -3,8 +3,11 @@
 // Round score (R7.1, R7.2): 1 point per card kept (the face-up first winning card included) plus
 // CURIO (2, or 3 under RV2) per curio. Nothing is ever subtracted. Cards on the counter, in the stock or
 // in the back room score for nobody (R7.3).
+// The walking panda (RV3): 3 points for each of his cards of your suit and 1 for each other; nothing else is kept.
 // Game (R8.1, R8.2): the highest total wins; among those tied on it, the most curios over the whole game
 // wins; still tied = a shared win.
+
+import { curioPoints as pointsFor } from './walk.js';
 
 /**
  * The reckoning of a round that has just ended (R7.1, R7.4).
@@ -13,12 +16,12 @@
  *   curios:string[], curioCount:number, curioPoints:number, score:number}[], scores:number[] }}
  */
 export function reckonRound(state) {
-  const { suitCardValue, curioValue } = state.params;
+  const { suitCardValue } = state.params;
   const seats = state.suits.map((suit, s) => {
     const kept = (state.firstWins[s] ? 1 : 0) + state.piles[s].length;
     const curios = [...state.curios[s]];
     const keptPoints = kept * suitCardValue;
-    const curioPoints = curios.length * curioValue;
+    const curioPoints = pointsFor(state.params, suit, curios);
     return { seat: s, suit, firstWin: state.firstWins[s], kept, keptPoints, curios, curioCount: curios.length, curioPoints, score: keptPoints + curioPoints };
   });
   return { seats, scores: seats.map((x) => x.score) };

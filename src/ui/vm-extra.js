@@ -15,7 +15,7 @@ export function displaySort(hand) {
 export function publicState(st) {
   return {
     n: st.n, phase: st.phase, rules: st.rules, rulesCode: st.rulesCode, params: st.params,
-    roundNo: st.roundNo, trickNo: st.trickNo, handSize: st.handSize,
+    walk: st.walk, roundNo: st.roundNo, trickNo: st.trickNo, handSize: st.handSize,
     totals: st.totals, curioTotals: st.curioTotals, tricks: st.tricks, roundLog: st.roundLog, result: st.result,
   };
 }
@@ -25,7 +25,7 @@ export function vmExtra(vm, { ui }) {
   const st = vm.state; // the live state, until it is replaced below
   const hand = vm.hand ? displaySort(vm.hand) : null;
   // The panda's answer to each suit the human could lead (only when it is their lead).
-  const leading = vm.myTurn && st.phase === 'play' && !vm.view.trick;
+  const leading = vm.myTurn && st.phase === 'play' && !vm.view.trick && !st.walk;
   const replies = new Map();
   if (leading) for (const s of SUITS) if (hand.some((c) => cardSuit(c) === s)) replies.set(s, pandaReplyFor(vm.view, s));
   return {

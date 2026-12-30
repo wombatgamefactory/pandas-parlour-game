@@ -20,6 +20,8 @@
 //     (tests/kit/phase-port.mjs, which takes the event names from deal.events) when the game's own deal
 //     end is a modal; a game that is already in phase mode is tested as it is. The controller is also
 //     compared with a plain engine loop (the same bot seeds give the same game).
+// A game with one seat (kit 2.2) has no pass-and-play: those checks are skipped with a printed note, and its other decisions
+// come from support.humanStepNode as usual.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 
 import { game, useGame, GROUP_NAMES } from '../../src/kit/adapter.js';
@@ -41,6 +43,10 @@ const MIN_COUNT = Math.min(...COUNTS);
 const MAX_COUNT = Math.max(...COUNTS);
 const MAIN_COUNT = COUNTS.includes(4) ? 4 : (COUNTS.find((n) => n >= 3) ?? MAX_COUNT); // one human against bots
 const PP_COUNT = MAIN_COUNT; // pass-and-play and the cover tests (three or more seats, so a bot sits among the humans)
+const SOLO = REAL.identity.maxSeats === 1; // kit 2.2
+const FREE = REAL.engine.FREE_PLAY; // kit 2.4: the game says no card is ever blocked or forced, and these tests hold it to that
+/** Medium where the game offers it, else Easy (every game has Easy). */
+const MID_BOT = REAL.bots.botLevels().some((l) => l.id === 'medium' && l.offered !== false) ? 'medium' : 'easy';
 const HUMAN_NAMES = ['North', 'East', 'South', 'West', 'Centre']; // compass words: no game retires them as example names
 const bot = (level) => game().bots.getBot(level);
 
@@ -118,8 +124,11 @@ const isDealEndEvents = (events) => events.some((e) => e.type === game().deal.ev
   const d = game().deal;
   check(`human v bots: the game finishes with every deal in the log (${dealsText(n)})`, ctl.isFinished() && ctl.state.result !== null && dealsOk(n, ctl.state[d.log].length), `${ctl.state[d.log].length}`);
   check('human v bots: one human sees their own hand and never needs a hand-off', shownOk);
-  check('human v bots: illegal cards are refused with a message', stats.refusalMessages > 0 && stats.badAccept === 0, `${stats.refusalMessages}`);
-  check('human v bots: legal actions are accepted', stats.badRefuse === 0 && stats.turns > 10, `${stats.turns} turns`);
+  if (FREE) check('human v bots: engine.FREE_PLAY holds: no card was ever blocked', stats.refusalMessages === 0 && stats.badAccept === 0, `${stats.refusalMessages}`);
+  else if (SOLO && stats.refusalMessages === 0 && stats.badAccept === 0) console.log('  info: one seat: no card was ever blocked in this game, so there was no refusal to check');
+  else check('human v bots: illegal cards are refused with a message', stats.refusalMessages > 0 && stats.badAccept === 0, `${stats.refusalMessages}`);
+  const fewestTurns = SOLO ? 1 : 10; // one seat: only the player's own decisions, and a game may let the player finish it early
+  check('human v bots: legal actions are accepted', stats.badRefuse === 0 && stats.turns > fewestTurns, `${stats.turns} turns`);
   check('human v bots: zero refused bot proposals', ctl.botRefusals === 0);
   check('human v bots: subscribers are notified', changes > 0);
   const seen = changes;
@@ -141,7 +150,8 @@ const isDealEndEvents = (events) => events.some((e) => e.type === game().deal.ev
     const res = c.play(c.legalActions()[0]);
     return c.isBotTurn() && res.ok === false && typeof res.error === 'string' && J(c.state) === before;
   })());
-  check('human v bots: bots are named by level and seat', ctl.names[1] === `${bot('easy').label} bot 2` && ctl.names[0] === 'You');
+  const named = SOLO ? createController({ seats: allBots(1), seed: 1 }).names[0] === `${bot('easy').label} bot 1` : ctl.names[1] === `${bot('easy').label} bot 2`;
+  check('human v bots: bots are named by level and seat', named && ctl.names[0] === 'You');
 }
 
 // ---------- learner option: autoPlayForced false ----------
@@ -172,9 +182,11 @@ const isDealEndEvents = (events) => events.some((e) => e.type === game().deal.ev
   const learner = play(false);
   const normal = play(true);
   check('autoPlayForced false: the games finish and the human is never refused a legal card', learner.finished === 3 && learner.badRefuse === 0);
-  check('autoPlayForced false: a forced card is left for the human to click', learner.forced > 0, `${learner.forced}`);
+  if (FREE) check('autoPlayForced false: engine.FREE_PLAY holds: the human never faced a forced card', learner.forced === 0, `${learner.forced}`);
+  else check('autoPlayForced false: a forced card is left for the human to click', learner.forced > 0, `${learner.forced}`);
   check('autoPlayForced false: no human card is played by the engine', learner.autoHuman === 0, `${learner.autoHuman}`);
-  check('autoPlayForced true (the default): a forced card plays itself, so the human never faces one', normal.forced === 0 && normal.autoHuman > 0, `forced ${normal.forced}, auto ${normal.autoHuman}`);
+  if (FREE) check('autoPlayForced true (the default): engine.FREE_PLAY holds: nothing is forced and nothing plays itself', normal.forced === 0 && normal.autoHuman === 0, `forced ${normal.forced}, auto ${normal.autoHuman}`);
+  else check('autoPlayForced true (the default): a forced card plays itself, so the human never faces one', normal.forced === 0 && normal.autoHuman > 0, `forced ${normal.forced}, auto ${normal.autoHuman}`);
   const def = createController({ seats: seatsWith(MIN_COUNT, [0]), seed: 3 });
   check('autoPlayForced defaults to true; the smallest player count is accepted', def.autoPlayForced === true && def.seats.length === MIN_COUNT && def.state.n === MIN_COUNT);
 }
@@ -214,7 +226,8 @@ function passAndPlay(label, n, seed) {
   check(`${label}: names from the setup are used`, ctl.names[0] === 'North' && ctl.log.some((l) => /North|East|South/.test(l.text)));
   check(`${label}: a refused card is never accepted`, stats.badAccept === 0 && stats.badRefuse === 0);
 }
-passAndPlay('pass-and-play', PP_COUNT, 'pp');
+if (SOLO) console.log('  info: one seat: the pass-and-play, two-human and cover-after-a-deal checks are skipped');
+else passAndPlay('pass-and-play', PP_COUNT, 'pp');
 
 // ---------- two humans and a bot, 8 games: every human decision shows the deciding human's hand (item 10) ----------
 function twoHumansShowRightHand(label) {
@@ -240,7 +253,7 @@ function twoHumansShowRightHand(label) {
   }
   check(`${label}: all 8 games finish and every decision shows the deciding human's hand`, finished === 8 && decisions > 20 && wrongSeatShown === 0 && wrongHand === 0, `${wrongSeatShown} wrong of ${decisions}`);
 }
-twoHumansShowRightHand('two humans + a bot');
+if (!SOLO) twoHumansShowRightHand('two humans + a bot');
 
 // ---------- the cover after a deal end, in whichever deal-end mode the installed port has (GF14, item 12) ----------
 /**
@@ -251,6 +264,7 @@ twoHumansShowRightHand('two humans + a bot');
  * and the case that matters is the human who was on show leading again (the old controller gave no cover).
  */
 function coverAfterDealEnd(label) {
+  if (SOLO) return oneHumanNeverCovered(label);
   const g = game();
   const phase = g.dealEndMode === 'phase';
   const n = PP_COUNT;
@@ -289,7 +303,10 @@ function coverAfterDealEnd(label) {
   check(`${label}: the first human to act after a deal end always gets a cover`, missing === 0 && covers > 0, `${missing} without, ${covers} with`);
   check(`${label}: the human who was on show and leads the next deal gets a cover (case reached)`, gaps >= 3, `${gaps} cases`);
   if (phase) check(`${label}: applying the continue action forgets the shown seat`, forgot === 0, `${forgot}`);
-  // One human: nobody needs hiding from anybody, whatever the shell does at a deal end.
+  return oneHumanNeverCovered(label);
+}
+/** One human: nobody needs hiding from anybody, whatever the shell does at a deal end. */
+function oneHumanNeverCovered(label) {
   const one = createController({ seats: seatsWith(MIN_COUNT, [0]), seed: 'cover-one' });
   one.forgetReveal();
   check(`${label}: with one human the cover is never asked for`, one.needsHandoff() === false && one.shownSeat() === 0);
@@ -489,7 +506,7 @@ function phaseSuite(label, plain) {
   // A. all-bot tables: the bot step plays the continue action; the whole game equals the modal game.
   for (const n of COUNTS) {
     const seed = `ph-${n}`;
-    const types = ['easy', 'medium', 'easy', 'medium', 'easy'];
+    const types = ['easy', MID_BOT, 'easy', MID_BOT, 'easy'];
     const c = createController({ seats: Array.from({ length: n }, (_, s) => ({ type: types[s % types.length] })), seed });
     const steps = []; let rests = 0; let guard = 0;
     while (c.isBotTurn() && guard++ < 10000) {
@@ -515,7 +532,7 @@ function phaseSuite(label, plain) {
   }
 
   // B. humans at the table: the controller rests until the continue action is sent.
-  {
+  if (!SOLO) {
     const c = createController({ seats: seatsWith(PP_COUNT, [0, 1]), seed: 'ph-h' });
     let guard = 0; let atEnd = false;
     while (!c.isFinished() && guard++ < 2000) {
@@ -544,7 +561,7 @@ function phaseSuite(label, plain) {
   // C. one human among bots: finishes, resting once per deal but the last.
   {
     const n = MAIN_COUNT;
-    const c = createController({ seats: seatsWith(n, [0], 'medium'), seed: 'ph-1h' });
+    const c = createController({ seats: seatsWith(n, [0], MID_BOT), seed: 'ph-1h' });
     let rests = 0; let guard = 0; let seesOwn = true;
     while (!c.isFinished() && guard++ < 4000) {
       c.runBots();
@@ -570,8 +587,9 @@ function phaseSuite(label, plain) {
   }
 
   // E. the pass-and-play checks and the cover, in phase mode.
-  passAndPlay(`${label} pass-and-play`, PP_COUNT, 'pp-phase');
-  twoHumansShowRightHand(`${label} two humans + a bot`);
+  if (SOLO) console.log(`  info: ${label}: one seat: the two-human deal-end, pass-and-play and cover checks are skipped`);
+  if (!SOLO) passAndPlay(`${label} pass-and-play`, PP_COUNT, 'pp-phase');
+  if (!SOLO) twoHumansShowRightHand(`${label} two humans + a bot`);
   coverAfterDealEnd(`${label} cover after Continue`);
 }
 
@@ -582,7 +600,7 @@ if (REAL.dealEndMode === 'phase') {
   // which reads the game's own event names from deal.events, so any vocabulary gets the phase-mode checks.
   const plain = new Map();
   for (const n of COUNTS) {
-    const types = ['easy', 'medium', 'easy', 'medium', 'easy'];
+    const types = ['easy', MID_BOT, 'easy', MID_BOT, 'easy'];
     const c = createController({ seats: Array.from({ length: n }, (_, s) => ({ type: types[s % types.length] })), seed: `ph-${n}` });
     c.runBots();
     plain.set(`ph-${n}`, J(c.state));

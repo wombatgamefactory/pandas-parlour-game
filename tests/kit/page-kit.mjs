@@ -7,7 +7,7 @@
 //
 // "Make the human's next move" is humanStep(): a cover is revealed, a deal end is continued (#continue), a decision the
 // game owns is made by support.humanStep(page, stats) (null when there is none), and otherwise the first legal card is
-// played. Everything a game may need to add (its own marks at a lead, a different card) goes in through `opts.beforePlay`.
+// played. A one-seat game (kit 2.2: SOLO) uses ranked() and waitForTurn() below. Everything a game may need to add (its own marks at a lead, a different card) goes in through `opts.beforePlay`.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,6 +50,42 @@ export const plain = (html) => String(html).replace(/<[^>]*>/g, ' ').replace(/&a
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** kit 2.2: a game with one seat. Its setup page keeps the seat's controls in the form but hidden. */
+export const SOLO = G.identity.maxSeats === 1;
+/** For selectOption on a control a one-seat setup page hides. Empty (the usual checks) for every other game. */
+export const FORCE = SOLO ? { force: true } : {};
+
+/** The game-end frame ranks `n` seats; a one-seat game's frame is up and has no ranking list. */
+export async function ranked(page, n) {
+  if (!SOLO) return (await page.locator('.rank').count()) === n;
+  // (only the kit's own list, a child of the frame: a game may well call a card's rank "rank" in its score pad or on its table)
+  return (await page.locator('.end--game').count()) === 1 && (await page.locator('.end--game > ol.ranking').count()) === 0;
+}
+
+/**
+ * Waits for `selector` (a playable card unless told otherwise). A one-seat game may ask for a decision of its own first
+ * (support.humanStep), with no bot to move the game on, so there the decisions are made while waiting.
+ */
+export async function waitForTurn(page, selector = '.hand .card.is-legal', timeout = 30000) {
+  let made = 0; // returned: how many of the game's own decisions it took to get there
+  if (SOLO && typeof support.humanStep === 'function') {
+    const deadline = Date.now() + timeout;
+    const stats = { plays: 0, covers: 0, summaries: 0, gameSteps: 0 };
+    while (Date.now() < deadline && !(await page.locator(selector).count())) {
+      if (await support.humanStep(page, stats)) made++; else await sleep(30);
+    }
+  }
+  await page.waitForSelector(selector, { timeout });
+  return made;
+}
+
+/**
+ * How many cards with this id the hand holds, and a wait for there to be fewer than `had`: the sign that a card was played.
+ * (The size of the hand is not: a game may refill it at once, as one whose hand is the open ends of its columns does.)
+ */
+export const copiesOf = (page, id) => page.evaluate((i) => [...document.querySelectorAll('.hand .card')].filter((e) => e.dataset.card === i).length, id);
+export const cardGone = (page, id, had, timeout = 8000) => page.waitForFunction(([i, n]) => [...document.querySelectorAll('.hand .card')].filter((e) => e.dataset.card === i).length < n, [id, had], { timeout }).then(() => true, () => false);
+
 /** A new, empty folder under the system temp folder (a fixed name would collide with the last run on Windows). */
 export const tmpFolder = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 
@@ -84,6 +120,22 @@ export function makeDuelSiteCopy(root) {
  */
 export function makeStartParamsSiteCopy(root) {
   return siteCopyWith(root, 'kit-startparams-site-', 'startparams-site-port.js', 'port-startparams-base.js');
+}
+
+/**
+ * kit 2.2: a copy of the repo whose port is narrowed to one seat by tests/kit/solo-port.mjs (fixtures/solo-site-port.js), so the
+ * kit's tests are run on a solo game that can be lost. The demo's engine only. Returns the folder.
+ */
+export function makeSoloSiteCopy(root) {
+  return siteCopyWith(root, 'kit-solo-site-', 'solo-site-port.js', 'port-solo-base.js');
+}
+
+/**
+ * kit 2.2: a copy of the repo whose bots take two free actions before each decision (tests/kit/free-port.mjs), so the page is
+ * asked the same question, by its stamp, three times running. Returns the folder.
+ */
+export function makeFreeSiteCopy(root) {
+  return siteCopyWith(root, 'kit-free-site-', 'free-site-port.js');
 }
 
 function siteCopyWith(root, prefix, fixture, inner = 'port-real.js') {
@@ -133,7 +185,7 @@ export function pageKit({ browser, base, problems = [], shots = null, label = ''
     const page = await newPage();
     await page.goto(`${base}?${q}`);
     await page.waitForSelector('#setup-form');
-    const levels = await page.$$eval('select[name=type1] option:not([disabled])', (o) => o.map((x) => x.value).filter((v) => v !== 'human'));
+    const levels = await page.$$eval(`select[name=type${SOLO ? 0 : 1}] option:not([disabled])`, (o) => o.map((x) => x.value).filter((v) => v !== 'human'));
     await page.close();
     return levels;
   }
@@ -151,14 +203,14 @@ export function pageKit({ browser, base, problems = [], shots = null, label = ''
     await page.waitForSelector('#setup-form');
     await page.check(`input[name=players][value="${players}"]`);
     for (let i = 0; i < players; i++) {
-      await page.selectOption(`select[name=type${i}]`, types[i] || (i === 0 ? 'human' : 'easy'));
-      if (names[i]) await page.fill(`input[name=name${i}]`, names[i]);
+      await page.selectOption(`select[name=type${i}]`, types[i] || (i === 0 ? 'human' : 'easy'), FORCE);
+      if (names[i] && !SOLO) await page.fill(`input[name=name${i}]`, names[i]);
     }
     if (Object.keys(rules).length) {
       await page.evaluate(() => { const p = document.getElementById('rules-panel'); if (p) p.open = true; });
       for (const [k, v] of Object.entries(rules)) await page.selectOption(`select[name="rule-${k}"]`, String(v));
     }
-    if (forced) await page.check('#autoPlayForced');
+    if (forced && (await page.locator('#autoPlayForced').count())) await page.check('#autoPlayForced');
     if (start) await page.click('#start');
   }
 

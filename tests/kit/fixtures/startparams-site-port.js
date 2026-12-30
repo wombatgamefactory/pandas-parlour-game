@@ -1,5 +1,5 @@
 // port.js (SCRATCH COPY ONLY) - the game's real port (port-startparams-base.js) with one setup parameter added by analytics.startParams, as a game
-// such as Ahab and the Whale has it (kit 2.1.2): a name in analytics.params that rides on every event of a game. Written by tests/kit/page-kit.mjs
+// such as one with modes has it (kit 2.1.2): a name in analytics.params that rides on every event of a game. Written by tests/kit/page-kit.mjs
 // makeStartParamsSiteCopy and read by tests/kit/startparams.mjs. Nothing else of the port changes.
 import * as real from './port-startparams-base.js';
 

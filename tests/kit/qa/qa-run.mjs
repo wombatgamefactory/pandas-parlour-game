@@ -12,6 +12,9 @@
 // 3. Prints PASS/FAIL per check, writes screenshots to <temp>/<slug>-qa/shots/ and a JSON summary beside them. Exit 1 on a
 //    failure. The game's own scenarios are in the game's own file (support.GAME_BROWSER_SUITES.qa), run when this has finished.
 //
+// A game with one seat (kit 2.2): pass-and-play and bot pacing are skipped with a note, each bot level plays the one seat
+// itself in the all-bot games, and the end frame is checked for having no ranking.
+//
 // Needs Playwright (not a dependency of this repo; see tests/kit/browser-lib.mjs).
 // Run: node tests/kit/qa/qa-run.mjs [--only=<scenario substring>] [--widths=390,1440] [--kit-only]   (QA_TAG=<tag> keeps two runs apart)
 
@@ -22,7 +25,7 @@ import { createQa, OBSERVER, playBrowserGame } from './qa-lib.mjs';
 import { runGameSuites } from '../browser-lib.mjs';
 import * as support from '../../game-support.mjs';
 import { dealsOk, dealsText, minDeals } from '../deals.mjs';
-import { G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, plain, rulesWordsFor } from '../page-kit.mjs';
+import { G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, plain, rulesWordsFor, SOLO, ranked, waitForTurn, copiesOf } from '../page-kit.mjs';
 
 const TESTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STORED = support.STORED_NAMES;
@@ -152,18 +155,19 @@ await scenario('Responsive landing at every width, every seat, rules panel open'
 });
 
 await scenario('Human v bots to the end (every level, the player counts)', async () => {
-  const plan = { easy: COUNTS, medium: [...new Set([MIN_N, MAIN_N])], hard: COUNTS };
+  const plan = SOLO ? { easy: COUNTS } : { easy: COUNTS, medium: [...new Set([MIN_N, MAIN_N])], hard: COUNTS };
+  if (SOLO) note('one seat: a human game has no bot in it, so one human game here; every level plays the seat in "All-bot games"');
   for (const [level, counts] of Object.entries(plan)) {
     if (!levelsAll.includes(level)) continue;
     for (const n of counts) {
       const page = await newPage(1280, 900);
       await begin(page, { players: n, types: types(n, 'human', level), names: ['Harbour'] }, `seed=${n}&botdelay=0`);
-      await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
+      await waitForTurn(page);
       if (level === 'hard') {
         await page.evaluate(() => { window.__gap = 0; let last = performance.now(); setInterval(() => { const t = performance.now(); window.__gap = Math.max(window.__gap, t - last - 50); last = t; }, 50); });
       }
       const s = await playHuman(page);
-      check(`${level} ${n}p: the game ends with a ranking of ${n}`, (await page.locator('.end--game').count()) === 1 && (await page.locator('.rank').count()) === n, JSON.stringify(s));
+      check(`${level} ${n}p: the game ends with a ranking of ${n}`, (await page.locator('.end--game').count()) === 1 && await ranked(page, n), JSON.stringify(s));
       if (level === 'hard') {
         const gap = await page.evaluate(() => window.__gap);
         check(`hard ${n}p: the page never froze (longest main-thread gap under 250 ms)`, gap < 250, `${gap.toFixed(0)} ms`);
@@ -179,11 +183,13 @@ await scenario('Human v bots to the end (every level, the player counts)', async
 
 await scenario('All-bot games at every seat count', async () => {
   const mixes = (n) => Array.from({ length: n }, (_, i) => ['easy', 'medium', 'hard', 'easy', 'medium'][i % 5]).map((l) => (levelsAll.includes(l) ? l : 'easy'));
-  for (const n of COUNTS) {
+  // one seat: every level offered plays it in turn
+  const tables = SOLO ? levelsAll.map((l) => [MIN_N, [l]]) : COUNTS.map((n) => [n, mixes(n)]);
+  for (const [n, mix] of tables) {
     const page = await newPage();
-    await begin(page, { players: n, types: mixes(n) }, `seed=${n + 20}&botdelay=0`);
+    await begin(page, { players: n, types: mix }, `seed=${n + 20}&botdelay=0`);
     await finish(page);
-    check(`${n} bots: finishes by itself with a ranking`, (await page.locator('.rank').count()) === n);
+    check(`${n} bots: finishes by itself with a ranking`, await ranked(page, n));
     check(`${n} bots: no hand is shown`, (await page.locator('.hand .card').count()) === 0);
     const stored = (await storedGames(page, STORED.storeKey))[0];
     check(`${n} bots: recorded with ${dealsText(n)} ${WORD}s and no human seat`, dealsOk(n, stored[G.stats.keys.deals]) && stored.seats.every((s) => s.type === 'bot'), JSON.stringify(stored.seats));
@@ -193,6 +199,7 @@ await scenario('All-bot games at every seat count', async () => {
 });
 
 await scenario('Pass-and-play', async () => {
+  if (SOLO) { note('one seat: nobody to pass the device to, so the pass-and-play checks are skipped'); return; }
   // [players, humans, width]: two humans at the fewest seats, two at the middle count on a phone, three at the most seats, and every seat human at the
   // middle count on a phone (touch: two taps a card)
   const plan = [[MIN_N, Math.min(2, MIN_N), 1280], [MID_N, Math.min(2, MID_N), 390], [MAX_N, Math.min(3, MAX_N), 1280], [MID_N, MID_N, 390]];
@@ -289,7 +296,7 @@ await scenario('Stats screen and exports', async () => {
   await open(phone);
   await phone.click('.landing [data-action=open-stats]');
   await phone.waitForSelector('.dialog .st');
-  check('390px: the stats dialog has no sideways scroll and its tables sit in scroll boxes', (await overflow(phone)) <= 0 && (await phone.locator('.st__scroll .st__table').count()) >= 4);
+  check('390px: the stats dialog has no sideways scroll and its tables sit in scroll boxes', (await overflow(phone)) <= 0 && (await phone.locator('.st__scroll .st__table').count()) >= (SOLO ? 0 : 3) + (VARIANTS.length ? 1 : 0));
   check('390px: the dialog buttons are tall enough to tap', await phone.$$eval('.dialog__buttons .btn', (bs) => bs.every((b) => b.getBoundingClientRect().height >= 34)));
   await shot(phone, 'stats-390');
   await phone.close();
@@ -307,14 +314,15 @@ await scenario('Bug reporter', async () => {
   await page.keyboard.press('Escape');
   await configure(page, { players: MID_N });
   await page.click('#start');
-  await page.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(page);
   await playHuman(page, 20000, (s) => s.plays >= 3);
   await page.keyboard.press('Control+Shift+B');
   await page.waitForSelector('#bug-form');
   await shot(page, 'bug-modal');
   const [dl1] = await Promise.all([page.waitForEvent('download'), page.click('#bug-form button[type=submit]')]);
   const rep = JSON.parse(fs.readFileSync(await dl1.path(), 'utf8'));
-  check('mid-game: the report holds the state and the action log', rep.game && rep.game.kind === 'game' && rep.actionLog.length >= 3);
+  const held = G.bugReport.seatView ? rep.gameMode === 'seat-view' && rep.controller.seed === null : rep.game && rep.game.kind === 'game'; // kit 2.2
+  check('mid-game: the report holds the state and the action log', rep.game && held && rep.actionLog.length >= 3);
   // the report carries the user agent, the page address and the player's typed text, which is where a stray address or path would come from
   const leak = /@|[A-Za-z]:\x5c|\/Users\//; // an address, a drive-letter path (\x5c is a backslash) or a home-folder path
   const body = JSON.stringify(rep).replace(/info@wombatgamefactory\.com/g, '');
@@ -330,7 +338,7 @@ await scenario('Bug reporter', async () => {
   for (const w of WIDTHS) {
     const p = await newPage(w, 900, w < 700 ? { hasTouch: true, isMobile: true } : {});
     await begin(p, { players: MAIN_N });
-    await p.waitForSelector('.hand .card.is-legal');
+    await waitForTurn(p);
     await p.evaluate(() => document.querySelector('.hand').scrollIntoView({ block: 'center' }));
     const overlap = await p.evaluate(() => {
       const b = document.getElementById('bug-button').getBoundingClientRect();
@@ -361,7 +369,7 @@ await scenario('Responsive sweep: three player counts at every width', async () 
     for (const n of counts) {
       const page = await newPage(w, 844, w < 700 ? { hasTouch: true, isMobile: true } : {});
       await begin(page, { players: n, types: types(n, 'human', 'easy').map((t, i) => (i === 1 && levelsAll.includes('medium') ? 'medium' : t)) }, 'seed=9&botdelay=0');
-      await page.waitForSelector('.hand .card.is-legal');
+      await waitForTurn(page);
       const first = await page.$$eval('.hand .card', (cs) => cs.map((c) => c.getBoundingClientRect().width));
       check(`${w}px ${n}p: first screen fits and hand cards are at least 36 px wide`, (await overflow(page)) <= 0 && Math.min(...first) >= 36, `min ${Math.min(...first).toFixed(0)}`);
       if (n === MAIN_N) await shot(page, `start-${n}p-${w}`);
@@ -383,12 +391,12 @@ await scenario('Responsive sweep: three player counts at every width', async () 
 await scenario('Reduced motion', async () => {
   const dflt = await newPage();
   await begin(dflt, { players: MID_N }, 'seed=11&botdelay=800');
-  await dflt.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(dflt);
   check('by default cards transition', parseFloat(await dflt.$eval('.hand .card', (e) => getComputedStyle(e).transitionDuration)) > 0);
   await dflt.close();
   const rm = await newPage(1280, 900, { reducedMotion: 'reduce' });
   await begin(rm, { players: MID_N }, 'seed=11&botdelay=800');
-  await rm.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(rm);
   check('with reduced motion the transitions and animations are off', parseFloat(await rm.$eval('.hand .card', (e) => getComputedStyle(e).transitionDuration)) === 0 && (await rm.$eval('.hand .card', (e) => getComputedStyle(e).animationName)) === 'none');
   await rm.close();
 });
@@ -396,7 +404,7 @@ await scenario('Reduced motion', async () => {
 await scenario('Keyboard play', async () => {
   const page = await newPage();
   await begin(page, { players: MID_N, auto: false });
-  await page.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(page);
   await page.focus('.hand .card.is-legal');
   await page.keyboard.press('Home');
   const first = await page.evaluate(() => document.activeElement.dataset.card);
@@ -410,10 +418,11 @@ await scenario('Keyboard play', async () => {
     check('Enter on a dimmed card explains why it cannot be played', (await page.textContent('#note')).length > 10);
   } else check('Enter on a dimmed card explains why it cannot be played (no dimmed card this deal)', true);
   await page.focus('.hand .card.is-legal');
-  const before = await page.locator('.hand .card').count();
+  const id = await page.evaluate(() => document.activeElement.dataset.card);
+  const had = await copiesOf(page, id);
   await page.keyboard.press('Enter');
-  await page.waitForFunction((b) => document.querySelectorAll('.hand .card').length < b || document.querySelector('.cover, #continue, .end--game'), before, { timeout: 10000 }).catch(() => {});
-  check('Enter on a legal card plays it', (await page.locator('.hand .card').count()) < before || (await page.locator('#continue, .end--game').count()) > 0);
+  const gone = await page.waitForFunction(([i, b]) => [...document.querySelectorAll('.hand .card')].filter((e) => e.dataset.card === i).length < b || document.querySelector('.cover, #continue, .end--game'), [id, had], { timeout: 10000 }).then(() => true, () => false);
+  check('Enter on a legal card plays it', gone, id);
   await page.click('[data-action=open-rules]');
   await page.keyboard.press('Tab');
   check('a dialog keeps focus inside it', await page.evaluate(() => !!document.activeElement.closest('.dialog')));
@@ -424,7 +433,7 @@ await scenario('Keyboard play', async () => {
 await scenario('Leaving a game, reload, Back, changing the setup, Play again, speed', async () => {
   const page = await newPage();
   await begin(page, { players: MID_N }, 'seed=71&botdelay=0');
-  await page.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(page);
   await playHuman(page, 20000, (s) => s.plays >= 3);
   page.once('dialog', (d) => d.dismiss());
   await page.click('[data-action=quit]');
@@ -441,20 +450,24 @@ await scenario('Leaving a game, reload, Back, changing the setup, Play again, sp
   const other = MID_N === MIN_N ? MAX_N : MIN_N;
   await page.check(`input[name=players][value="${other}"]`);
   await page.click('#start');
-  await page.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(page);
   check(`changed to ${other} players: a new game with ${support.handSize(other)} cards each`, (await page.locator('.hand .card').count()) === support.handSize(other));
   // the speed control cycles
   const sp = page.locator('[data-action=speed]');
   const labels = [await sp.textContent()];
   for (let i = 0; i < 3; i++) { await sp.click(); labels.push(await sp.textContent()); }
   check('the speed button cycles Normal, Fast, Instant and back', JSON.stringify(labels.map((x) => x.replace('Speed: ', ''))) === JSON.stringify(['Normal', 'Fast', 'Instant', 'Normal']), labels.join('|'));
-  // reload mid-game
+  // reload mid-game. A one-seat setup page has no seat avatar to load ahead of the game, so there the images are waited for:
+  // leaving the page while one is on its way would be logged as a failed request
+  const loaded = () => (SOLO ? page.waitForFunction(() => [...document.images].every((i) => i.complete)) : null);
+  await loaded();
   await page.reload();
   await page.waitForSelector('#setup-form');
   check('a reload mid-game returns to the setup page without an error (the game is not resumed)', (await page.locator('.hand').count()) === 0);
   // Back
   await page.click('#start');
-  await page.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(page);
+  await loaded();
   await page.goBack().catch(() => {});
   await page.waitForTimeout(300);
   note(`Back in the middle of a game goes to ${page.url() === 'about:blank' ? 'a blank page (it leaves the game, which is lost)' : page.url()}`);
@@ -490,7 +503,7 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
   for (const w of [390, 600, 800, 1024, 1440]) {
     const hp = await newPage(w, 900, w < 700 ? { hasTouch: true, isMobile: true } : {});
     await begin(hp, { players: MAX_N }, 'seed=2&botdelay=0');
-    await hp.waitForSelector('.hand .card.is-legal');
+    await waitForTurn(hp);
     const hover = async (label) => {
       await hp.mouse.move(2, 2);
       await hp.waitForFunction(() => [...document.images].every((i) => i.complete), null, { timeout: 8000 }).catch(() => {});
@@ -516,7 +529,10 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
     await hover('leading');
     const hs = newStats();
     while (hs.plays < 4) await humanStep(hp, hs);
-    for (let i = 0; i < 400 && !(await hp.locator('.hand .card.is-legal').count()); i++) await hp.waitForTimeout(25);
+    // (a one-seat game may ask for a decision of its own first: support.humanStep makes it)
+    for (let i = 0; i < 400 && !(await hp.locator('.hand .card.is-legal').count()); i++) {
+      if (!(SOLO && typeof support.humanStep === 'function' && await support.humanStep(hp, hs))) await hp.waitForTimeout(25);
+    }
     await hover('following');
     await hp.close();
   }
@@ -529,17 +545,18 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
   const botReplies = Math.min(2, MAIN_N - 1);
   if (botReplies < 2) note(`bot pacing: ${MAIN_N} seats leave one bot, so the page must show ${1 + botReplies} separate redraws over ${250 * botReplies} ms (3 over 500 ms with three or more seats)`);
   await begin(page, { players: MAIN_N, types: Array.from({ length: MAIN_N }, (_, i) => (i === humanAt ? 'human' : 'easy')) }, 'seed=12&botdelay=250');
-  await page.waitForSelector('.hand .card', { timeout: 20000 });
-  await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
+  if (!SOLO) await page.waitForSelector('.hand .card', { timeout: 20000 });
+  await waitForTurn(page);
   await page.evaluate(() => { window.__t = []; const t0 = performance.now(); new MutationObserver(() => window.__t.push(Math.round(performance.now() - t0))).observe(document.getElementById('app'), { childList: true, subtree: true }); });
   await tryClick(page.locator('.hand .card.is-legal').first());
   if (page.__touch) await tryClick(page.locator('.hand .card.is-selected'), { timeout: 1500 });
   await page.waitForFunction(() => !document.querySelector('.hand .card.is-legal'), null, { timeout: 5000 }).catch(() => {});
-  await page.waitForSelector('.hand .card.is-legal, #continue, .overlay', { timeout: 30000 });
+  await waitForTurn(page, '.hand .card.is-legal, #continue, .overlay');
   const times = await page.evaluate(() => window.__t);
   const bursts = times.reduce((n, t, i) => n + (i === 0 || t - times[i - 1] > 80 ? 1 : 0), 0);
-  check('bot turns are visibly paced: their replies came as separate redraws spread over time (not all at once)', bursts >= 1 + botReplies && times[times.length - 1] >= 250 * botReplies, `${bursts} bursts, last redraw at ${times[times.length - 1]} ms`);
-  await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
+  if (SOLO) note('one seat: no bot replies to a human, so the bot-pacing check is skipped');
+  else check('bot turns are visibly paced: their replies came as separate redraws spread over time (not all at once)', bursts >= 1 + botReplies && times[times.length - 1] >= 250 * botReplies, `${bursts} bursts, last redraw at ${times[times.length - 1]} ms`);
+  await waitForTurn(page);
   const blockedTitles = await page.$$eval('.hand .card.is-blocked', (cs) => cs.map((c) => c.title));
   check('your turn: every dimmed card has a reason in its tooltip', blockedTitles.every((t) => t.length > 10), JSON.stringify(blockedTitles.slice(0, 2)));
   const disabledNoTitle = await page.$$eval('button:disabled, [aria-disabled=true]', (els) => els.filter((e) => !(e.title || e.getAttribute('aria-label'))).length);
@@ -553,7 +570,7 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
   const blockedPage = await newPage(1280, 900, {}, () => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }); });
   await begin(blockedPage, { players: MIN_N, types: types(MIN_N, 'easy') }, 'seed=5&botdelay=0');
   await finish(blockedPage);
-  check('with localStorage blocked a game still plays to the end and shows its ranking', (await blockedPage.locator('.rank').count()) === MIN_N);
+  check('with localStorage blocked a game still plays to the end and shows its ranking', await ranked(blockedPage, MIN_N));
   await blockedPage.click('.end [data-action=open-stats]');
   await blockedPage.waitForSelector('.dialog .st');
   check('with localStorage blocked the stats screen shows the empty state, not an error', /No games recorded yet/.test(await blockedPage.textContent('.dialog .st')));
@@ -563,7 +580,7 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
 await scenario('Accessibility basics: names and contrast', async () => {
   const page = await newPage(1280, 900);
   await begin(page, { players: MAIN_N }, 'seed=2&botdelay=0');
-  await page.waitForSelector('.hand .card.is-legal');
+  await waitForTurn(page);
   const lacking = await page.evaluate(() => {
     const name = (e) => (e.getAttribute('aria-label') || '').trim() || (e.getAttribute('aria-labelledby') ? (document.getElementById(e.getAttribute('aria-labelledby')) || {}).textContent : '') || (e.labels && e.labels[0] ? e.labels[0].textContent : '') || e.textContent.trim() || e.getAttribute('title') || (e.querySelector('img[alt]:not([alt=""])') || { alt: '' }).alt || '';
     return [...document.querySelectorAll('button, a[href], input, select, textarea, [role=button]')].filter((e) => !e.hidden && e.getClientRects().length && !name(e).trim()).map((e) => `${e.tagName}.${e.className}`);

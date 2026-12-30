@@ -5,6 +5,10 @@
 // and every kit test that counts deals then accepts any count in that range (kit 2.1). Without dealsRange the range is
 // [dealsPerGame(n), dealsPerGame(n)], so every check is exactly the equality it was before.
 //
+// A switch may change the length of a game: smoke.mjs, which plays every switch, passes the whole rules object as a second
+// argument to dealsPerGame and dealsRange (kit 2.2.1). Every other suite plays the standard rules and passes none, so a game
+// must read a missing `rules` as the standard ones.
+//
 //   dealsRange(n)    [min, max]
 //   minDeals(n)      the fewest deals a whole game at n players may hold (the lower bounds of the browser suites)
 //   dealsOk(n, k)    k is an integer within the range
@@ -13,19 +17,19 @@
 
 import * as support from '../game-support.mjs';
 
-/** The range of deals of a whole game at `n` players, read from a support-like object (the game's by default). */
-export function rangeOf(s, n) {
+/** The range of deals of a whole game at `n` players, read from a support-like object; `rules` as in the header. */
+export function rangeOf(s, n, rules) {
   if (typeof s.dealsRange === 'function') {
-    const r = s.dealsRange(n);
+    const r = s.dealsRange(n, rules);
     return [r[0], r[1]];
   }
-  const d = s.dealsPerGame(n);
+  const d = s.dealsPerGame(n, rules);
   return [d, d];
 }
 
-export const dealsRange = (n) => rangeOf(support, n);
+export const dealsRange = (n, rules) => rangeOf(support, n, rules);
 export const minDeals = (n) => dealsRange(n)[0];
-export const dealsOk = (n, k) => Number.isInteger(k) && k >= dealsRange(n)[0] && k <= dealsRange(n)[1];
+export const dealsOk = (n, k, rules) => Number.isInteger(k) && k >= dealsRange(n, rules)[0] && k <= dealsRange(n, rules)[1];
 export function dealsText(n) {
   const [a, b] = dealsRange(n);
   return a === b ? `${a}` : `${a} to ${b}`;

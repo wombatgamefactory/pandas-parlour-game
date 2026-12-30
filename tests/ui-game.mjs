@@ -206,7 +206,7 @@ function diffKeys(a, b) {
     const text = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     check('How to play: 48 cards numbered 1 to 12, hands 14 / 12 / 10, a curio is 2 points, the panda trumps, nothing said of the retired deck or the box', /48 cards in four suits, numbered 1 to 12/.test(std) && /14 cards at 2 players, 12 at 3, 10 at 4/.test(std) && /worth 2 points/.test(std) && /his highest trump/.test(std) && !/Playtest rules are on/.test(std) && !/\(standard rules\)/.test(std) && !OLD_WORDS.test(text(std)) && !/11s/.test(text(std))); 
 
-    check('How to play: only two Playtest switches exist, both follow in the text (no deck switch)', VARIANTS.length === 2 && VARIANTS.every((v) => v.name !== OLD_SWITCH) && !/Deck/.test(rulesPanelHtml(defaultSetup())));
+    check('How to play: only three Playtest switches exist (no deck switch)', VARIANTS.length === 3 && VARIANTS.every((v) => v.name !== OLD_SWITCH) && !/Deck/.test(rulesPanelHtml(defaultSetup())));
     const off = howToPlayHtml({ PANDA_TRUMPS: 'off' });
     check('How to play follows PANDA_TRUMPS: off leaves out his trump and says he never plays one', !/his highest trump/.test(off) && /he never plays a trump/.test(off) && /Playtest rules are on/.test(off));
     const c3 = howToPlayHtml({ CURIO: '3' });

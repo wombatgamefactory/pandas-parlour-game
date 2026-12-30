@@ -10,7 +10,8 @@
 //   * have `toAct` an integer seat in range at every step (item 7), so a null or NaN seat cannot spin;
 //   * give legalActionsFromView(view) = getValidActions(state) at every decision;
 //   * keep every card in exactly one place after every action (support.conservation);
-//   * deal every seat support.handSize(n) cards at the first card decision of each deal;
+//   * deal every seat support.handSize(n, rules, state) cards at the first card decision of each deal (rules: the whole rules
+//     object of that game, state: the state at that decision; a game whose switches never change the deal ignores both);
 //   * hold a card for the player to act, in the engine's CARD_PHASES;
 //   * show no seat a card it must not see (support.hiddenCards) in the first 30 games, at every step
 //     (item 8); the deal log is left out of that scan, because earlier deals' public tricks name cards
@@ -48,10 +49,11 @@ const easy = bots.getBot('easy');
 
 /** Plays a game with Easy bots through the engine; returns counters. */
 function playOut(players, rules, seed, { everyStep = false, keepEvents = false } = {}) {
-  const r = { refusals: 0, actions: 0, roundTripBad: 0, viewBad: 0, consBad: 0, consProblem: '', emptyToAct: 0, toActBad: 0, leakBad: 0, leakProblem: '', dealBad: 0, dealProblem: '', invBad: 0, invProblem: '', over: false, events: [] };
+  const r = { freeBad: 0, refusals: 0, actions: 0, roundTripBad: 0, viewBad: 0, consBad: 0, consProblem: '', emptyToAct: 0, toActBad: 0, leakBad: 0, leakProblem: '', dealBad: 0, dealProblem: '', invBad: 0, invProblem: '', over: false, events: [] };
   const started = engine.startGame({ seed, players, rules });
   let state = started.state;
   if (keepEvents) r.events.push(...started.events);
+  const fullRules = engine.resolveVariants(rules || {}); // what the support file's counts may depend on (kit 2.2.1)
   const rngs = Array.from({ length: players }, (_, s) => makeRng(deriveSeed(seed, 'bot', s)));
   const checkCons = () => {
     const c = support.conservation(state);
@@ -73,9 +75,10 @@ function playOut(players, rules, seed, { everyStep = false, keepEvents = false }
     const cardPhase = CARD_PHASES.includes(state.phase);
     const view = engine.viewFor(state, seat);
     if (cardPhase && view.hand.length === 0) r.emptyToAct++;
+    if (engine.FREE_PLAY && cardPhase && (view.hand.some((c) => engine.getPlayBlockReason(state, seat, c) !== null) || engine.getValidActions(state).length < 2)) r.freeBad++;
     if (cardPhase && !dealsChecked.has(state[deal.counter])) {
       dealsChecked.add(state[deal.counter]);
-      const want = support.handSize(players);
+      const want = support.handSize(players, fullRules, state);
       for (let s = 0; s < players; s++) {
         const k = engine.viewFor(state, s).hand.length;
         if (k !== want) { r.dealBad++; r.dealProblem = r.dealProblem || `seat ${s} holds ${k} cards at the start of deal ${state[deal.counter]}, expected ${want}`; }
@@ -104,18 +107,18 @@ function playOut(players, rules, seed, { everyStep = false, keepEvents = false }
       state = copy; // continue on the round-tripped copy
     }
   }
-  r.over = state.phase === 'over' && state.result !== null && dealsOk(players, state[deal.log].length);
+  r.over = state.phase === 'over' && state.result !== null && dealsOk(players, state[deal.log].length, fullRules);
   r.state = state;
   return r;
 }
 
 /** `games` games under `rules`; `playersFor(i)` gives game i's player count. */
 function run(label, playersFor, rules, games = GAMES) {
-  const t = { refusals: 0, unfinished: 0, rt: 0, view: 0, cons: 0, consProblem: '', actions: 0, empty: 0, toAct: 0, leak: 0, leakProblem: '', deal: 0, dealProblem: '', inv: 0, invProblem: '' };
+  const t = { refusals: 0, unfinished: 0, rt: 0, view: 0, cons: 0, consProblem: '', actions: 0, empty: 0, toAct: 0, leak: 0, leakProblem: '', deal: 0, dealProblem: '', inv: 0, invProblem: '', free: 0 };
   for (let i = 0; i < games; i++) {
     const r = playOut(playersFor(i), rules, deriveSeed('smoke', label, i), { everyStep: i < Math.max(ROUND_TRIP_EVERY_STEP_GAMES, VIEW_LEAK_EVERY_STEP_GAMES) });
     t.refusals += r.refusals; t.rt += r.roundTripBad; t.view += r.viewBad; t.cons += r.consBad; t.actions += r.actions; t.empty += r.emptyToAct;
-    t.toAct += r.toActBad; t.leak += r.leakBad; t.deal += r.dealBad; t.inv += r.invBad;
+    t.toAct += r.toActBad; t.leak += r.leakBad; t.deal += r.dealBad; t.inv += r.invBad; t.free += r.freeBad;
     t.consProblem = t.consProblem || r.consProblem; t.leakProblem = t.leakProblem || r.leakProblem;
     t.dealProblem = t.dealProblem || r.dealProblem; t.invProblem = t.invProblem || r.invProblem;
     if (!r.over) t.unfinished++;
@@ -125,6 +128,7 @@ function run(label, playersFor, rules, games = GAMES) {
   check(`${label}: toAct is a seat in range at every step`, t.toAct === 0, `${t.toAct}`);
   check(`${label}: legalActionsFromView = getValidActions at every decision`, t.view === 0, `${t.view}`);
   check(`${label}: card conservation after every action`, t.cons === 0, `${t.cons}: ${t.consProblem}`);
+  if (engine.FREE_PLAY) check(`${label}: engine.FREE_PLAY holds: every card in hand may be played, and there is a second choice`, t.free === 0, `${t.free}`);
   check(`${label}: every seat is dealt handSize(n) cards`, t.deal === 0, `${t.deal}: ${t.dealProblem}`);
   check(`${label}: the player to act always holds a card`, t.empty === 0, `${t.empty}`);
   check(`${label}: no view shows a hidden card (first ${VIEW_LEAK_EVERY_STEP_GAMES} games, every step)`, t.leak === 0, `${t.leak}: ${t.leakProblem}`);

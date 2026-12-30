@@ -10,9 +10,9 @@ export const GAME_TAGLINE = 'Your first win decides what you score.';
 /** Where the finished game is published (trailing slash). */
 export const PUBLISH_URL = 'https://www.wombatgamefactory.com/pandas-parlour-game/';
 /** The rule book the landing page and the How to play dialog link to (a file under rules/). */
-export const RULEBOOK_URL = 'rules/pandas-parlour-rule-book-v7.pdf';
+export const RULEBOOK_URL = 'rules/pandas-parlour-rule-book-v8.pdf';
 /** Footer line under the setup form. */
-export const FOOTER_VERSION = 'Prototype';
+export const FOOTER_VERSION = '© 2026 Dean Morris. All rights reserved. · Prototype';
 
 /** The public contact address for bug reports (never a personal address). */
 export const CONTACT_EMAIL = 'info@wombatgamefactory.com';

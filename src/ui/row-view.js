@@ -2,8 +2,9 @@
 // with his suit and score, the players' kept cards, and the count at the end of a round. components.js calls these when
 // `board.row` is set. Pure string functions, like the rest of components.js; every score comes from the engine's rowScores.
 
-import { SUIT_NAMES, CONSTANTS, cardName, cardPoints, rowScores } from '../engine/index.js';
-import { esc, cardImg, badgeImg, trumpCardImg, pileImg } from './assets.js';
+import { SUIT_NAMES, CONSTANTS, cardName, cardPoints, rowScores, describeEvent } from '../engine/index.js';
+import { esc, cardImg, badgeImg, trumpCardImg, pileImg, cardBackImg } from './assets.js';
+import { turnPrompt, waitingText, winnerBanner, stepText } from './text.js';
 
 const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 /** 5 -> '+5', -5 -> '−5' (a real minus sign), 0 -> '0'. */
@@ -29,19 +30,26 @@ const suitChip = (suit, fresh, note, attrs) => (suit
   ? `<span class="schip schip--suit${fresh ? ' fx-pop' : ''}" ${attrs} data-suit="${esc(suit)}">${badgeImg(suit, 'schip__badge')}<span class="schip__name"><b>${esc(SUIT_NAMES[suit])}</b><i>${note}</i></span></span>`
   : `<span class="schip schip--suit schip--none" ${attrs}><span class="schip__name"><b>No suit yet</b><i>first win sets it</i></span></span>`);
 
-/** What a player with no tricks scores, in words: "double the panda's 4" / "... shared by 2". */
-export const noTricksText = (sc) => `double the panda's ${total(sc.panda)}${sc.sharers > 1 ? `, shared by ${sc.sharers}` : ''}`;
+/** Kept cards in one row that never wraps: they overlap as they grow in number. The +5s and −5s come last, so they stay in view. */
+const keptRow = (cards, fresh) => `<span class="keptrow${fresh ? ' fx-new' : ''}">${[...cards].sort((a, b) => Math.abs(cardPoints(a)) - Math.abs(cardPoints(b))).map(keptMini).join('')}</span>`;
+const pointsHtml = (k, s) => `<span class="holdpts"><b data-points="${s}">${total(k)}</b><i>${Math.abs(k) === 1 ? 'pt' : 'pts'}</i></span>`;
 
-/** A seat's chips: the suit, the cards kept and their points; with no trick won, what that would score now. */
+/** A seat's suit, points this round and kept cards, in two rows of fixed height; with no trick won, what that would score now. */
 export function rowSeatChips(vm, s) {
   const b = vm.board;
   const fx = b.fx || {};
   const sc = scoresOf(b);
   const suit = b.suits[s];
   if (!suit) {
-    return `${suitChip(null, false, '', `data-suit-seat="${s}"`)}<span class="schip schip--none-won" data-none="${s}" title="A player with no tricks at the end of the round scores double the panda's total, shared if several won none"><b>${total(sc.seats[s])}</b><i>if no tricks:<br>${esc(noTricksText(sc))}</i></span>`;
+    return `<div class="hold" data-none="${s}" title="A player with no tricks at the end of the round scores double the panda's total, shared if several won none">
+      <div class="hold__top">${suitChip(null, false, '', `data-suit-seat="${s}"`)}${pointsHtml(sc.seats[s], s)}</div>
+      <p class="hold__none">No tricks: double the panda's ${total(sc.panda)}${sc.sharers > 1 ? `, shared by ${sc.sharers}` : ''}</p>
+    </div>`;
   }
-  return `${suitChip(suit, fx.suitSet === s, 'suit', `data-suit-seat="${s}"`)}<span class="schip schip--curios schip--keptrow${fx.kept === s && fx.keptN ? ' fx-pop' : ''}" data-keptcards="${s}">${b.keptCards[s].map(keptMini).join('')}<b data-points="${s}">${total(sc.seats[s])}</b><i>${Math.abs(sc.seats[s]) === 1 ? 'point' : 'points'}</i></span>`;
+  return `<div class="hold" data-keptcards="${s}">
+      <div class="hold__top">${suitChip(suit, fx.suitSet === s, 'suit', `data-suit-seat="${s}"`)}${pointsHtml(sc.seats[s], s)}</div>
+      ${keptRow(b.keptCards[s], fx.kept === s && fx.keptN)}
+    </div>`;
 }
 
 /** The panda's side: his row (one place a trick, so a played card leaves its place empty), his suit, kept cards and score, and the Trump card. */
@@ -62,22 +70,75 @@ export function rowShopHtml(vm, pandaAvatar) {
   const trumpFace = trump ? trumpCardImg(trump, 'slot__img') : '<span class="slot__empty">Trump card</span>';
   const pile = (kind, count, name, id, attr) => `<figure class="pile pile--${kind}"><div class="pile__card">${count ? pileImg(Math.min(count, 2), 'slot__img') : '<span class="slot__empty">Empty</span>'}</div><figcaption><b>${name}</b><span id="${id}" ${attr}="${count}">${plural(count, 'card', 'cards')}</span></figcaption></figure>`;
   return `<section class="shop shop--row area-shop" aria-label="The panda's row">
-    <div class="shop__panda">${pandaAvatar()}<div class="shop__id"><b>The panda</b><small>plays second in every trick</small></div></div>
-    <div class="shop__counter">
-      <p class="shop__title">His cards <small>played left to right, whatever is led</small></p>
-      <ol class="prow" id="prow" aria-label="The panda's cards, in the order he plays them">${slots}</ol>
-    </div>
-    <div class="shop__his" id="pandascore">
-      ${suitChip(b.row.suit, !!fx.trumps, 'his suit: trumps', 'data-suit-seat="-1"')}
-      <span class="schip schip--curios schip--keptrow${fx.kept === -1 && fx.keptN ? ' fx-pop' : ''}" data-keptcards="-1">${b.row.kept.map(keptMini).join('')}<b data-points="-1">${total(sc.panda)}</b><i>${Math.abs(sc.panda) === 1 ? 'point' : 'points'}</i></span>
-      <span class="shop__double">Win no tricks and you score double this: <b>${total(CONSTANTS.ROW.TIMES * sc.panda)}</b>${sc.sharers > 1 ? `, shared if several win none` : ''}</span>
-    </div>
+    <div class="shop__panda">${pandaAvatar()}<div class="shop__id"><b>The panda</b><small>plays these left to right</small></div></div>
     <div class="shop__piles">
-      <figure class="pile pile--trump${trump ? ' is-set' : ''}${fx.trumps ? ' fx-pop' : ''}" data-trump="${trump ? esc(trump) : 'none'}"><div class="pile__card pile__card--trump">${trumpFace}</div><figcaption><b>Trumps</b><span id="trumpnote">${trump ? esc(SUIT_NAMES[trump]) : 'the suit he has most of'}</span></figcaption></figure>
+      <figure class="pile pile--trump${trump ? ' is-set' : ''}${fx.trumps ? ' fx-pop' : ''}" data-trump="${trump ? esc(trump) : 'none'}"><div class="pile__card pile__card--trump">${trumpFace}</div><figcaption><b>Trumps</b><span id="trumpnote">${trump ? esc(SUIT_NAMES[trump]) : '&nbsp;'}</span></figcaption></figure>
       ${b.stockCount ? pile('stock', b.stockCount, 'Set aside', 'stockcount', 'data-stock') : ''}
       ${pile('back', b.backRoomCount, 'Back room', 'backcount', 'data-backroom')}
     </div>
+    <div class="shop__counter"><ol class="prow" id="prow" aria-label="The panda's cards, in the order he plays them">${slots}</ol></div>
+    <div class="shop__his" id="pandascore" data-keptcards="-1">
+      ${suitChip(b.row.suit, !!fx.trumps, 'his suit: trumps', 'data-suit-seat="-1"')}
+      ${pointsHtml(sc.panda, -1)}
+      <span class="shop__double">Win no tricks, score double: <b>${total(CONSTANTS.ROW.TIMES * sc.panda)}</b></span>
+      ${keptRow(b.row.kept, fx.kept === -1 && fx.keptN)}
+    </div>
   </section>`;
+}
+
+/**
+ * The middle of the table. Everything in it has a place of its own whose size never changes: the round line, two lines for what
+ * to do now, the trick's title, one row of cards (the trick, or the last one while the next is waited for) and the space for
+ * what happened.
+ */
+export function rowCentreHtml(vm, playsHtml) {
+  const b = vm.board;
+  const names = vm.names;
+  const over = b.phase === 'over';
+  const line = over ? 'Game over' : `Round ${Math.min(b.roundNo + 1, b.roundsPerGame)} of ${b.roundsPerGame} &middot; Trick ${Math.min(b.trickNo + 1, b.handSize)} of ${b.handSize} &middot; Dealer: ${esc(names[b.dealer])}`;
+  const prompt = vm.myTurn && vm.view && !vm.frame ? turnPrompt(vm.view) : waitingText(b, names, vm.types);
+  const t = b.trick || (vm.frame && b.last ? b.last.trick : null);
+  const past = vm.state.tricks;
+  const rest = !t && !vm.frame && past.length ? past[past.length - 1] : null;
+  let title = over ? '&nbsp;' : `Trick ${Math.min(b.trickNo + 1, b.handSize)}`;
+  let cards;
+  if (t) {
+    title = `Trick ${t.n} &middot; <span class="led led--${t.ledSuit}">${badgeImg(t.ledSuit, 'led__badge')}${esc(`${SUIT_NAMES[t.ledSuit]} led`)}</span>`;
+    cards = playsHtml(vm, t);
+  } else if (rest) {
+    title = `Last trick: ${esc(`${rest.winner === -1 ? 'the panda' : names[rest.winner]}, ${cardName(rest.winningCard)}`)}`;
+    cards = `<div class="recap" id="recap">${playsHtml(vm, { ...rest, done: true }, { recap: true })}</div>`;
+  } else {
+    const first = b.toAct === null ? 0 : b.toAct;
+    cards = playsHtml(vm, { n: b.trickNo + 1, seats: Array.from({ length: b.n }, (_, k) => (first + k) % b.n), ledSuit: null, plays: [], panda: null });
+  }
+  let msg = '';
+  let steps = '';
+  if (t && t.done) {
+    msg = winnerBanner({ winner: t.winner, card: t.winningCard, byTrump: t.byTrump }, names);
+    const ctx = { names, winner: t.winner, suits: b.suits, row: true };
+    steps = b.steps.filter((x) => x.type === 'suit-set' || x.type === 'kept').map((x) => `<li class="step step--${x.type}">${esc(stepText(x, ctx))}</li>`).join('');
+  } else if (vm.frame && vm.frame.kind === 'trumps-set' && b.fx && b.fx.trumpsEvent) {
+    steps = `<li class="step step--trumps-set">${esc(describeEvent(b.fx.trumpsEvent, names))}</li>`;
+  }
+  return `<div class="status" role="status"><p class="status__line">${line}</p><p class="status__prompt" id="prompt">${esc(prompt)}</p></div>
+    <div class="trick"><p class="trick__title">${title}</p>${cards}
+      <div class="trick__say"><p class="trick__msg${msg ? ' is-banner' : ''}" id="trick-msg">${esc(msg)}</p>${steps ? `<ol class="steps" id="steps" aria-label="What happens to the cards">${steps}</ol>` : ''}</div>
+    </div>`;
+}
+
+/** The hand: one row (two on a phone) that keeps its height as cards are played, then the key to the marks, the hint and the note, each in its own space. */
+export function rowHandBoxHtml(vm, handHtml) {
+  if (vm.hand === null && vm.humanSeats.length === 0) return '';
+  const hidden = vm.hand === null; // pass-and-play and it is not this human's decision: never show a hand
+  const playing = vm.myTurn && vm.state.phase === 'play';
+  const who = hidden ? 'Hands are hidden' : vm.humanSeats.length > 1 ? `${esc(vm.names[vm.shown])}'s hand` : 'Your hand';
+  return `<div class="handbox handbox--row${vm.myTurn ? ' is-turn' : ''}${hidden ? ' handbox--hidden' : ''}">
+    <p class="handbox__title">${who}<span class="legend${playing ? '' : ' is-off'}" id="leadguide"><span class="hint-dot is-win">&#10003;</span> would win <span class="hint-dot is-lose">&#10007;</span> would not</span></p>
+    <div class="hand-wrap">${hidden ? `<div class="hand">${cardBackImg('handbox__back')}</div>` : handHtml(vm)}</div>
+    <p class="preview" id="preview" aria-live="polite"></p>
+    <p class="note" id="note" role="status">${esc(vm.ui.note || '')}</p>
+  </div>`;
 }
 
 /** The count at the end of a round: the panda's cards first, then each player's, or double his total. */

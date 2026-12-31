@@ -6,7 +6,7 @@
 // The stored record is { v, id, date, players, seed, rules, rules_code, seats, <recordFields below>,
 // seconds }. The word is "round" throughout, never "hand". A record is JSON, so every value is too.
 
-import { VARIANTS } from '../engine/index.js';
+import { VARIANTS, rulesCode } from '../engine/index.js';
 import { resultFields, RESULT_COLUMNS, scoresCell, joinCell } from '../kit/stats-fields.js';
 
 /** One round's breakdown from a state.roundLog entry (counts only: no card lists). */
@@ -31,11 +31,7 @@ export function roundRecord(r) {
 function knownCodes() {
   let combos = [[]];
   for (const v of VARIANTS) combos = combos.flatMap((c) => v.values.map((val) => [...c, [v, val]]));
-  return new Set(combos.map((c) => {
-    const parts = c.filter(([v, val]) => val !== v.default).map(([v, val]) => `${v.code}-${val}`);
-    if (c.some(([v, val]) => v.name === 'PANDA_ROW' && val === 'on')) return 'std'; // its other switches do nothing (rulesCode)
-    return parts.length ? parts.join('+') : 'std';
-  }));
+  return new Set(combos.map((c) => rulesCode(Object.fromEntries(c.map(([v, val]) => [v.name, val])))));
 }
 const CODES = knownCodes();
 /**
@@ -138,5 +134,5 @@ export const stats = {
 
   section: { title: 'The panda and the shop', html: (s, h) => pandaSection(s, h) },
 
-  rulesNote: 'Standard rules: the panda\'s cards in a row. row-off: the earlier version, with the panda at his counter, so its scores do not compare. pt-off: the panda never trumps. cur-3: a curio is worth 3. walk-on: the walking panda, a version that is no longer in the game.',
+  rulesNote: 'Standard rules: the panda\'s cards in a row. fives-all: the same, but the +5s and −5s count for whoever wins them. row-off: the earlier version, with the panda at his counter, so its scores do not compare. pt-off: the panda never trumps. cur-3: a curio is worth 3. walk-on: the walking panda, a version that is no longer in the game.',
 };

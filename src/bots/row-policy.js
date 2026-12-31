@@ -11,7 +11,7 @@
 //   NONE    With no trick won and a weak hand, try to win nothing (double the panda's score): stay under, get rid of the
 //           highest cards that lose, and give the panda his best cards when he is winning.
 
-import { cardSuit, cardValue, cardKey, cardInt, cardPoints, sumPoints } from '../engine/index.js';
+import { cardSuit, cardValue, cardKey, cardInt, cardPoints, countsFor, sumPoints } from '../engine/index.js';
 
 /** A hand weaker than this on average (its numbers, a trump counting 6 more) tries to win nothing. */
 export const NONE_BELOW = 7.5;
@@ -33,7 +33,7 @@ export function rowChoose(ctx) {
   const strength = hand.reduce((a, c) => a + cardValue(c) + (isTrump(c) ? 6 : 0), 0) / hand.length;
   const none = mine === null && strength < NONE_BELOW && sumPoints(row.kept) >= 0;
   /** The points `cards` bring whoever wins them with `won`, whose suit is `suit` (null: not set yet). */
-  const worth = (cards, suit, won) => { const s = suit || cardSuit(won); return sumPoints(cards.filter((c) => cardSuit(c) === s)); };
+  const worth = (cards, suit, won) => { const s = suit || cardSuit(won); return sumPoints(cards.filter((c) => countsFor(ctx.params, s, c))); };
 
   if (!t || t.plays.length === 0) {
     const his = ctx.counter[0];
@@ -57,7 +57,7 @@ export function rowChoose(ctx) {
   const loses = legal.filter((c) => !wins.includes(c));
   const last = t.plays.length === t.seats.length - 1;
   const theirSuit = holder === -1 ? row.suit : suits[holder];
-  const toThem = (c) => (cardSuit(c) === (theirSuit || cardSuit(top)) ? cardPoints(c) : 0);
+  const toThem = (c) => (countsFor(ctx.params, theirSuit || cardSuit(top), c) ? cardPoints(c) : 0);
 
   if (none) {
     if (!loses.length) return least(legal, cardValue);
@@ -69,6 +69,6 @@ export function rowChoose(ctx) {
     if (!loses.length || worth([...down, c], mine, c) > 0) return c;
   }
   // The panda's points go to a rival who has won nothing, so what he gets matters as much as what a player gets.
-  const spare = (c) => (mine !== null && cardSuit(c) === mine ? cardPoints(c) : 0); // a good card of my own suit is worth holding on to
+  const spare = (c) => (mine !== null && countsFor(ctx.params, mine, c) ? cardPoints(c) : 0); // a good card of my own suit is worth holding on to
   return least(loses, (c) => 20 * (toThem(c) + 0.5 * spare(c)) + cardValue(c) + (isTrump(c) ? 10 : 0));
 }

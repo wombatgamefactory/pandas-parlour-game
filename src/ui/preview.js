@@ -9,7 +9,7 @@
 // seats (every seat is made manual), so a hint never reveals that another player holds exactly one legal
 // card. The panda's reply is public before a lead (the counter is face up), so the lead hint shows it.
 
-import { applyAction, getActionBlockReason, trickWinner, cloneState, cardSuit, sumPoints } from '../engine/index.js';
+import { applyAction, getActionBlockReason, trickWinner, cloneState, cardSuit, countsFor, sumPoints } from '../engine/index.js';
 
 /**
  * @param {object} state  the live state; the seat to act is state.toAct (phase 'play')
@@ -49,7 +49,7 @@ export function previewCard(state, card) {
     const kept = won && events.find((e) => e.type === 'kept' && e.trickNo === trickN && e.roundNo === state.roundNo);
     const w = base.winnerSeat;
     const suit = (w === -1 ? state.row.suit : state.suits[w]) || cardSuit(base.winnerCard);
-    base.points = sumPoints(kept ? kept.cards : [...sim.trick.plays.map((p) => p.card), sim.trick.panda].filter((c) => cardSuit(c) === suit));
+    base.points = sumPoints(kept ? kept.cards : [...sim.trick.plays.map((p) => p.card), sim.trick.panda].filter((c) => countsFor(state.params, suit, c)));
   }
   return { ...base, kind: played.asLeader ? 'lead' : 'follow' };
 }

@@ -94,7 +94,7 @@ const n0 = (v) => v || 0;
   check('landing: pills 2-4 players, 20 minutes, ages 8+', /2-4[\s\S]*Players[\s\S]*20[\s\S]*Minutes[\s\S]*8\+[\s\S]*Ages/.test(await page.textContent('.stats')));
   check('landing: the seats are named Charles, Loretta, Jean and Alan, and editable', JSON.stringify(await page.$$eval('input[name^=name]', (e) => e.map((x) => x.value))) === '["Charles","Loretta","Jean","Alan"]');
   check('landing: no 5-player option', (await page.locator('input[name=players][value="5"]').count()) === 0);
-  check('landing: the Playtest rules panel has three switches', (await page.locator('.rule').count()) === 3);
+  check('landing: the Playtest rules panel has four switches', (await page.locator('.rule').count()) === 4);
   await shot(page, 'landing-1280');
   // How to play follows the switches, live, on the page itself
   const how = () => page.textContent('#how-body');

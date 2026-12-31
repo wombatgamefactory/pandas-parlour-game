@@ -3,7 +3,7 @@
 // card he plays next, the points on every card, everybody's score so far, the would-win marks, and who the hint says would win
 // the trick and what it is worth to them.
 // Needs Playwright; prints SKIPPED without it, or exits 1 with --require. Screenshots go to a folder under the system temp folder.
-// Run: node tests/row-browser.mjs [--require] [--part=choice,edge,desk2,desk3,desk4,phone3,phone4]
+// Run: node tests/row-browser.mjs [--require] [--part=choice,edge,desk2,desk3,desk4,fives3,tablet2,phone3,phone4]
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -61,12 +61,27 @@ const points = (c) => ({ 14: 5, 2: -5 }[val(c)] || 1);
 const sum = (cards) => cards.reduce((a, c) => a + points(c), 0);
 const num = (x) => Number(String(x).replace('−', '-').replace('+', ''));
 
-async function playGame(name, n, size, touch) {
+async function playGame(name, n, size, touch, fives = false) {
   const page = await open(size, touch);
   await page.check(`input[name=players][value="${n}"]`, { force: true });
   for (let i = 1; i < n; i++) await page.selectOption(`select[name=type${i}]`, i === 1 ? 'medium' : 'easy');
   await page.check('input[name="which-panda"][value="on"]');
+  if (fives) { await page.evaluate(() => { document.getElementById('rules-panel').open = true; }); await page.selectOption('#rule-FIVES', 'all'); }
   await page.click('#start');
+  // Every height a part of the table ever has, read after every change to the page: one each, or the page jumps.
+  await page.evaluate(() => {
+    const parts = ['.table', '.shop', '.area-centre', '.area-me', '.area-r1', '.area-r2', '.area-r3', '.handbox', '.hand-wrap', '#preview', '#note'];
+    const text = ['.status__prompt', '.status__line', '.trick__title', '.trick__say', '#preview', '#note', '.hold__none', '.shop__double', '.tplay__who', '.tplay__tags', '.seat__tags', '.hold__top', '.handbox__title'];
+    window.__heights = {}; window.__cut = {};
+    const wide = window.innerWidth;
+    const look = () => {
+      if (window.innerWidth !== wide) return; // a full-page screenshot resizes the window for a moment
+      for (const q of parts) { const e = document.querySelector(q); if (e) (window.__heights[q] = window.__heights[q] || {})[Math.round(e.getBoundingClientRect().height)] = 1; }
+      for (const q of text) for (const e of document.querySelectorAll(q)) if (e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2) window.__cut[`${q}: ${e.textContent.trim().slice(0, 90)}`] = 1;
+    };
+    new MutationObserver(look).observe(document.getElementById('app'), { childList: true, subtree: true, characterData: true });
+    look();
+  });
   if (touch) await page.mouse.move(0, 0); // the clicks above left a mouse pointer behind; a phone has none, and a card sliding under it would take over the hint
   page.setDefaultTimeout(4000);
   const bad = [];
@@ -90,7 +105,7 @@ async function playGame(name, n, size, touch) {
         row: all('#prow [data-row]').map((e) => e.dataset.card), next: all('#prow .is-next').map((e) => e.dataset.card), gone: all('#prow .is-gone').length,
         trump: q('.pile--trump').dataset.trump, round: q('.status__line').textContent.match(/Round (\d+)/)[1],
         kept: Object.fromEntries(all('[data-keptcards]').map((e) => [e.dataset.keptcards, { cards: all('.cardimg', e).map(id), points: e.querySelector('[data-points]').textContent }])),
-        none: Object.fromEntries(all('[data-none]').map((e) => [e.dataset.none, e.querySelector('b').textContent])),
+        none: Object.fromEntries(all('[data-none]').map((e) => [e.dataset.none, e.querySelector('[data-points]').textContent])),
         suits: Object.fromEntries(all('[data-suit-seat][data-suit]').map((e) => [e.dataset.suitSeat, e.dataset.suit])),
         badges: all('.hand .card').map((e) => [e.dataset.card, e.querySelector('.pts').dataset.pts]).concat(all('#prow [data-row]').map((e) => [e.dataset.card, e.querySelector('.pts').dataset.pts])),
       };
@@ -123,7 +138,7 @@ async function playGame(name, n, size, touch) {
     const none = Object.keys(s.none).length;
     const panda = sum(s.kept['-1'].cards);
     if (Object.keys(s.kept).length + none !== n + 1) bad.push('a score is missing');
-    for (const [seat, k] of Object.entries(s.kept)) if (num(k.points) !== sum(k.cards) || k.cards.some((c) => suitOf(c) !== s.suits[seat])) bad.push(`seat ${seat} shows ${k.points} for ${k.cards} (${s.suits[seat]})`);
+    for (const [seat, k] of Object.entries(s.kept)) if (num(k.points) !== sum(k.cards) || k.cards.some((c) => suitOf(c) !== s.suits[seat] && !(fives && points(c) !== 1))) bad.push(`seat ${seat} shows ${k.points} for ${k.cards} (${s.suits[seat]})`);
     for (const x of Object.values(s.none)) if (num(x) !== Math.trunc((2 * panda) / none) + 0) bad.push(`no tricks shows ${x}, the panda has ${panda}, ${none} share`);
     if (!s.plays.length) t.leads++;
     // The rule, written again here from the page: who would be winning if this card were played, and what it is worth to them.
@@ -134,7 +149,7 @@ async function playGame(name, n, size, touch) {
       const power = (c) => (suitOf(c) === s.trump ? 100 + val(c) : suitOf(c) === led ? val(c) : 0);
       const top = list.reduce((a, x) => (power(x.card) > power(a.card) ? x : a));
       const suit = s.suits[top.seat] || suitOf(top.card);
-      return { seat: top.seat, worth: sum(list.map((x) => x.card).filter((c) => suitOf(c) === suit)) };
+      return { seat: top.seat, worth: sum(list.map((x) => x.card).filter((c) => suitOf(c) === suit || (fives && points(c) !== 1))) };
     };
     for (const l of s.legal) { t.marks++; if ((outcome(l.card).seat === 0) !== l.win) bad.push(`mark on ${l.card} (his ${s.his || s.row[0]}, trump ${s.trump})`); }
     const pick = s.legal[t.turns % s.legal.length].card;
@@ -146,17 +161,23 @@ async function playGame(name, n, size, touch) {
     const m = said && said.match(/It is worth ([+−]?\d+) to (you|the panda|[A-Z]\w+)/);
     t.hints++;
     if (!m || num(m[1]) !== want.worth || (want.seat === -1) !== (m[2] === 'the panda') || (want.seat === 0) !== /(would win|wins) the trick/.test(said)) bad.push(`hint "${said}" for ${pick}, expected ${want.worth} to seat ${want.seat}; the page says ${JSON.stringify(await page.evaluate((c) => ({ preview: document.querySelector('#preview')?.textContent, picked: [...document.querySelectorAll('.is-selected')].map((e) => e.dataset.card), here: !!document.querySelector(`.hand .card[data-card="${c}"]`) }), pick))}`);
-    if ((await overflow(page)) > 0) t.wide++;
+    if ((await overflow(page)) > 0) {
+      t.wide++;
+      t.widest = await page.evaluate(() => [...document.querySelectorAll('#app *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > document.documentElement.clientWidth + 0.5; }).slice(0, 4).map((e) => `${e.className} to ${Math.round(e.getBoundingClientRect().right)}`).join(', '));
+    }
     if (t.turns === 1 || t.turns === 7) await page.screenshot({ path: path.join(SHOTS, `${name}-turn${t.turns}.png`), fullPage: true });
     await (touch ? btn.tap() : btn.click()).catch((e) => bad.push(`could not play ${pick}: ${String(e).split('\n').filter((l) => /intercept|visible|stable|Timeout/.test(l)).slice(0, 3).join(' ')}`));
     await page.waitForTimeout(10);
   }
+  const seen = await page.evaluate(() => ({ heights: window.__heights, cut: Object.keys(window.__cut) }));
+  const moved = Object.entries(seen.heights).filter(([, h]) => Object.keys(h).length > 1).map(([q, h]) => `${q} ${Object.keys(h).join('/')}`);
   const over = await page.locator('.end--game').count();
   await page.screenshot({ path: path.join(SHOTS, `${name}-end.png`) });
   const rounds = { 2: 4, 3: 3, 4: 4 }[n];
   check(`${name}: a whole game plays to the end by hand (${t.turns} turns, ${t.leads} leads, ${t.rounds} counts)`, over === 1 && t.turns === rounds * 12 && t.rounds === rounds, JSON.stringify(t));
   check(`${name}: his row, the points, every score so far, the marks (${t.marks}), the hints (${t.hints}) and the counts are right every time`, bad.length === 0 && t.hints > 30, [...new Set(bad)].slice(0, 5).join(' | '));
-  check(`${name}: no sideways scroll, no page errors`, t.wide === 0 && page.problems.length === 0, `${t.wide} ${page.problems.slice(0, 3).join('; ')}`);
+  check(`${name}: nothing on the table changes height all game, and no words are cut off`, Object.keys(seen.heights).length >= 9 && moved.length === 0 && seen.cut.length === 0, `${moved.join(', ')} ${seen.cut.slice(0, 4).join(' | ')}`);
+  check(`${name}: no sideways scroll, no page errors`, t.wide === 0 && page.problems.length === 0, `${t.wide} ${t.widest || ''} ${page.problems.slice(0, 3).join('; ')}`);
   await page.context().close();
 }
 if (part('edge')) {
@@ -175,10 +196,11 @@ if (part('edge')) {
   await page.context().close();
 }
 const runs = [];
-for (const [name, n, size, touch] of [
+for (const [name, n, size, touch, fives] of [
   ['desk2', 2, { width: 1440, height: 900 }, false], ['desk3', 3, { width: 1280, height: 900 }, false], ['desk4', 4, { width: 1024, height: 768 }, false],
+  ['fives3', 3, { width: 1280, height: 900 }, false, true], ['tablet2', 2, { width: 820, height: 1100 }, true],
   ['phone3', 3, { width: 390, height: 844 }, true], ['phone4', 4, { width: 360, height: 740 }, true],
-]) if (part(name)) runs.push(playGame(name, n, size, touch));
+]) if (part(name)) runs.push(playGame(name, n, size, touch, fives));
 await Promise.all(runs);
 await browser.close();
 close();

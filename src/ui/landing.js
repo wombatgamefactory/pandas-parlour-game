@@ -95,7 +95,7 @@ function exampleHtml(cv, pandaTrumps = true) {
 /** The rules in plain steps, as a new player needs them; generated from the switches (Q6). */
 export function howToPlayHtml(rules = DEFAULT_RULES) {
   const r = { ...DEFAULT_RULES, ...rules };
-  if (r.PANDA_ROW === 'on') return rowHowToPlayHtml();
+  if (r.PANDA_ROW === 'on') return rowHowToPlayHtml(r);
   const top = CONSTANTS.DECK_RANKS;
   const deck = top * DISPLAY_SUIT_ORDER.length;
   const hs = CONSTANTS.HAND_SIZE;

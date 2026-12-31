@@ -38,6 +38,7 @@ import { cardSuit } from './cards.js';
 import { getActionBlockReason, getValidActions, trickWinner, pandaReply, cardKey } from './legality.js';
 import { dealRound } from './state.js';
 import { reckonRound, gameResult } from './scoring.js';
+import { countsFor } from './row.js';
 
 /**
  * Applies one action by state.toAct, then any forced (single-option) decisions.
@@ -224,10 +225,10 @@ function keepRow(state, rec, all, toBack, events) {
   let fresh = null;
   const mine = w === -1 ? state.row.suit : state.suits[w];
   if (rec.suitSet === w) fresh = rec.winningCard; // already in front of them, as the card that set the suit
-  const kept = all.filter((c) => cardSuit(c) === mine);
+  const kept = all.filter((c) => countsFor(state.params, mine, c));
   const pile = w === -1 ? state.row.kept : state.piles[w];
   pile.push(...kept.filter((c) => c !== fresh));
-  toBack.push(...all.filter((c) => cardSuit(c) !== mine));
+  toBack.push(...all.filter((c) => !kept.includes(c)));
   rec.kept = kept;
   rec.keptBy = w;
   if (events) events.push({ type: 'kept', ...at, cards: [...kept], keptCount: pile.length + (w !== -1 && state.firstWins[w] ? 1 : 0), row: true });

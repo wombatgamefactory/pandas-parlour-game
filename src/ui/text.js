@@ -75,13 +75,23 @@ export function pandaAnswerText(view, suit) {
   return reply ? `the panda answers with ${cardName(reply)}` : 'the panda sits out';
 }
 
+/** The same with the panda's cards in a row, kept short so it always fits the two lines it has. */
+function rowPrompt(view, led, acts) {
+  if (led === null) return `You lead. The panda plays ${withPoints(view.counter[0])} next.`;
+  const none = !view.hand.some((c) => cardSuit(c) === led);
+  if (acts.length === 1) return none ? `Your last card is ${withPoints(acts[0].card)}.` : `${withPoints(acts[0].card)} is the only card you can play.`;
+  if (!none) return `${ledText(led)}: you must follow suit.`;
+  const trump = view.trump && view.hand.some((c) => cardSuit(c) === view.trump) ? ` ${suitName(view.trump)} are trumps.` : '';
+  return `You have no ${suitName(led)}: play anything.${trump}`;
+}
+
 /** What the human should do now, as a sentence. `view` = the seat's view. */
 export function turnPrompt(view) {
   const t = view.trick;
   const hand = view.hand;
   const acts = legalActionsFromView(view);
   const led = t ? t.ledSuit : null;
-  if (led === null && view.row) return `You lead: play any card. The panda plays ${withPoints(view.counter[0])} next, whatever you lead.`;
+  if (view.row) return rowPrompt(view, led, acts);
   if (led === null) return 'You lead. Play any card: the panda answers it at once, from his counter, then everyone else must follow its suit if they can.';
   const follow = hand.filter((c) => cardSuit(c) === led);
   if (follow.length) {
@@ -116,8 +126,7 @@ function rowPreview(pv, names) {
   const head = pv.wins
     ? `${withPoints(pv.card)} ${pv.final ? 'wins' : 'would win'} the trick`
     : `${withPoints(pv.card)} ${pv.final ? 'loses' : 'would lose'}: ${who} ${pv.final ? v(w, 'wins') : 'would win'} with ${withPoints(pv.winnerCard)}`;
-  const reply = pv.kind === 'lead' && pv.wins ? `, over the panda's ${withPoints(pv.pandaReply)}` : '';
-  return `${head}${reply}. It is worth ${signed(pv.points)} to ${who}${pv.final ? '' : ` as it stands (${pv.remaining} still to play)`}.`;
+  return `${head}. It is worth ${signed(pv.points)} to ${who}${pv.final ? '' : ` so far (${pv.remaining} to play)`}.`;
 }
 
 /** Hover / tap hint for a card the human may play, from previewCard(). */
@@ -210,6 +219,7 @@ export function describeUi(ev, names) {
  * ctx: { names, winner (seat or -1), suits (by seat), curioValue }
  */
 export function stepText(step, ctx) {
+  if (step.type === 'suit-set' && step.row) return `First win: ${suitName(step.suit)} are ${poss(nameOf(ctx.names, step.seat))} suit.`; // the line above says who won, and with what
   const { names, winner, suits, curioValue } = ctx;
   const who = (s) => nameOf(names, s);
   switch (step.type) {
@@ -247,7 +257,7 @@ function keptRow(ev, names) {
 /** The Playtest switches that are not at standard, in words: "the panda never trumps; curios are worth 3." */
 export function variantNote(rules) {
   const r = { ...DEFAULT_RULES, ...rules };
-  if (r.PANDA_ROW === 'on') return '';
+  if (r.PANDA_ROW === 'on') return r.FIVES === 'all' ? 'the +5s and −5s count for whoever wins them.' : '';
   const parts = ['the earlier version, with the panda at his counter'];
   if (r.PANDA_TRUMPS === 'off') parts.push('the panda never trumps');
   if (String(r.CURIO) !== '2') parts.push(`curios are worth ${r.CURIO}`);

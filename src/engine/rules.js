@@ -77,7 +77,7 @@ export const CONSTANTS = {
 
 /**
  * The Playtest rules. The first (V3) chooses between two games: the panda's cards in a row (row.js), which is the standard game
- * since 31/12/2026, and the earlier one, where he plays from his counter. The other two shape only the earlier game. The panel on the setup page, the stats filter, the CSV columns and rules_code are all generated from this table.
+ * since 31/12/2026, and the earlier one, where he plays from his counter. FIVES (V4) shapes only the row, the other two only the earlier game. The panel on the setup page, the stats filter, the CSV columns and rules_code are all generated from this table.
  * @type {VariantDef[]}
  */
 export const VARIANTS = [
@@ -85,8 +85,15 @@ export const VARIANTS = [
     id: 'V3', name: 'PANDA_ROW', code: 'row', values: ['on', 'off'], implemented: ['on', 'off'],
     default: 'on', rule: 'RV3', label: 'His cards in a row',
     valueLabels: { on: 'Yes: his whole hand is face up, played left to right', off: 'No: the earlier version, where he plays from his counter' },
-    description: 'The panda plays his face-up row from left to right, one card a trick. Off: the earlier version, with 48 cards and four of his face up at a time. The two switches below work only in that one.',
+    description: 'The panda plays his face-up row from left to right, one card a trick. Off: the earlier version, with 48 cards and four of his face up at a time. The last two switches work only in that one.',
     python: 'a separate script; tests/row.mjs replays hands it played',
+  },
+  {
+    id: 'V4', name: 'FIVES', code: 'fives', values: ['suit', 'all'], implemented: ['suit', 'all'],
+    default: 'suit', rule: 'RV4', label: 'The +5s and −5s count',
+    valueLabels: { suit: 'Only in your own suit', all: 'For whoever wins them, whatever their suit' },
+    description: 'With his cards in a row: a card worth +5 or −5 scores only if it is of your suit, like any other card. The other value: whoever wins it keeps it and scores it, the panda too.',
+    python: 'lo / lo! in the same script',
   },
   {
     id: 'V1', name: 'PANDA_TRUMPS', code: 'pt', values: ['on', 'off'], implemented: ['on', 'off'],
@@ -141,16 +148,17 @@ export function resolveVariants(overrides = {}, table = VARIANTS) {
 /**
  * The short rules code for stats and analytics: 'std' when every switch is at its
  * default; otherwise the non-default values as `code-value` joined with '+', in table order, e.g.
- * 'row-off+pt-off+cur-3'. With the panda's cards in a row the other switches do nothing, so the code is always 'std'; the
+ * 'row-off+pt-off+cur-3'. With the panda's cards in a row only FIVES matters, so the code is 'std' or 'fives-all'; the
  * earlier game is 'row-off', with its own switches before it.
  * @param {object} rules  a resolved rules object
  * @param {number} [n]    player count (unused: kept for the shared signature)
  */
 // eslint-disable-next-line no-unused-vars
 export function rulesCode(rules, n) {
-  if (rules.PANDA_ROW === 'on') return 'std';
+  if (rules.PANDA_ROW === 'on') return rules.FIVES === 'all' ? 'fives-all' : 'std';
   const parts = [];
   for (const def of VARIANTS) {
+    if (def.name === 'FIVES') continue; // it does nothing in the earlier game
     if (rules[def.name] !== def.default) parts.push(`${def.code}-${rules[def.name]}`);
   }
   return parts.length ? parts.join('+') : 'std';
@@ -161,7 +169,7 @@ export function rulesCode(rules, n) {
  * state.params by createGame).
  * @returns {{ n:number, deckRanks:number, deckSize:number, handSize:number, counterSize:number,
  *   stockSize:number, roundsPerGame:number, curioValue:number, suitCardValue:number, pandaTrumps:boolean,
- *   row:boolean }}
+ *   row:boolean, fivesForAll:boolean }}
  */
 export function deriveParams(rules, n) {
   if (!Number.isInteger(n) || n < CONSTANTS.MIN_PLAYERS || n > CONSTANTS.MAX_PLAYERS) {
@@ -190,5 +198,6 @@ export function deriveParams(rules, n) {
     suitCardValue: CONSTANTS.SUIT_CARD_VALUE,
     pandaTrumps: rules.PANDA_TRUMPS === 'on', // RV1
     row,
+    fivesForAll: row && rules.FIVES === 'all', // RV4
   };
 }

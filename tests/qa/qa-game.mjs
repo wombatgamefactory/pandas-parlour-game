@@ -66,7 +66,7 @@ await scenario('Pass-and-play: the cover names no card, score or other seat\'s d
 
 await scenario('Every non-standard rules value: How to play, table note, count and end screen agree', async () => {
   const combos = [];
-  const own = VARIANTS.filter((d) => d.name !== 'PANDA_ROW'); // the switches of the earlier game; the standard one is the next scenario
+  const own = VARIANTS.filter((d) => !['PANDA_ROW', 'FIVES'].includes(d.name)); // the switches of the earlier game; the standard one is the next scenario
   combos.push({ rules: EARLIER, label: 'the earlier game', code: 'row-off' });
   for (const def of own) for (const value of def.values.filter((x) => x !== def.default)) combos.push({ rules: { ...EARLIER, [def.name]: value }, label: `${def.name}=${value}`, code: `row-off+${def.code}-${value}` });
   combos.push({ rules: { ...EARLIER, ...Object.fromEntries(own.map((d) => [d.name, d.values.find((x) => x !== d.default)])) }, label: 'both', code: `row-off+${own.map((d) => `${d.code}-${d.values.find((x) => x !== d.default)}`).join('+')}` });

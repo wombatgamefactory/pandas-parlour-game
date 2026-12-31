@@ -46,11 +46,12 @@ The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v8.pdf), a
 
 ### Playtest switches
 
-The choice of version, and two open questions about the earlier one, are switches in the "Playtest rules" panel on the setup screen. Each game records which rules it used, and the stats screen splits results by rules.
+The choice of version, an open question about its scoring, and two about the earlier version, are switches in the "Playtest rules" panel on the setup screen. Each game records which rules it used, and the stats screen splits results by rules.
 
 | Switch | Standard | Other value |
 |---|---|---|
 | His cards in a row | On: his whole hand is face up and he plays it left to right | Off: the earlier version, where he plays from his counter |
+| The +5s and -5s count | Only in your own suit | For whoever wins them, whatever their suit |
 | Earlier version: the panda trumps | On: with no card of the led suit, he plays his highest trump | Off: he never plays a trump, and sits out instead |
 | Earlier version: a curio is worth | 2 points | 3 points |
 

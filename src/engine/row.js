@@ -40,6 +40,12 @@ export function cardPoints(card) {
   return v === PLUS ? BIG : v === MINUS ? -BIG : 1;
 }
 
+/**
+ * Whether `card` counts for a winner whose suit is `suit` (and so is kept): a card of that suit, or, with fivesForAll (RV4), any
+ * card worth +5 or -5.
+ */
+export const countsFor = (params, suit, card) => cardSuit(card) === suit || (!!params.fivesForAll && cardPoints(card) !== 1);
+
 /** The points on a list of cards. */
 export const sumPoints = (cards) => cards.reduce((a, c) => a + cardPoints(c), 0);
 

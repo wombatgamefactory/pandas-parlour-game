@@ -57,20 +57,23 @@ function exampleHtml() {
     </figure>`;
 }
 
-export function rowHowToPlayHtml() {
+export function rowHowToPlayHtml(rules = {}) {
+  const all = rules.FIVES === 'all';
+  const switched = all ? '<p class="how__note">Playtest rules are on: the +5s and −5s count for whoever wins them.</p>' : '';
   const { HAND_SIZE: hs, RANKS, PLUS, MINUS, BIG } = CONSTANTS.ROW;
   const suits = DISPLAY_SUIT_ORDER.map((k) => `<li>${badgeImg(k, 'how__badge')}<span>${esc(SUIT_NAMES[k])} <small>the ${esc(SUIT_ANIMALS[k])}</small></span></li>`).join('');
   return `<div class="how">
     <p class="how__lead"><b>The panda's whole hand is face up.</b> He plays it from left to right, one card a trick, so you can see what is coming. Some of it you want. Some of it you want somebody else to have.</p>
     <p class="how__note">This is a new version, still being tested. The rule book describes the earlier one, with the panda at his counter.</p>
+    ${switched}
     <h3 class="how__h">A round, in six steps</h3>
     <ol class="how__steps">
       <li><h3>The cards</h3><p>${RANKS * 4} cards in four suits, numbered 1 to ${RANKS}. Every card has its points on it: each <b>${PLUS} is worth +${BIG}</b>, each <b>${MINUS} is worth −${BIG}</b> and every other card is worth 1.</p>
         <ul class="how__suits" aria-label="The suits">${suits}</ul></li>
       <li><h3>The deal</h3><p>Deal ${hs[3]} cards to each player, and ${hs[3]} face up in a row for the panda. Any left over are set aside, unseen. The suit he has most of is <b>his suit</b>, and his suit is trumps for the round. If two suits are level, it is the one with the highest card (then the one furthest left). The player on the dealer's left leads.</p></li>
       <li><h3>A trick</h3><p>The leader plays any card. The panda plays second: always the card at the left end of his row, whatever was led. Everyone else <b>follows the led suit if they can</b>. With none of it you may play anything. The highest trump wins, or with no trumps the highest card of the led suit. The panda's card counts like any other.</p></li>
-      <li><h3>Winning a trick</h3><p>The suit of the first card you win with is <b>your suit</b> for the round. From every trick you win, keep the cards of your suit face up in front of you, the panda's card too. The rest go to the back room and score for nobody. You lead next.</p></li>
-      <li><h3>If the panda wins</h3><p>He does the same: he keeps the cards of his suit, the trumps, and the rest go to the back room. The player with the best card leads next.</p></li>
+      <li><h3>Winning a trick</h3><p>The suit of the first card you win with is <b>your suit</b> for the round. From every trick you win, keep the cards of your suit face up in front of you, the panda's card too.${all ? ` <b>Keep every +${BIG} and −${BIG} as well, whatever its suit.</b>` : ''} The rest go to the back room and score for nobody. You lead next.</p></li>
+      <li><h3>If the panda wins</h3><p>He does the same: he keeps the cards of his suit, the trumps${all ? `, and every +${BIG} and −${BIG}` : ''}, and the rest go to the back room. The player with the best card leads next.</p></li>
       <li><h3>Scoring</h3><p>Add up the points on your cards. <b>If you won no tricks at all, you score double the panda's total.</b> If several players won none, they share it evenly (ignore fractions). His total can be below zero, and so can yours. A game is 4 rounds at 2 players, 3 at 3, 4 at 4. The highest total wins; a tie is a shared win.</p></li>
     </ol>
     ${exampleHtml()}

@@ -24,7 +24,7 @@
 import { SUIT_NAMES, SUIT_ANIMALS, DISPLAY_SUIT_ORDER, CONSTANTS, cardSuit, cardValue, cardName, describeEvent } from '../engine/index.js';
 import { esc, cardImg, cardBackImg, badgeImg, iconImg, pileImg, trumpCardImg, img, avatarId, PANDA_AVATAR } from './assets.js';
 import { turnPrompt, waitingText, winnerBanner, whyText, stepText, points } from './text.js';
-import { ptsHtml, ptsSr, scoresOf, rowSeatChips, rowShopHtml, rowEndPanel, total, signed } from './row-view.js';
+import { ptsHtml, ptsSr, scoresOf, rowSeatChips, rowShopHtml, rowEndPanel, rowCentreHtml, rowHandBoxHtml, total, signed } from './row-view.js';
 
 export { esc };
 
@@ -158,7 +158,7 @@ export function seatHtml(vm, s, area) {
     </header>
     <div class="seat__chips">${b.row ? rowSeatChips(vm, s) : `${suitChip}${keptChip}${curios}`}</div>
     <footer class="seat__score">
-      <span class="total" title="Total over finished rounds. This round so far: ${plural(roundPts, 'point', 'points')}">Total <b>${total(b.totals[s])}</b>${roundPts && b.phase !== 'over' ? `<small class="plus${roundPts < 0 ? ' plus--minus' : ''}"> ${signed(roundPts)} this round</small>` : ''}</span>
+      <span class="total" title="Total over finished rounds. This round so far: ${plural(roundPts, 'point', 'points')}">Total <b>${total(b.totals[s])}</b>${!b.row && roundPts && b.phase !== 'over' ? `<small class="plus${roundPts < 0 ? ' plus--minus' : ''}"> ${signed(roundPts)} this round</small>` : ''}</span>
     </footer>
   </article>`;
 }
@@ -172,7 +172,7 @@ export function tableHtml(vm) {
     const s = (vm.me + k) % n;
     seats.push(seatHtml(vm, s, k === 0 ? 'me' : `r${k}`));
   }
-  return `<div class="table" data-n="${n}">
+  return `<div class="table${vm.board.row ? ' table--row' : ''}" data-n="${n}">
     ${shopHtml(vm)}
     ${seats.slice(1).join('')}
     <div class="area-centre" data-stage="${esc(vm.frame ? vm.frame.kind : 'idle')}">${centreHtml(vm)}</div>
@@ -271,8 +271,7 @@ export function trickHtml(vm) {
   if (dec && dec.done) {
     msg = winnerBanner({ winner: dec.winner, card: dec.winningCard, byTrump: dec.byTrump }, names);
     why = whyText(dec.winningCard, dec.ledSuit, dec.byTrump, dec.winner === -1);
-  } else if (t && b.row && t.panda && t.plays.length === 1) {
-    msg = `The panda plays ${cardName(t.panda)}, the next card in his row.`;
+
   } else if (t && t.panda && t.plays.length === 1) {
     msg = `The panda answers ${cardName(t.panda)}.`;
   } else if (t && t.pandaSatOut && t.plays.length === 1) {
@@ -288,6 +287,7 @@ export function trickHtml(vm) {
 
 function centreHtml(vm) {
   const b = vm.board;
+  if (b.row) return rowCentreHtml(vm, playsHtml);
   if (b.phase === 'over') return `${statusHtml(vm)}<div class="trick"><p class="trick__title">Game over</p>${recapHtml(vm)}</div>`;
   return `${statusHtml(vm)}${trickHtml(vm)}`;
 }
@@ -331,6 +331,7 @@ export function decisionHtml() {
 }
 
 export function handBoxHtml(vm) {
+  if (vm.board.row) return rowHandBoxHtml(vm, handHtml);
   const who = vm.humanSeats.length > 1 ? `${esc(vm.names[vm.shown])}'s hand` : 'Your hand';
   if (vm.hand === null) {
     // Pass-and-play and it is not this human's decision (or nobody is human): never show a hand.
@@ -341,8 +342,6 @@ export function handBoxHtml(vm) {
   let legend = '';
   if (playing && vm.view.trick && vm.view.trick.ledSuit) {
     legend = '<p class="legend"><span class="hint-dot is-win">&#10003;</span> would win the trick as it stands <span class="hint-dot is-lose">&#10007;</span> would not. Dimmed cards cannot be played: hover or tap one to see why.</p>';
-  } else if (playing && vm.board.row) {
-    legend = `<p class="legend legend--lead" id="leadguide">You lead. <span class="hint-dot is-win">&#10003;</span> beats the panda's next card <span class="hint-dot is-lose">&#10007;</span> does not. ${matchesTouch() ? 'Tap' : 'Hover or focus'} a card to see what the trick would be worth, and to whom.</p>`;
   } else if (playing) {
     legend = `<p class="legend legend--lead" id="leadguide">You lead: play any card. The panda answers before anyone follows: <span class="hint-dot is-win">&#10003;</span> his answer does not beat that card (or he sits out) <span class="hint-dot is-lose">&#10007;</span> his answer beats it. ${matchesTouch() ? 'Tap a card to see his answer, tap it again to play it.' : 'Hover or focus a card to see his answer on the counter.'}</p>`;
   }

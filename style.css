@@ -100,7 +100,7 @@ small { font-size: 0.8em; }
 
 /* ---------- game screen ---------- */
 .game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
-.col--main { min-width: 0; display: grid; gap: 12px; }
+.col--main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 
 .table {
   display: grid; gap: 8px; padding: 10px; border-radius: 16px; border: 3px solid var(--felt-dark);
@@ -163,23 +163,79 @@ small { font-size: 0.8em; }
 .tplay__card { position: relative; }
 .shop--row .shop__title { margin-bottom: 8px; }
 .prow { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 5px; }
-.prow__slot { position: relative; min-width: 0; border-radius: 6px; }
-.prow__slot .cardimg { width: 100%; }
-.prow__slot.is-gone { aspect-ratio: 300 / 429; border: 2px dashed var(--line); display: grid; place-items: center; color: var(--ink-soft); font-size: 0.7rem; opacity: 0.7; }
+.prow__slot { position: relative; min-width: 0; min-height: 0; border-radius: 6px; aspect-ratio: 300 / 429; box-sizing: border-box; }
+.prow__slot .cardimg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.prow__slot.is-gone { border: 2px dashed var(--line); display: grid; place-items: center; color: var(--ink-soft); font-size: 0.7rem; opacity: 0.7; }
 .prow__slot.is-next .cardimg { box-shadow: 0 0 0 3px var(--gold); border-radius: 6%; }
 .prow__slot.is-next::after { content: 'next'; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); z-index: 3; background: var(--gold); color: var(--ink); font-size: 0.6rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; border-radius: 6px; padding: 0 6px; }
-.shop__his { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); min-width: 0; }
-.shop__double { font-size: 0.8rem; color: var(--ink-soft); }
-.shop__double b { color: var(--ink); }
-.shop--row .shop__piles { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 12px; }
 .mini--kept { position: relative; }
 .mini--kept .pts { top: auto; bottom: -5px; font-size: 0.6rem; border-width: 1px; padding: 0 3px; min-width: 0; line-height: 1.3; }
-.schip--keptrow { row-gap: 7px; padding-block: 4px 6px; }
-.schip.schip--none-won { white-space: normal; max-width: 100%; box-sizing: border-box; }
-.schip--none-won i { line-height: 1.15; min-width: 0; }
-.plus--minus { color: #b3261e; }
 .reck__none { font-size: 0.9rem; }
 .reck--row .mini { margin-bottom: 4px; }
+
+/* Nothing on this table changes height during a game (tests/row-browser.mjs measures it), so the page never jumps: every line and
+   row of cards has a space of its own, empty or not. */
+.shop--row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.shop--row .shop__counter, .shop--row .shop__his { grid-column: 1 / -1; }
+.shop--row .shop__id small { white-space: nowrap; }
+.shop--row .shop__piles { display: flex; gap: 8px; justify-self: end; }
+@media (max-width: 699px) { .shop--row .pile--stock, .shop--row .pile--back { display: none; } }
+.shop--row .pile { flex-direction: row; text-align: left; height: 44px; }
+.shop--row .pile__card, .shop--row .pile__card--trump { width: 28px; aspect-ratio: 300 / 429; }
+.shop--row .pile figcaption { align-items: flex-start; white-space: nowrap; font-size: 0.68rem; }
+.shop__his { display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: 34px 46px; align-items: center; gap: 4px 8px; }
+.shop__his .keptrow { grid-column: 1 / -1; }
+.shop__double { font-size: 0.78rem; line-height: 1.15; color: var(--ink-soft); }
+.shop__double b { color: var(--ink); }
+.holdpts { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.holdpts b { font-family: var(--font-display); font-size: 1.35rem; line-height: 1; }
+.holdpts i { font-style: normal; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
+.table--row .seat__chips { display: block; }
+.hold__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 34px; }
+@container (max-width: 178px) {
+  .hold__top { gap: 3px; }
+  .hold__top .holdpts i { display: none; }
+  .hold__top .schip { padding: 2px 5px 2px 4px; }
+  .hold__top .schip__name b { font-size: 0.8rem; }
+  .hold__top .schip--none i { font-size: 0.56rem; letter-spacing: 0; }
+}
+.hold__none { height: 46px; margin: 0; padding-top: 2px; box-sizing: border-box; font-size: 0.78rem; line-height: 1.2; color: var(--ink-soft); overflow: hidden; }
+/* Kept cards: each takes 28px while there is room, then they slide over one another. The card itself never shrinks. */
+.keptrow { --mw: 27px; display: flex; height: 46px; min-width: 0; padding: 1px var(--mw) 0 0; }
+.keptrow .mini { flex: 0 1 calc(var(--mw) + 2px); min-width: 0; width: auto; height: 39px; }
+.keptrow .mini .cardimg { width: var(--mw); max-width: none; }
+.keptrow .mini .pts { left: calc(var(--mw) / 2); }
+.table--row .seat { gap: 4px; }
+.table--row .seat__tags { height: 20px; overflow: hidden; flex-wrap: nowrap; gap: 3px; }
+.table--row .seat__tags .tag { white-space: nowrap; font-size: 0.62rem; line-height: 16px; padding: 1px 4px; letter-spacing: 0.02em; }
+.table--row .seat__score { height: 20px; }
+.table--row .seat__head .seat__tags:empty { display: flex; }
+.table--row .seat__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table--row .seat .badge { white-space: nowrap; }
+.table--row .status__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 1.5em; }
+.table--row .status__prompt { height: 2.9em; overflow: hidden; }
+.table--row .trick__title { height: 1.7em; line-height: 1.7em; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table--row .tplay__who { display: block; height: 1.3em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.table--row .tplay__who .tplay__avatar { display: none; }
+.table--row .tplay__tags { height: 28px; align-content: flex-start; }
+.table--row .recap { margin: 0; padding: 0; border: 0; }
+.table--row .tplays--recap { --tw: inherit; gap: 8px 6px; opacity: 0.55; }
+.table--row .tplays--recap .tplay__who { font-size: 0.72rem; margin-top: 4px; }
+.table--row .tplays--recap .mark { font-size: 0.58rem; }
+.trick__say { height: 118px; overflow: hidden; }
+.trick__say .steps { margin-top: 4px; }
+.handbox--row .handbox__title { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; white-space: nowrap; }
+.handbox--row .handbox__title .legend { margin: 0; font-size: 0.76rem; }
+.handbox--row .legend.is-off { visibility: hidden; }
+.handbox--row .card.is-blocked .cardimg { opacity: 1; filter: grayscale(0.85) brightness(0.6); }
+.handbox--row .handbox__title .hint-dot { margin: 0 2px 0 6px; font-size: 0.62rem; font-weight: 900; color: #fff; }
+.handbox--row .hand { min-height: calc(2 * var(--hw) * 1.43 + 16px); align-content: start; }
+.handbox--row .handbox__back { width: var(--hw); }
+.handbox--row .preview { height: 5.6em; min-height: 0; font-size: 0.92rem; line-height: 1.4; overflow: hidden; }
+.handbox--row .note { height: 2.8em; min-height: 0; font-size: 0.86rem; line-height: 1.4; overflow: hidden; }
+
+/* The note about Playtest rules goes under the game, out of the way. */
+.game > .rules-flag { order: 9; }
 
 /* long rows of the panda's cards wrap inside the seat */
 .schip--curios { flex-wrap: wrap; white-space: normal; max-width: 100%; box-sizing: border-box; }
@@ -436,15 +492,28 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
   .pile__card { width: 68px; }
   .pile figcaption { align-items: center; font-size: 0.74rem; }
   .gallery__cards > * { max-width: 120px; }
-  .shop--row { grid-template-columns: minmax(0, 1fr) auto; }
+  .shop--row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .shop--row .shop__panda { flex-direction: row; width: auto; text-align: left; align-items: center; }
   .shop--row .shop__avatar { width: 44px; height: 44px; }
-  .shop--row .shop__counter { grid-column: 1 / -1; grid-row: 2; }
-  .shop--row .shop__his { grid-column: 1 / -1; grid-row: 3; }
-  .shop--row .shop__piles { justify-self: end; grid-template-columns: repeat(3, auto); gap: 16px; }
-  .shop--row .pile { flex-direction: row; text-align: left; }
-  .shop--row .pile__card { width: 34px; }
-  .shop--row .pile figcaption { align-items: flex-start; }
+  .shop--row .shop__piles { gap: 16px; }
+  .shop--row .pile figcaption { font-size: 0.74rem; }
+  .shop__his { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: 46px; }
+  .shop__his .keptrow { grid-column: 3; grid-row: 1; }
+  .shop__double { grid-column: 4; }
+  .trick__say { height: 122px; }
+  /* the players sit beside the trick, clockwise from the one looking, so the hand is not pushed down the page */
+  .table--row.table[data-n='2'] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); grid-template-areas: 'shop shop' 'r1 centre' 'me centre'; }
+  .table--row.table[data-n='3'] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: 'shop shop shop' 'r1 centre r2' 'me centre .'; }
+  .table--row.table[data-n='4'] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: 'shop shop shop' 'r1 centre r2' 'me centre r3'; }
+  .table--row.table[data-n='2'] .seat, .table--row.table[data-n='2'] .area-centre { max-width: none; }
+  /* one row for all twelve cards: they overlap a little when the hand is full, and spread out as it empties */
+  .handbox--row .hand { --hw: 92px; flex-wrap: nowrap; justify-content: center; gap: 0 4px; min-height: calc(var(--hw) * 1.43 + 10px); padding-right: 26px; }
+  .handbox--row .card { flex: 0 1 var(--hw); min-width: 0; width: auto; align-self: flex-start; }
+  .handbox--row .card .cardimg { width: var(--hw); max-width: none; }
+  .handbox--row .card__hint { right: 2px; bottom: 2px; }
+  .handbox--row .handbox__back { width: var(--hw); height: auto; }
+  .handbox--row .preview { height: 2.8em; }
+  .handbox--row .note { height: 1.4em; }
   .prow { grid-template-columns: repeat(12, minmax(0, 1fr)); max-width: 980px; }
   .how__example { --tw: 72px; }
   .reck .mini { width: 38px; }

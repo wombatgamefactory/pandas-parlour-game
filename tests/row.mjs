@@ -16,6 +16,7 @@ import { suite, same, conservation, cards } from './lib.mjs';
 
 const { check, done } = suite('row');
 const ROW = { PANDA_ROW: 'on' };
+const FIVES = { ...ROW, FIVES: 'all' }; // the +5s and -5s count for whoever wins them
 const HAND = 12;
 
 // ---------- the deal ----------
@@ -44,7 +45,7 @@ check('it is the standard game; the earlier one is dealt exactly as before for t
   const a = createGame({ seed: 9, players: 3, rules: { PANDA_ROW: 'off' } });
   return createGame({ seed: 9, players: 3 }).row !== null && a.row === null && a.counter.length === CONSTANTS.COUNTER_SIZE && a.hands[0].length === 12 && !a.hands.flat().some((c) => cardValue(c) > 12);
 })());
-check('rules codes: std whatever the other switches say; the earlier game is row-off, then its own switches', rulesCode(DEFAULT_RULES) === 'std' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'on' }) === 'std' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off' }) === 'row-off' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'off' }) === 'row-off+pt-off+cur-3');
+check('rules codes: std whatever the other switches say; the earlier game is row-off, then its own switches', rulesCode(DEFAULT_RULES) === 'std' && rulesCode({ ...DEFAULT_RULES, PANDA_TRUMPS: 'off', CURIO: '3' }) === 'std' && rulesCode({ ...DEFAULT_RULES, FIVES: 'all' }) === 'fives-all' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off', FIVES: 'all' }) === 'row-off' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off' }) === 'row-off' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'off' }) === 'row-off+pt-off+cur-3');
 
 // ---------- points ----------
 check('points: each 14 is +5, each 2 is -5, every other card 1', fullDeck(15).every((c) => cardPoints(c) === ({ 14: 5, 2: -5 }[cardValue(c)] || 1)));
@@ -57,7 +58,7 @@ let tricks = 0;
 const wrong = [];
 for (const [i, f] of fixtures.entries()) {
   const { state: st } = startGame({
-    seed: i, players: f.n, rules: ROW, firstDealer: (f.leader + f.n - 1) % f.n, manualSeats: [0, 1, 2, 3].slice(0, f.n),
+    seed: i, players: f.n, rules: f.fives ? FIVES : ROW, firstDealer: (f.leader + f.n - 1) % f.n, manualSeats: [0, 1, 2, 3].slice(0, f.n),
     deals: [{ hands: f.hands, counter: f.row, stock: f.aside }],
   });
   if (st.trump !== f.trump) wrong.push(`hand ${i}: trumps`);
@@ -74,13 +75,14 @@ for (const [i, f] of fixtures.entries()) {
 }
 const none = fixtures.filter((f) => f.suits.includes(null));
 check(`${fixtures.length} hands (${tricks} tricks; ${none.length} with a player on no tricks) play out as in the Python version: his card, the winner, who leads, every suit and score`,
-  wrong.length === 0 && tricks > 1000 && none.length > 30 && none.some((f) => f.suits.filter((s) => s === null).length > 1) && none.some((f) => f.panda_score < 0), wrong.slice(0, 5).join('; '));
+  wrong.length === 0 && tricks > 1000 && none.length > 30 && none.some((f) => f.suits.filter((s) => s === null).length > 1) && none.some((f) => f.panda_score < 0) && fixtures.filter((f) => f.fives).length >= 60, wrong.slice(0, 5).join('; '));
 
 // ---------- whole games: nothing lost, nothing leaked, scores counted again from the tricks ----------
 let bad = null; let games = 0; let minus = 0; let noTricks = 0;
 for (const n of [2, 3, 4]) {
-  for (let s = 0; s < 40; s++) {
-    const st = createGame({ seed: `w${s}`, players: n, rules: ROW });
+  for (let s = 0; s < 50; s++) {
+    const all5 = s >= 30;
+    const st = createGame({ seed: `w${s}`, players: n, rules: all5 ? FIVES : ROW });
     const rng = makeRng(`r${s}`);
     while (st.toAct !== null) {
       const v = viewFor(st, st.toAct);
@@ -99,7 +101,7 @@ for (const n of [2, 3, 4]) {
       for (const t of r.tricks) {
         const all = [...t.plays.map((p) => p.card), t.panda];
         if (suit[t.winner] === undefined) suit[t.winner] = cardSuit(t.winningCard);
-        for (const c of all) if (cardSuit(c) === suit[t.winner]) pts[t.winner] = (pts[t.winner] || 0) + ({ 14: 5, 2: -5 }[cardValue(c)] || 1);
+        for (const c of all) if (cardSuit(c) === suit[t.winner] || (all5 && [2, 14].includes(cardValue(c)))) pts[t.winner] = (pts[t.winner] || 0) + ({ 14: 5, 2: -5 }[cardValue(c)] || 1);
       }
       const out = r.scores.map((_, q) => q).filter((q) => suit[q] === undefined);
       const p = pts[-1] || 0;
@@ -156,7 +158,7 @@ check('walking the events over the table gives the live table, every sentence is
   const names = ['Charles', 'You', 'Jean', 'Alan'];
   for (const n of [2, 3, 4]) {
     for (let s = 0; s < 15; s++) {
-      const { state: st } = startGame({ seed: `t${s}`, players: n, rules: ROW });
+      const { state: st } = startGame({ seed: `t${s}`, players: n, rules: s % 3 ? ROW : FIVES });
       const rng = makeRng(`t${s}`);
       let b = boardFromState(st, [0]);
       while (st.toAct !== null) {

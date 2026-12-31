@@ -100,6 +100,7 @@ const OLD = /curio|restock|sits out|the counter|\bbell|walking panda|earlier ver
   check('How to play: the cards and what they are worth, the deal, who a -3 counts for, no tricks', /60 cards in four suits, numbered 1 to 15/.test(how) && /14 is \+5<\/b>, the <b>8 is \+3<\/b> and every other card is \+1, <b>if it is your scoring suit/.test(how) && /2 is −3 for everyone/.test(how)
     && /Deal 12 cards to each player/.test(how) && /Keep every −3 as well, whatever its suit/.test(how) && /double the panda's total/.test(how));
   check('setup, How to play and gallery: complete, with nothing of the earlier versions or of another game', !BAD.test(html + how + galleryHtml()) && !OLD.test(html + how + galleryHtml()) && !/ned kelly|sinbad|snowy river|waltzing|ahab/i.test(html + how));
+  check('How to play and the hand: both score symbols are shown and explained', /a suit icon means <b>if this is your scoring suit/.test(how) && /sym--everyone"[^>]*><\/i> means <b>everyone/.test(how) && ['teapot', 'umbrella', 'pen', 'everyone'].every((x) => how.includes(`sym--${x}`)));
   check('hand: sorted Teapots, Umbrellas, Watches, Pens, then rank', same(displaySort(cards('P3 W9 U10 T7 T2 P1 U2 W1')), cards('T2 T7 U2 U10 W1 W9 P1 P3')));
 }
 

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "total_bytes": 1455036,
+ "total_bytes": 1470022,
  "assets": [
   {
    "id": "favicon",
@@ -811,6 +811,56 @@
    "status": "real",
    "what": "Landing hero, wide (desktop): the panda behind his counter, title on a cream ribbon",
    "source": "AI-Art/pandas-parlour-key-art-wide-v2.png"
+  },
+  {
+   "id": "score-teapot",
+   "file": "score-teapot.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 1442,
+   "status": "real",
+   "what": "Score symbol: teapot silhouette, \"if this is your scoring suit\"",
+   "source": "images/suit-icon-teapot.png"
+  },
+  {
+   "id": "score-umbrella",
+   "file": "score-umbrella.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 1834,
+   "status": "real",
+   "what": "Score symbol: umbrella silhouette, \"if this is your scoring suit\"",
+   "source": "images/suit-icon-umbrella.png"
+  },
+  {
+   "id": "score-watch",
+   "file": "score-watch.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 4354,
+   "status": "real",
+   "what": "Score symbol: watch silhouette, \"if this is your scoring suit\"",
+   "source": "images/suit-icon-watch.png"
+  },
+  {
+   "id": "score-pen",
+   "file": "score-pen.webp",
+   "width": 128,
+   "height": 128,
+   "bytes": 1578,
+   "status": "real",
+   "what": "Score symbol: pen silhouette, \"if this is your scoring suit\"",
+   "source": "images/suit-icon-pen.png"
+  },
+  {
+   "id": "score-everyone",
+   "file": "score-everyone.webp",
+   "width": 256,
+   "height": 144,
+   "bytes": 5778,
+   "status": "real",
+   "what": "Score symbol: the five animals as a crowd, \"for everyone\"",
+   "source": "AI-Art/pandas-parlour-icon-everyone-v2.png"
   }
  ]
 }

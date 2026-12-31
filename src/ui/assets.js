@@ -26,8 +26,9 @@ const BUILT_IN = {
   'hero-wide': 'hero-wide-web.webp', // landing hero, wide (700 px and up)
   favicon: 'favicon.png',
   'table-texture': 'table-texture.webp',
+  'score-everyone': 'score-everyone.webp', // the score symbols are drawn by style.css (.sym), in the colour of the text beside them
 };
-for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`card-trump-${s}`] = `cards/card-trump-${s}.webp`; }
+for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`score-${s}`] = `score-${s}.webp`; BUILT_IN[`card-trump-${s}`] = `cards/card-trump-${s}.webp`; }
 for (let s = 1; s <= 5; s++) BUILT_IN[`avatar-${s}`] = `avatar-${s}.webp`;
 for (const c of fullDeck()) BUILT_IN[cardFace(c)] = `cards/${cardFace(c)}.webp`; // all 60 cards
 

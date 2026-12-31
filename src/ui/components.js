@@ -6,7 +6,7 @@
 // Nothing on the table changes height during a game: every line and row of cards has a place of its own, empty or not
 // (style.css; tests/row-browser.mjs measures it).
 
-import { SUIT_NAMES, CONSTANTS, cardSuit, cardName, cardPoints, rowScores, describeEvent } from '../engine/index.js';
+import { DISPLAY_SUIT_ORDER, SUIT_NAMES, CONSTANTS, cardSuit, cardName, cardPoints, rowScores, describeEvent } from '../engine/index.js';
 import { esc, cardImg, cardBackImg, badgeImg, pileImg, trumpCardImg, img, avatarId, PANDA_AVATAR } from './assets.js';
 import { turnPrompt, waitingText, winnerBanner, stepText, signed, total } from './text.js';
 
@@ -27,21 +27,20 @@ function pandaAvatar(cls = 'shop__avatar') {
 
 // ---------- cards with their points ----------
 
-/** Who a card's points count for, in the words of the banner: every card says it the same way. */
-const WHO = { suit: ['your suit', 'if this is your scoring suit'], all: ['everyone', 'for everyone'] };
+/** Who a card's points count for: the symbol on its tab, and the words for it (How to play, the key, a screen reader). */
+export const WHO = { suit: 'if this is your scoring suit', all: 'for everyone' };
 const whoOf = (card) => (cardPoints(card) < 0 ? 'all' : 'suit');
+/** A score symbol: a suit's icon ("if this is your scoring suit") or the crowd, 'everyone'. The same two as on the printed cards. */
+export const symbol = (name) => `<i class="sym sym--${name}" aria-hidden="true"></i>`;
 
-/**
- * A card with its scoring banner along the bottom: the points and who they count for. The words are short on a small card and
- * left out on a tiny one (style.css), where the colour says it. `alt` '' leaves the name to what is around the card.
- */
+/** A card with its scoring tab at the foot: the points, and the symbol for who they count for. `alt` '' leaves the name to what is around the card. */
 export function faceHtml(card, { alt = cardName(card) + ptsSr(card), cls = '' } = {}) {
   const p = cardPoints(card);
-  const [short, long] = WHO[whoOf(card)];
-  return `<span class="face">${cardImg(card, { cls, alt })}<span class="score score--${p < 0 ? 'minus' : p > 1 ? 'plus' : 'one'}" data-pts="${p}" aria-hidden="true"><b>${signed(p)}</b><i class="score__short">${short}</i><i class="score__long">${long}</i></span></span>`;
+  const who = whoOf(card) === 'all' ? 'everyone' : cardSuit(card);
+  return `<span class="face">${cardImg(card, { cls, alt })}<span class="score score--${p < 0 ? 'minus' : p > 1 ? 'plus' : 'one'}" data-pts="${p}" data-who="${who}" aria-hidden="true"><b>${signed(p)}</b>${symbol(who)}</span></span>`;
 }
 /** What a screen reader hears after the card's name. */
-export const ptsSr = (card) => (cardPoints(card) === 1 ? '' : `, worth ${signed(cardPoints(card))} ${WHO[whoOf(card)][1]}`);
+export const ptsSr = (card) => (cardPoints(card) === 1 ? '' : `, worth ${signed(cardPoints(card))} ${WHO[whoOf(card)]}`);
 
 export const scoresOf = (b) => rowScores(b.suits, b.keptCards, b.row.kept);
 
@@ -244,8 +243,8 @@ function handHtml(vm) {
 }
 
 /** The hand: one row (two on a phone) that keeps its height as cards are played, then the key to the marks, the hint and the note, each in its own space. */
-/** What the banners mean, for a screen whose cards are too small to say it (style.css hides it on a big one). */
-const SCORE_KEY = `<p class="scorekey"><span class="score--one">+</span> ${WHO.suit[1]} <span class="score--minus">−</span> ${WHO.all[1]}</p>`;
+/** What the two symbols on the cards mean, above the hand. */
+const SCORE_KEY = `<p class="scorekey"><span>${DISPLAY_SUIT_ORDER.map(symbol).join('')} ${WHO.suit}</span> <span class="is-all">${symbol('everyone')} ${WHO.all}</span></p>`;
 
 export function handBoxHtml(vm) {
   if (vm.hand === null && vm.humanSeats.length === 0) return '';

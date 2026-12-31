@@ -5,7 +5,7 @@
 import { DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS } from '../engine/index.js';
 import { GAME_NAME, AT_A_GLANCE } from '../game-config.js';
 import { assetUrl, img, badgeImg, cardBackImg, trumpCardImg, esc } from './assets.js';
-import { faceHtml } from './components.js';
+import { faceHtml, symbol } from './components.js';
 
 const ICON_PLAYERS = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="13" cy="12" r="6" fill="#e3a82b"/><path d="M3 34c0-7 4.5-12 10-12s10 5 10 12z" fill="#e3a82b"/><circle cx="28" cy="12" r="6" fill="#8e2f45"/><path d="M18 34c0-7 4.5-12 10-12s10 5 10 12z" fill="#8e2f45"/></svg>';
 const ICON_TIME = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#e3a82b" stroke-width="3"/><path d="M20 10v10l7 4" stroke="#8e2f45" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>';
@@ -65,7 +65,7 @@ export function howToPlayHtml() {
     <p class="how__lead"><b>The panda's whole hand is face up.</b> He plays it from left to right, one card a trick, so you can see what is coming. Some of it you want. Some of it you want somebody else to have.</p>
     <h3 class="how__h">A round, in six steps</h3>
     <ol class="how__steps">
-      <li><h3>The cards</h3><p>${RANKS * 4} cards in four suits, numbered 1 to ${RANKS}. The banner on a card says what it scores and for whom. In each suit the <b>14 is +5</b>, the <b>8 is +3</b> and every other card is +1, <b>if it is your scoring suit</b>. The <b>2 is −3 for everyone</b>.</p>
+      <li><h3>The cards</h3><p>${RANKS * 4} cards in four suits, numbered 1 to ${RANKS}. The tab at the foot of a card shows what it scores and for whom: a suit icon means <b>if this is your scoring suit</b>, and the crowd ${symbol('everyone')} means <b>everyone</b>. In each suit the <b>14 is +5</b>, the <b>8 is +3</b> and every other card is +1, <b>if it is your scoring suit</b>. The <b>2 is −3 for everyone</b>.</p>
         ${specialsHtml()}
         <ul class="how__suits" aria-label="The suits">${suits}</ul></li>
       <li><h3>The deal</h3><p>Deal ${hs[3]} cards to each player, and ${hs[3]} face up in a row for the panda. Any left over are set aside, unseen. The suit he has most of is <b>his scoring suit</b>, and it is trumps for the round. If two suits are level, it is the one with the highest card (then the one furthest left). The player on the dealer's left leads.</p></li>

@@ -61,7 +61,7 @@ export function describeEvent(ev, names) {
       return `${s} ${verb(s, 'wins')} trick ${ev.trickNo} with ${cardName(ev.card)}.`;
     }
     case 'trumps-set': {
-      const end = `so ${SUIT_NAMES[ev.suit]} are his suit, and trumps for this round.`;
+      const end = `so ${SUIT_NAMES[ev.suit]} are his scoring suit, and trumps for this round.`;
       if (!ev.level.length) return `The panda has ${ev.count} ${SUIT_NAMES[ev.suit]} in his row, more than any other suit, ${end}`;
       const same = [ev.suit, ...ev.level.map((x) => x.suit)].map((x) => `${ev.count} ${SUIT_NAMES[x]}`);
       const tie = ev.level.some((x) => cardValue(x.card) === cardValue(ev.card));

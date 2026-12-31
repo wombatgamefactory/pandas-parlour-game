@@ -92,6 +92,7 @@ async function playGame(name, n, size, touch) {
         kept: Object.fromEntries(all('[data-keptcards]').map((e) => [e.dataset.keptcards, { cards: all('.cardimg', e).map(id), points: e.querySelector('[data-points]').textContent }])),
         none: Object.fromEntries(all('[data-none]').map((e) => [e.dataset.none, e.querySelector('[data-points]').textContent])),
         suits: Object.fromEntries(all('[data-suit-seat][data-suit]').map((e) => [e.dataset.suitSeat, e.dataset.suit])),
+        tabs: all('.face').filter((f) => f.offsetWidth).flatMap((f) => { const s = f.querySelector('.score'); const y = s.querySelector('.sym'); const a = f.getBoundingClientRect(); const r = s.getBoundingClientRect(); const c = f.querySelector('.cardimg').dataset.asset.slice(5); const want = c.endsWith('-2') ? 'everyone' : c.split('-')[0]; const g = getComputedStyle(y); return s.dataset.who === want && y.classList.contains(`sym--${want}`) && /score-/.test(g.maskImage || g.webkitMaskImage) && y.offsetHeight >= 9 && r.left >= a.left && r.right <= a.right && s.scrollWidth <= s.clientWidth + 1 ? [] : [`${c}: ${s.dataset.who} ${y.offsetHeight} ${s.scrollWidth}/${s.clientWidth}`]; }),
         badges: all('.hand .card').map((e) => [e.dataset.card, e.querySelector('.score').dataset.pts]).concat(all('#prow [data-row]').map((e) => [e.dataset.card, e.querySelector('.score').dataset.pts])),
       };
     }).catch(() => ({}));
@@ -118,6 +119,7 @@ async function playGame(name, n, size, touch) {
     if (row.slice(row.length - whole.length).join() !== whole.join()) bad.push(`row ${whole} after ${row}`);
     if (s.row.length + s.gone !== 12 || (s.row.length && (s.next.length !== 1 || s.next[0] !== s.row[0]))) bad.push(`row: ${s.row.length} left, ${s.gone} gone, next ${s.next}`);
     if (!!s.his !== s.plays.length > 0) bad.push('he plays second');
+    if (s.tabs.length) bad.push(`tab ${s.tabs[0]}`);
     for (const [c, p] of s.badges) if (Number(p) !== points(c)) bad.push(`${c} shows ${p}`);
     // everybody's score so far
     const none = Object.keys(s.none).length;

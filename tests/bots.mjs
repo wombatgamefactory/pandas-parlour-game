@@ -61,18 +61,18 @@ function playGame({ levels, seed, rounds = null }) {
 {
   const med = (g, seat) => getBot('medium').chooseAction(viewFor(g, seat), { s: 1 }).card;
   const g1 = position({ hands: [cards('W9 W4 U3'), cards('U6 U1 U4'), cards('T1 T3 T5')], row: cards('W2 T9 T10'), suits: ['watch', 'umbrella', 'teapot'] });
-  check('Medium leads low when the panda\'s next card is a -5', med(g1, 0) === 'umbrella-3' || med(g1, 0) === 'watch-4', med(g1, 0));
+  check('Medium leads low when the panda\'s next card is a -3', med(g1, 0) === 'umbrella-3' || med(g1, 0) === 'watch-4', med(g1, 0));
   const g2 = position({ hands: [cards('U5 W1'), cards('U9 U7'), cards('T1 T3')], row: cards('U2 T9'), suits: ['umbrella', 'umbrella', 'teapot'] });
   play(g2, 'U5');
   const g3 = position({ hands: [cards('U5 W1'), cards('U9 U3'), cards('T1 T3')], row: cards('U2 T9'), suits: [null, null, null] });
   play(g3, 'U5');
-  check('Medium loses a trick that costs points when it can (U3, not U9, on a -5), and plays on when it cannot', med(g3, 1) === 'umbrella-3' && ['umbrella-7', 'umbrella-9'].includes(med(g2, 1)));
+  check('Medium loses a trick that costs points when it can (U3, not U9, on a -3), and plays on when it cannot', med(g3, 1) === 'umbrella-3' && ['umbrella-7', 'umbrella-9'].includes(med(g2, 1)));
   const g4 = position({ hands: [cards('U5 W1'), cards('U14 U3'), cards('T1 T3')], row: cards('U8 T9'), suits: [null, 'umbrella', null] });
   play(g4, 'U5');
   check('Medium wins a trick worth having (U14 over the panda\'s +3)', med(g4, 1) === 'umbrella-14');
   const g5 = position({ hands: [cards('U9 W3'), cards('T2 T5'), cards('U1 W4')], row: cards('U4 T9'), suits: ['umbrella', 'teapot', 'watch'] });
   play(g5, 'U9');
-  check('Medium gives its -5 to a rival who is winning, whatever their suit', med(g5, 1) === 'teapot-2');
+  check('Medium gives its -3 to a rival who is winning, whatever their suit', med(g5, 1) === 'teapot-2');
 }
 
 // ---------- Hard ----------

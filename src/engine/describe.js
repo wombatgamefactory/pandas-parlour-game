@@ -69,7 +69,7 @@ export function describeEvent(ev, names) {
     }
     case 'suit-set': {
       const s = who(ev.seat);
-      return `${s} ${verb(s, 'wins')} for the first time, with ${cardName(ev.card)}: ${SUIT_NAMES[ev.suit]} are ${s === 'You' ? 'your' : 'their'} suit.`;
+      return `${s} ${verb(s, 'wins')} for the first time, with ${cardName(ev.card)}: ${SUIT_NAMES[ev.suit]} are ${s === 'You' ? 'your' : 'their'} scoring suit.`;
     }
     case 'kept': {
       const s = who(ev.seat);

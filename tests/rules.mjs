@@ -31,8 +31,8 @@ const ev = (evs, type) => evs.find((e) => e.type === type) || { missing: type, c
   check('cards: 60, four suits of 1 to 15', deck.length === 60 && new Set(deck).size === 60 && SUITS.every((s) => deck.filter((c) => cardSuit(c) === s).length === 15) && Math.max(...deck.map(cardValue)) === 15);
   check('cards: isCard accepts those 60 only', deck.every((c) => isCard(c)) && !isCard('pen-16') && !isCard('pink-1') && !isCard(7) && !isCard('pen-0'));
   check('cards: names, faces, sorting and the bots\' tie-break order', cardName('pen-7') === 'Pen 7' && listCardNames(cards('P3 T4 W1')) === 'Pen 3, Teapot 4 and Watch 1' && cardFace('pen-7') === 'card-pen-7' && same(sortCards(cards('T2 U10 P1 U2 W5')), cards('U2 U10 W5 P1 T2')) && cardInt('teapot-15') === 63);
-  check('points: each 14 is +5, each 8 is +3, each 2 is -5, every other card 1', deck.every((c) => cardPoints(c) === ({ 14: 5, 8: 3, 2: -5 }[cardValue(c)] || 1)));
-  check('points: a -5 counts for whoever wins it; the +5, the +3 and the rest only in the winner\'s own suit', deck.every((c) => SUITS.every((s) => countsFor(s, c) === (cardSuit(c) === s || cardValue(c) === 2))));
+  check('points: each 14 is +5, each 8 is +3, each 2 is -3, every other card 1', deck.every((c) => cardPoints(c) === ({ 14: 5, 8: 3, 2: -3 }[cardValue(c)] || 1)));
+  check('points: a -3 counts for whoever wins it; the +5, the +3 and the rest only in the winner\'s own suit', deck.every((c) => SUITS.every((s) => countsFor(s, c) === (cardSuit(c) === s || cardValue(c) === 2))));
   check('there are no switches, and an unknown rule is refused', VARIANTS.length === 0 && same(resolveVariants({}), {}) && throws(() => createGame({ seed: 1, players: 3, rules: { PANDA_ROW: 'off' } }), /Unknown rule/));
 }
 
@@ -83,7 +83,7 @@ check('his suit is the one he has most of, then the one with the highest card, t
 {
   const g = position({ hands: [cards('U5 W1'), cards('U14 W2'), cards('T2 W3')], row: cards('P3 W9'), pandaKept: cards('P8') });
   const e = play(g, 'U5', 'U14', 'T2');
-  check('he wins with a trump: he keeps his suit and the -5, not a +5 of another suit; the player with the best card leads', ev(e, 'trick-won').winner === -1 && same(ev(e, 'kept').cards, cards('T2 P3')) && ev(e, 'kept').seat === -1 && same(g.row.kept, cards('P8 T2 P3')) && g.toAct === 1 && g.suits.every((s) => s === null));
+  check('he wins with a trump: he keeps his suit and the -3, not a +5 of another suit; the player with the best card leads', ev(e, 'trick-won').winner === -1 && same(ev(e, 'kept').cards, cards('T2 P3')) && ev(e, 'kept').seat === -1 && same(g.row.kept, cards('P8 T2 P3')) && g.toAct === 1 && g.suits.every((s) => s === null));
 }
 
 // ---------- following, and who wins ----------
@@ -156,7 +156,7 @@ check('a tie on the top total is a shared win; equal totals share a rank', (() =
           for (const c of [...t.plays.map((p) => p.card), t.panda]) {
             const own = cardSuit(c) === suit[t.winner];
             const k = cardValue(c);
-            pts[t.winner] = (pts[t.winner] || 0) + (k === 2 ? -5 : !own ? 0 : k === 14 ? 5 : k === 8 ? 3 : 1);
+            pts[t.winner] = (pts[t.winner] || 0) + (k === 2 ? -3 : !own ? 0 : k === 14 ? 5 : k === 8 ? 3 : 1);
             if (k === 2 && !own) off++;
           }
         }
@@ -173,7 +173,7 @@ check('a tie on the top total is a shared win; equal totals share a rank', (() =
       games++;
     }
   }
-  check(`${games} random games: every card in one place, views hide hands and the cards set aside, the scores add up again from the tricks (${minus} below zero, ${noTricks} with no tricks, ${off} -5s of another suit)`, bad === null && minus > 20 && noTricks > 5 && off > 100, bad);
+  check(`${games} random games: every card in one place, views hide hands and the cards set aside, the scores add up again from the tricks (${minus} below zero, ${noTricks} with no tricks, ${off} -3s of another suit)`, bad === null && minus > 20 && noTricks > 5 && off > 100, bad);
 }
 
 // ---------- what a seat may know ----------
@@ -206,5 +206,5 @@ check('How to play: its tricks and its scores follow the rules, and each leader 
   const sc = rowScores(suits, kept, panda);
   return same({ panda: sc.panda, Charles: sc.seats[0], Loretta: sc.seats[1], Jean: sc.seats[2] }, EXAMPLE.scores);
 })());
-check('the numbers of the game are one table', same(CONSTANTS.HAND_SIZE, { 2: 12, 3: 12, 4: 12 }) && same(CONSTANTS.POINTS, { 2: -5, 8: 3, 14: 5 }));
+check('the numbers of the game are one table', same(CONSTANTS.HAND_SIZE, { 2: 12, 3: 12, 4: 12 }) && same(CONSTANTS.POINTS, { 2: -3, 8: 3, 14: 5 }));
 done();

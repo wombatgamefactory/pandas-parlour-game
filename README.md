@@ -10,10 +10,10 @@ A trick-taking card game for 2 to 4 players, played in the browser. The shop is 
 
 The deck is 60 cards in four suits (Teapots, Umbrellas, Watches and Pens), numbered 1 to 15.
 
-- Every card is worth 1 point, except three in each suit: the 14 is worth +5, the 8 is worth +3 and the 2 is worth -5.
-- Everyone is dealt 12 cards, and the panda has 12 face up in a row. Any left over are set aside, unseen. The suit he has most of is his suit (if two are level, the one with the highest card, then the one furthest left), and his suit is trumps for the round.
+- Every card is worth 1 point, except three in each suit: the 14 is worth +5, the 8 is worth +3 and the 2 is worth -3. A banner on each card says so.
+- Everyone is dealt 12 cards, and the panda has 12 face up in a row. Any left over are set aside, unseen. The suit he has most of is his scoring suit (if two are level, the one with the highest card, then the one furthest left), and it is trumps for the round.
 - The panda plays second in every trick: always the card at the left end of his row, whatever was led. Players follow suit if they can, and the highest trump or else the highest card of the led suit takes the whole trick.
-- The suit of the first card you win with is your suit. From every trick you win you keep the cards of your suit, and every -5 whatever its suit, face up in front of you; the rest score for nobody. The panda does the same with his suit when he wins, and then the player with the best card leads.
+- The suit of the first card you win with is your scoring suit. From every trick you win you keep the cards of that suit, and every -3 whatever its suit, face up in front of you; the rest score for nobody. The panda does the same with his suit when he wins, and then the player with the best card leads.
 - At the end of a round, add up the points on your cards. **A player who won no tricks scores double the panda's total**, shared evenly if several won none (fractions are ignored).
 - A game is 4 rounds at 2 players, 3 at 3 and 4 at 4. The highest total wins; a tie is a shared win.
 

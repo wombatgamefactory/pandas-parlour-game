@@ -38,13 +38,13 @@ if (part('setup')) {
   await page.screenshot({ path: path.join(SHOTS, 'setup.png'), fullPage: true });
   const s = await page.evaluate(() => ({ text: document.body.textContent, choices: document.querySelectorAll('[name="which-panda"], .rule, #rules-panel, a[data-action=rulebook]').length, broken: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).length }));
   check('setup: one game, with no choice of version, no Playtest panel and no rule book link', s.choices === 0 && !/Playtest|earlier version/.test(s.text));
-  check('setup: How to play shows the special cards; no broken picture, no sideways scroll, no errors', /The 14: \+5/.test(s.text) && s.broken === 0 && (await overflow(page)) <= 0 && page.problems.length === 0, page.problems.join('; '));
+  check('setup: How to play shows the special cards; no broken picture, no sideways scroll, no errors', /The 2 is −3 for everyone/.test(s.text) && s.broken === 0 && (await overflow(page)) <= 0 && page.problems.length === 0, page.problems.join('; '));
   await page.context().close();
 }
 
 const val = (c) => Number(c.split('-')[1]);
 const suitOf = (c) => c.split('-')[0];
-const points = (c) => ({ 14: 5, 8: 3, 2: -5 }[val(c)] || 1);
+const points = (c) => ({ 14: 5, 8: 3, 2: -3 }[val(c)] || 1);
 const sum = (cards) => cards.reduce((a, c) => a + points(c), 0);
 const num = (x) => Number(String(x).replace('−', '-').replace('+', ''));
 
@@ -92,7 +92,7 @@ async function playGame(name, n, size, touch) {
         kept: Object.fromEntries(all('[data-keptcards]').map((e) => [e.dataset.keptcards, { cards: all('.cardimg', e).map(id), points: e.querySelector('[data-points]').textContent }])),
         none: Object.fromEntries(all('[data-none]').map((e) => [e.dataset.none, e.querySelector('[data-points]').textContent])),
         suits: Object.fromEntries(all('[data-suit-seat][data-suit]').map((e) => [e.dataset.suitSeat, e.dataset.suit])),
-        badges: all('.hand .card').map((e) => [e.dataset.card, e.querySelector('.pts').dataset.pts]).concat(all('#prow [data-row]').map((e) => [e.dataset.card, e.querySelector('.pts').dataset.pts])),
+        badges: all('.hand .card').map((e) => [e.dataset.card, e.querySelector('.score').dataset.pts]).concat(all('#prow [data-row]').map((e) => [e.dataset.card, e.querySelector('.score').dataset.pts])),
       };
     }).catch(() => ({}));
     if (s.over) break;

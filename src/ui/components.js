@@ -27,19 +27,26 @@ function pandaAvatar(cls = 'shop__avatar') {
 
 // ---------- cards with their points ----------
 
-/** The points on a card, drawn over the face: they are not on the printed faces. `small` (tiny cards) shows only the cards not worth 1. */
-export function ptsHtml(card, small = false) {
+/** Who a card's points count for, in the words of the banner: every card says it the same way. */
+const WHO = { suit: ['your suit', 'if this is your scoring suit'], all: ['everyone', 'for everyone'] };
+const whoOf = (card) => (cardPoints(card) < 0 ? 'all' : 'suit');
+
+/**
+ * A card with its scoring banner along the bottom: the points and who they count for. The words are short on a small card and
+ * left out on a tiny one (style.css), where the colour says it. `alt` '' leaves the name to what is around the card.
+ */
+export function faceHtml(card, { alt = cardName(card) + ptsSr(card), cls = '' } = {}) {
   const p = cardPoints(card);
-  if (small && p === 1) return '';
-  return `<span class="pts pts--${p > 1 ? 'plus' : p < 0 ? 'minus' : 'one'}" data-pts="${p}" aria-hidden="true">${p === 1 ? '1' : signed(p)}</span>`;
+  const [short, long] = WHO[whoOf(card)];
+  return `<span class="face">${cardImg(card, { cls, alt })}<span class="score score--${p < 0 ? 'minus' : p > 1 ? 'plus' : 'one'}" data-pts="${p}" aria-hidden="true"><b>${signed(p)}</b><i class="score__short">${short}</i><i class="score__long">${long}</i></span></span>`;
 }
 /** What a screen reader hears after the card's name. */
-export const ptsSr = (card) => (cardPoints(card) === 1 ? '' : `, worth ${signed(cardPoints(card))}`);
+export const ptsSr = (card) => (cardPoints(card) === 1 ? '' : `, worth ${signed(cardPoints(card))} ${WHO[whoOf(card)][1]}`);
 
 export const scoresOf = (b) => rowScores(b.suits, b.keptCards, b.row.kept);
 
 /** A small kept card with its points. */
-const keptMini = (c) => `<span class="mini mini--kept" title="${esc(cardName(c) + ptsSr(c))}">${cardImg(c, { alt: cardName(c) + ptsSr(c) })}${ptsHtml(c, true)}</span>`;
+const keptMini = (c) => `<span class="mini mini--kept" title="${esc(cardName(c) + ptsSr(c))}">${cardImg(c, { alt: cardName(c) + ptsSr(c) })}${cardPoints(c) === 1 ? '' : `<span class="pts pts--${cardPoints(c) > 0 ? 'plus' : 'minus'}" data-pts="${cardPoints(c)}" aria-hidden="true">${signed(cardPoints(c))}</span>`}</span>`;
 
 const suitChip = (suit, fresh, note, attrs) => (suit
   ? `<span class="schip schip--suit${fresh ? ' fx-pop' : ''}" ${attrs} data-suit="${esc(suit)}">${badgeImg(suit, 'schip__badge')}<span class="schip__name"><b>${esc(SUIT_NAMES[suit])}</b><i>${note}</i></span></span>`
@@ -62,7 +69,7 @@ function heldHtml(vm, s) {
     </div>`;
   }
   return `<div class="hold" data-keptcards="${s}">
-      <div class="hold__top">${suitChip(suit, fx.suitSet === s, 'suit', `data-suit-seat="${s}"`)}${pointsHtml(sc.seats[s], s)}</div>
+      <div class="hold__top">${suitChip(suit, fx.suitSet === s, 'scoring suit', `data-suit-seat="${s}"`)}${pointsHtml(sc.seats[s], s)}</div>
       ${keptRow(b.keptCards[s], fx.kept === s && fx.keptN)}
     </div>`;
 }
@@ -79,7 +86,7 @@ function shopHtml(vm) {
     if (i < gone) return `<li class="prow__slot is-gone" aria-hidden="true"><span>${i + 1}</span></li>`;
     const next = i === gone && !over;
     const label = `Trick ${i + 1}: ${cardName(c)}${ptsSr(c)}${next ? '. He plays this next' : ''}`;
-    return `<li class="prow__slot${next ? ' is-next' : ''}" data-row="${i}" data-card="${esc(c)}" title="${esc(label)}" aria-label="${esc(label)}">${cardImg(c, { alt: '' })}${ptsHtml(c)}</li>`;
+    return `<li class="prow__slot${next ? ' is-next' : ''}" data-row="${i}" data-card="${esc(c)}" title="${esc(label)}" aria-label="${esc(label)}">${faceHtml(c, { alt: '' })}</li>`;
   }).join('');
   const trump = b.trump;
   const trumpFace = trump ? trumpCardImg(trump, 'slot__img') : '<span class="slot__empty">Trump card</span>';
@@ -93,7 +100,7 @@ function shopHtml(vm) {
     </div>
     <div class="shop__counter"><ol class="prow" id="prow" aria-label="The panda's cards, in the order he plays them">${slots}</ol></div>
     <div class="shop__his" id="pandascore" data-keptcards="-1">
-      ${suitChip(b.row.suit, !!fx.trumps, 'his suit: trumps', 'data-suit-seat="-1"')}
+      ${suitChip(b.row.suit, !!fx.trumps, 'scoring suit, trumps', 'data-suit-seat="-1"')}
       ${pointsHtml(sc.panda, -1)}
       <span class="shop__double">Win no tricks, score double: <b>${total(CONSTANTS.NO_TRICKS_TIMES * sc.panda)}</b></span>
       ${keptRow(b.row.kept, fx.kept === -1 && fx.keptN)}
@@ -160,13 +167,13 @@ function playsHtml(vm, t, { recap = false } = {}) {
     if (isTrump) tags.push(['trump', 'trump']);
     if (win) tags.push(['wins', 'wins']);
     if (decided && winner === -1 && nextLeader === s) tags.push(['next', 'leads next']);
-    return `<li class="tplay${win ? ' is-winner' : ''}${isTrump ? ' is-trump' : ''}${decided && !win ? ' is-lost' : ''}" data-seat="${s}"><span class="tplay__card">${cardImg(p.card, { alt: cardName(p.card) + ptsSr(p.card) })}${ptsHtml(p.card)}</span><span class="tplay__who">${esc(names[s])}</span><span class="tplay__tags">${tags.map(([k, x]) => `<i class="mark mark--${k}">${x}</i>`).join('')}</span></li>`;
+    return `<li class="tplay${win ? ' is-winner' : ''}${isTrump ? ' is-trump' : ''}${decided && !win ? ' is-lost' : ''}" data-seat="${s}"><span class="tplay__card">${faceHtml(p.card)}</span><span class="tplay__who">${esc(names[s])}</span><span class="tplay__tags">${tags.map(([k, x]) => `<i class="mark mark--${k}">${x}</i>`).join('')}</span></li>`;
   };
   const pandaSlot = () => {
     const who = `<span class="tplay__who tplay__who--panda">The panda</span>`;
     if (!t.panda) return `<li class="tplay tplay--empty tplay--panda"><span class="tplay__slot"></span>${who}<span class="tplay__tags"></span></li>`;
     const win = decided && winner === -1;
-    return `<li class="tplay tplay--panda${win ? ' is-winner' : ''}${decided && !win ? ' is-lost' : ''}${b.fx && b.fx.panda ? ' fx-slide' : ''}" data-panda="${esc(t.panda)}"><span class="tplay__card">${cardImg(t.panda, { alt: cardName(t.panda) + ptsSr(t.panda) })}${ptsHtml(t.panda)}</span>${who}<span class="tplay__tags">${win ? '<i class="mark mark--wins">wins</i>' : ''}</span></li>`;
+    return `<li class="tplay tplay--panda${win ? ' is-winner' : ''}${decided && !win ? ' is-lost' : ''}${b.fx && b.fx.panda ? ' fx-slide' : ''}" data-panda="${esc(t.panda)}"><span class="tplay__card">${faceHtml(t.panda)}</span>${who}<span class="tplay__tags">${win ? '<i class="mark mark--wins">wins</i>' : ''}</span></li>`;
   };
   return `<ol class="tplays${recap ? ' tplays--recap' : ''}">${order.map((s, i) => (i === 0 ? slotOf(s) + pandaSlot() : slotOf(s))).join('')}</ol>`;
 }
@@ -231,12 +238,15 @@ function handHtml(vm) {
       hintSr = hint.wins ? ' (would win the trick as it stands)' : ' (would not win)';
     }
     const title = !vm.myTurn ? `${cardName(card)}: wait for your turn` : (reason || `Play ${cardName(card)}`);
-    return `<button type="button" class="${cls.join(' ')}" data-action="play" data-card="${card}" title="${esc(title)}" aria-label="${esc(cardName(card) + ptsSr(card) + hintSr)}"${legal ? '' : ' aria-disabled="true"'}>${cardImg(card)}${ptsHtml(card)}${mark}</button>`;
+    return `<button type="button" class="${cls.join(' ')}" data-action="play" data-card="${card}" title="${esc(title)}" aria-label="${esc(cardName(card) + ptsSr(card) + hintSr)}"${legal ? '' : ' aria-disabled="true"'}>${faceHtml(card, { alt: '' })}${mark}</button>`;
   }).join('');
   return `<div class="hand" role="group" aria-label="Your hand, sorted by suit">${items}</div>`;
 }
 
 /** The hand: one row (two on a phone) that keeps its height as cards are played, then the key to the marks, the hint and the note, each in its own space. */
+/** What the banners mean, for a screen whose cards are too small to say it (style.css hides it on a big one). */
+const SCORE_KEY = `<p class="scorekey"><span class="score--one">+</span> ${WHO.suit[1]} <span class="score--minus">−</span> ${WHO.all[1]}</p>`;
+
 export function handBoxHtml(vm) {
   if (vm.hand === null && vm.humanSeats.length === 0) return '';
   const hidden = vm.hand === null; // pass-and-play and it is not this human's decision: never show a hand
@@ -244,6 +254,7 @@ export function handBoxHtml(vm) {
   const who = hidden ? 'Hands are hidden' : vm.humanSeats.length > 1 ? `${esc(vm.names[vm.shown])}'s hand` : 'Your hand';
   return `<div class="handbox handbox--row${vm.myTurn ? ' is-turn' : ''}${hidden ? ' handbox--hidden' : ''}">
     <p class="handbox__title">${who}<span class="legend${playing ? '' : ' is-off'}" id="leadguide"><span class="hint-dot is-win">&#10003;</span> would win <span class="hint-dot is-lose">&#10007;</span> would not</span></p>
+    ${SCORE_KEY}
     <div class="hand-wrap">${hidden ? `<div class="hand">${cardBackImg('handbox__back')}</div>` : handHtml(vm)}</div>
     <p class="preview" id="preview" aria-live="polite"></p>
     <p class="note" id="note" role="status">${esc(vm.ui.note || '')}</p>

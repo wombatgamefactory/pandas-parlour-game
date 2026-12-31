@@ -57,7 +57,7 @@ check('names: the default seat names are the four example players', same(identit
 }
 {
   // shape at every player count, against the engine's own numbers
-  const PTS = { 14: 5, 8: 3, 2: -5 }; // the points on the cards a player kept
+  const PTS = { 14: 5, 8: 3, 2: -3 }; // the points on the cards a player kept
   let ok = true; let why = '';
   for (const n of [2, 3, 4]) {
     for (const seed of [100, 200, 300]) {

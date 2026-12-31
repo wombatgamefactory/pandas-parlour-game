@@ -68,7 +68,7 @@ await scenario('How to play, the table, the count, the end screen and the record
   check('row: no Playtest note on the table', (await page.locator('#rules-flag').count()) === 0);
   await page.click('.topbar [data-action=open-rules]');
   const how = await page.textContent('.dialog .how');
-  check('row: How to play is its own, with its hand sizes and points', /whole hand is face up/.test(how) && /60 cards in four suits, numbered 1 to 15/.test(how) && /Deal 12 cards to each player/.test(how) && /double the panda's total/.test(how) && /The 8: \+3/.test(how) && /The 2: −5<?/.test(how));
+  check('row: How to play is its own, with its hand sizes and points', /whole hand is face up/.test(how) && /60 cards in four suits, numbered 1 to 15/.test(how) && /Deal 12 cards to each player/.test(how) && /double the panda's total/.test(how) && /8 is \+3/.test(how) && /2 is −3 for everyone/.test(how));
   await page.close();
   const p3 = await newPage();
   await begin(p3, { players: 3, types: ['easy', 'medium', 'hard'] }, 'seed=63&botdelay=0');

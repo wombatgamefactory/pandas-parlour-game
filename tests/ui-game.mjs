@@ -43,21 +43,21 @@ const OLD = /curio|restock|sits out|the counter|\bbell|walking panda|earlier ver
   const s = trickSentence(g.tricks[0], ev.find((e) => e.type === 'trick-won'), NAMES);
   check('log: a finished trick in one sentence, with the panda second', s === 'Charles led Pen 1; the panda played Pen 10 and wins; You followed with Pen 5; Jean had no Pens and played Umbrella 8.', s);
   check('banner: who won, with what, and whether it was a trump', winnerBanner({ winner: -1, card: 'pen-10', byTrump: false }, NAMES) === 'The panda wins with Pen 10' && winnerBanner({ winner: 1, card: 'pen-9', byTrump: true }, NAMES) === 'You win with Pen 9 (trump)');
-  check('steps: what is kept, with its points; a first win names the suit', stepText({ type: 'kept', seat: 0, cards: cards('U14 U8 T2') }, NAMES) === 'Charles keeps Umbrella 14 (+5), Umbrella 8 (+3) and Teapot 2 (−5): +3.' && stepText({ type: 'suit-set', seat: 1, suit: 'pen', card: 'pen-3' }, NAMES) === 'First win: Pens are your suit.');
+  check('steps: what is kept, with its points; a first win names the suit', stepText({ type: 'kept', seat: 0, cards: cards('U14 U8 T2') }, NAMES) === 'Charles keeps Umbrella 14 (+5), Umbrella 8 (+3) and Teapot 2 (−3): +5.' && stepText({ type: 'suit-set', seat: 1, suit: 'pen', card: 'pen-3' }, NAMES) === 'First win: Pens are your scoring suit.');
   check('waiting: a bot thinks, a person is to play, the end', waitingText({ phase: 'play', toAct: 0 }, NAMES, ['easy']) === 'Charles is thinking.' && waitingText({ phase: 'play', toAct: 1 }, NAMES, ['easy', 'human']) === 'You are to play.' && waitingText({ phase: 'over' }, NAMES) === 'Game over.');
   check('ties and rounds: a shared win says so; scores below zero have a minus', tiebreakText({ tiedOnTotal: [0, 2], winningScore: -2 }, NAMES) === 'Charles and Jean tied on −2, so the win is shared.' && tiebreakText({ tiedOnTotal: [0] }, NAMES) === '' && roundEndText({ roundNo: 0, scores: [-3, 5] }, NAMES) === 'Round 1 scores: Charles −3, You 5.');
   const h = position({ hands: [cards('U5 T2'), cards('U9 U14'), cards('P3 W3')], row: cards('W2 T9'), suits: [null, 'umbrella', null], kept: [[], ['umbrella-10'], []] });
   const lead = previewCard(h, 'umbrella-5');
-  check('hint: a lead says who would win and what it is worth, the panda\'s -5 included', lead.kind === 'lead' && lead.wins && lead.points === -4 && previewText(lead, NAMES) === 'Umbrella 5 would win the trick. It is worth −4 to Charles so far (2 to play).', previewText(lead, NAMES));
+  check('hint: a lead says who would win and what it is worth, the panda\'s -3 included', lead.kind === 'lead' && lead.wins && lead.points === -2 && previewText(lead, NAMES) === 'Umbrella 5 would win the trick. It is worth −2 to Charles so far (2 to play).', previewText(lead, NAMES));
   play(h, 'U5');
-  check('hint: a follow counts the -5 for you whatever your suit', previewCard(h, 'umbrella-14').points === 1 && previewCard(h, 'umbrella-9').points === -3);
+  check('hint: a follow counts the -3 for you whatever your suit', previewCard(h, 'umbrella-14').points === 3 && previewCard(h, 'umbrella-9').points === -1);
   play(h, 'U9');
   const last = previewCard(h, 'pen-3');
-  check('hint: the last card knows the result; a card that may not be played has no hint', last.final && last.wins && last.points === -4 && previewText(last, NAMES).startsWith('Pen 3 wins the trick.') && previewCard(h, 'nope') === null);
+  check('hint: the last card knows the result; a card that may not be played has no hint', last.final && last.wins && last.points === -2 && previewText(last, NAMES).startsWith('Pen 3 wins the trick.') && previewCard(h, 'nope') === null);
   const v = (o) => turnPrompt(viewFor(o, o.toAct));
   const p = position({ hands: [cards('U5 T3 T4'), cards('W9 P2 U1'), cards('T5 W3 W4')], row: cards('U2 W9 T7') });
   const p0 = v(p); play(p, 'T3');
-  check('prompts: the panda\'s next card with its points; nothing to follow with; trumps', p0 === 'You lead. The panda plays Umbrella 2 (−5) next.' && v(p) === 'You have no Teapots: play anything. Pens are trumps.', `${p0} | ${v(p)}`);
+  check('prompts: the panda\'s next card with its points; nothing to follow with; trumps', p0 === 'You lead. The panda plays Umbrella 2 (−3) next.' && v(p) === 'You have no Teapots: play anything. Pens are trumps.', `${p0} | ${v(p)}`);
 }
 
 // ---------- the table model, every sentence and every hint, over whole games ----------
@@ -97,8 +97,8 @@ const OLD = /curio|restock|sits out|the counter|\bbell|walking panda|earlier ver
   const html = landingHtml(botLevels(), defaultSetup(), '');
   const how = howToPlayHtml();
   check('setup: no choice of version, no Playtest panel, no rule book link', !/which-panda|Which panda|Playtest|data-action="rulebook"|\.pdf/.test(html + how));
-  check('How to play: the cards and what they are worth, the deal, who a -5 counts for, no tricks', /60 cards in four suits, numbered 1 to 15/.test(how) && /The 14: \+5<\/b> in your own suit/.test(how) && /The 8: \+3<\/b> in your own suit/.test(how) && /The 2: −5<\/b> to whoever wins it/.test(how)
-    && /Deal 12 cards to each player/.test(how) && /Keep every −5 as well, whatever its suit/.test(how) && /double the panda's total/.test(how));
+  check('How to play: the cards and what they are worth, the deal, who a -3 counts for, no tricks', /60 cards in four suits, numbered 1 to 15/.test(how) && /14 is \+5<\/b>, the <b>8 is \+3<\/b> and every other card is \+1, <b>if it is your scoring suit/.test(how) && /2 is −3 for everyone/.test(how)
+    && /Deal 12 cards to each player/.test(how) && /Keep every −3 as well, whatever its suit/.test(how) && /double the panda's total/.test(how));
   check('setup, How to play and gallery: complete, with nothing of the earlier versions or of another game', !BAD.test(html + how + galleryHtml()) && !OLD.test(html + how + galleryHtml()) && !/ned kelly|sinbad|snowy river|waltzing|ahab/i.test(html + how));
   check('hand: sorted Teapots, Umbrellas, Watches, Pens, then rank', same(displaySort(cards('P3 W9 U10 T7 T2 P1 U2 W1')), cards('T2 T7 U2 U10 W1 W9 P1 P3')));
 }

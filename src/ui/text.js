@@ -95,7 +95,7 @@ export function describeUi(ev, names) {
   if (ev.type === 'back-room') return `${listCardNames(ev.cards)} ${ev.cards.length === 1 ? 'goes' : 'go'} to the back room.`;
   if (ev.type === 'kept') {
     const s = nameOf(names, ev.seat);
-    if (!ev.cards.length) return `${s} ${v(s, 'keeps')} nothing from this trick: no card of ${ev.seat === -1 ? 'his' : poss(s)} suit was played.`;
+    if (!ev.cards.length) return `${s} ${v(s, 'keeps')} nothing from this trick: no card of ${ev.seat === -1 ? 'his' : poss(s)} scoring suit was played.`;
     return `${s} ${v(s, 'keeps')} ${listWithPoints(ev.cards)}: ${signed(sumPoints(ev.cards))}.`;
   }
   return describeEvent(ev, names);
@@ -103,6 +103,6 @@ export function describeUi(ev, names) {
 
 /** The line for one consequence under the trick. A first win is short: the line above already says who won, and with what. */
 export function stepText(step, names) {
-  if (step.type === 'suit-set') return `First win: ${suitName(step.suit)} are ${poss(nameOf(names, step.seat))} suit.`;
+  if (step.type === 'suit-set') return `First win: ${suitName(step.suit)} are ${poss(nameOf(names, step.seat))} scoring suit.`;
   return describeUi(step, names);
 }

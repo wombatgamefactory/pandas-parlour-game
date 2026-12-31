@@ -39,7 +39,7 @@ export const CONSTANTS = {
   /** Rounds per game by player count. */
   ROUNDS_PER_GAME: { 2: 4, 3: 3, 4: 4 },
   /** The points on a card by its number; every other card is worth 1. A card below zero counts for whoever wins it, all others only in the winner's own suit. */
-  POINTS: { 2: -5, 8: 3, 14: 5 },
+  POINTS: { 2: -3, 8: 3, 14: 5 },
   /** A player with no tricks scores the panda's total this many times over. */
   NO_TRICKS_TIMES: 2,
 };

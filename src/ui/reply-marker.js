@@ -17,13 +17,8 @@ export function markReply(hint, root, { names }) {
   const shop = root.querySelector('.shop');
   const out = root.querySelector('#reply');
   if (shop) shop.classList.remove('is-answering', 'is-sitting-out');
-  root.querySelectorAll('.place.is-next').forEach((el) => el.classList.remove('is-next'));
-  if (hint && hint.walk && !hint.walk.last) { // the walking panda: where he would go as the trick stands
-    const el = root.querySelector(`.place[data-place="${hint.walk.to}"]`);
-    if (el) el.classList.add('is-next');
-  }
   if (!out) return;
-  if (!hint || hint.walk || hint.kind !== 'lead') { out.textContent = ''; return; }
+  if (!hint || hint.points !== null || hint.kind !== 'lead') { out.textContent = ''; return; }
   const who = names[hint.seat];
   const lead = `Lead ${cardName(hint.card)}`;
   if (hint.pandaReply) {

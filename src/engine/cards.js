@@ -1,7 +1,7 @@
 // cards.js - card ids, the deck, sorting and display names (R1.1, R1.4).
 //
 // A card id is a string `<suit>-<rank>`: 'umbrella-1' ... 'teapot-12'. Suits in engine order
-// (umbrella, watch, pen, teapot). The deck is ranks 1..12 in four suits: 48 cards (R1.1).
+// (umbrella, watch, pen, teapot). The deck is ranks 1..12 in four suits: 48 cards (R1.1); the row version has 1..15.
 // Face assets: manifest id `card-<suit>-<rank>` (cardFace()); missing art falls back to a text chip.
 
 import { SUITS, SUIT_ORDER, SUIT_SINGULAR, CONSTANTS } from './rules.js';

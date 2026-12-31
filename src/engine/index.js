@@ -12,7 +12,7 @@ export {
   getPlayBlockReason, getActionBlockReason,
 } from './legality.js';
 export { applyAction } from './actions.js';
-export { JOBS, JOB_NAMES, JOB_RULES, bellsOn, countBells, jobNow, placeAfter, cardWorth, curioPoints } from './walk.js';
+export { cardPoints, sumPoints, noTrickPoints, rowScores } from './row.js';
 export { reckonRound, gameResult } from './scoring.js';
 export { viewFor, legalActionsFromView, seenCards, shownVoids, unknownCards, dealRespectingVoids, determinise } from './view.js';
 export { seatName, describeAction, describeEvent } from './describe.js';

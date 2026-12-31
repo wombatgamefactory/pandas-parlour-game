@@ -318,7 +318,7 @@ for (const curio of ['2', '3']) {
 
 // ---------- RV switches ----------
 {
-  check('RV: the switches with their codes and defaults', same(VARIANTS.map((v) => [v.name, v.code, v.default, v.values]), [['PANDA_TRUMPS', 'pt', 'on', ['on', 'off']], ['CURIO', 'cur', '2', ['2', '3']], ['PANDA_WALKS', 'walk', 'off', ['off', 'on']]]));
+  check('RV: the switches with their codes and defaults', same(VARIANTS.map((v) => [v.name, v.code, v.default, v.values]), [['PANDA_TRUMPS', 'pt', 'on', ['on', 'off']], ['CURIO', 'cur', '2', ['2', '3']], ['PANDA_ROW', 'row', 'off', ['off', 'on']]]));
   check('RV: the deck is not a switch (the old deck switch is an unknown rule)', throws(() => resolveVariants({ [OLD_SWITCH]: '48' }), new RegExp(`Unknown rule "${OLD_SWITCH}"`)) && throws(() => createGame({ seed: 1, players: 3, rules: { [OLD_SWITCH]: '40' } }), /Unknown rule/));
   check('RV: every row has the fields the panel needs', VARIANTS.every((v) => v.id && v.label && v.description && v.values.every((x) => v.valueLabels[x] && v.implemented.includes(x))));
   check('RV: resolveVariants fills the defaults and accepts numbers', same(resolveVariants({}), DEFAULT_RULES) && resolveVariants({ CURIO: 3 }).CURIO === '3');

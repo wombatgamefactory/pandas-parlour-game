@@ -7,7 +7,6 @@
 
 import { SUIT_NAMES } from './rules.js';
 import { cardName, listCardNames } from './cards.js';
-import { JOB_NAMES, JOB_RULES } from './walk.js';
 
 export function seatName(seat, names) {
   if (seat === -1) return 'The panda';
@@ -52,7 +51,7 @@ export function describeEvent(ev, names) {
     case 'round-start': {
       const d = who(ev.dealer);
       const l = who(ev.leader);
-      if (ev.walk) return `Round ${ev.roundNo + 1} of ${ev.roundsPerGame}: ${d} ${verb(d, 'deals')} ${ev.handSize} cards each. The panda starts at ${JOB_NAMES[ev.walk.jobs[0]]} with ${cardName(ev.counter[0])}. ${l} ${verb(l, 'leads')}.`;
+      if (ev.row) return `Round ${ev.roundNo + 1} of ${ev.roundsPerGame}: ${d} ${verb(d, 'deals')} ${ev.handSize} cards each, and ${ev.counter.length} face up in a row for the panda. ${ev.stockCount ? `${ev.stockCount} are set aside. ` : ''}${l} ${verb(l, 'leads')}.`;
       return `Round ${ev.roundNo + 1} of ${ev.roundsPerGame}: ${d} ${verb(d, 'deals')} ${ev.handSize} cards each. The counter shows ${listCardNames(ev.counter)}; the stock holds ${ev.stockCount}. ${l} ${verb(l, 'leads')}.`;
     }
     case 'card-played': {
@@ -63,22 +62,22 @@ export function describeEvent(ev, names) {
       return `${s} ${verb(s, 'plays')} ${cardName(ev.card)}.`;
     }
     case 'panda-plays':
-      return ev.byTrump ? `The panda has no ${SUIT_NAMES[ev.ledSuit]} and trumps with ${cardName(ev.card)}.` : `The panda plays ${cardName(ev.card)}.`;
+      return ev.byTrump && !ev.row ? `The panda has no ${SUIT_NAMES[ev.ledSuit]} and trumps with ${cardName(ev.card)}.` : `The panda plays ${cardName(ev.card)}.`;
     case 'panda-sits-out':
       return ev.reason === 'empty-counter' ? 'The counter is empty: the panda sits out.' : `The panda has nothing to play to ${SUIT_NAMES[ev.ledSuit]}: he sits out.`;
     case 'trick-won': {
       const s = who(ev.winner);
-      if (ev.job) return ev.winner === -1 ? `The panda keeps ${cardName(ev.panda)}.` : `${s} ${verb(s, 'takes')} the panda's ${cardName(ev.panda)} with ${cardName(ev.card)}.`;
       return `${s} ${verb(s, 'wins')} trick ${ev.trickNo} with ${cardName(ev.card)}.`;
     }
     case 'trumps-set':
+      if (ev.row) return `${cardName(ev.card)} is ${ev.tied && ev.tied.length ? 'the first of the highest cards' : 'the highest card'} in the panda's row, so ${SUIT_NAMES[ev.suit]} are his suit, and trumps for this round.`;
       if (ev.tied && ev.tied.length) {
         return `${listCardNames([ev.card, ...ev.tied])} tie for the highest card on the counter. ${cardName(ev.card)} was turned first, so ${SUIT_NAMES[ev.suit]} are trumps for this round.`;
       }
       return `${cardName(ev.card)} is the highest card on the counter, so ${SUIT_NAMES[ev.suit]} are trumps for this round.`;
     case 'suit-set': {
       const s = who(ev.seat);
-      if (ev.walk) return `It is ${s === 'You' ? 'your' : `${s}'s`} first card from the panda, so ${SUIT_NAMES[ev.suit]} are what ${s === 'You' ? 'you' : 'they'} came in for.`;
+      if (ev.row) return `${s} ${verb(s, 'wins')} for the first time, with ${cardName(ev.card)}: ${SUIT_NAMES[ev.suit]} are ${s === 'You' ? 'your' : 'their'} suit.`;
       return `${s} ${verb(s, 'wins')} for the first time: ${cardName(ev.card)} stays face up and ${SUIT_NAMES[ev.suit]} are what ${s === 'You' ? 'you' : 'they'} came in for.`;
     }
     case 'kept': {
@@ -96,17 +95,13 @@ export function describeEvent(ev, names) {
       return `The panda restocks: ${cardName(ev.card)} comes off the stock (${ev.stockCount} left).`;
     case 'no-restock':
       return ev.reason === 'sat-out' ? null : `No restock: ${REASONS[ev.reason]}.`;
-    case 'panda-walks': {
-      const now = `${JOB_NAMES[ev.job]}, with ${cardName(ev.card)}: ${JOB_RULES[ev.job]}`;
-      if (ev.bells === 0) return `No bells, so the panda stays at ${now}.`;
-      return `${plural(ev.bells, 'bell', 'bells')}: the panda walks on ${plural(ev.bells, 'place', 'places')} to ${now}.`;
-    }
     case 'round-end': {
       const scores = ev.scores.map((x, s) => `${who(s)} ${x}`).join(', ');
       return `Round ${ev.roundNo + 1} is over. Scores: ${scores}.`;
     }
     case 'game-end': {
       const names2 = ev.winners.map(who);
+      if (ev.shared && ev.noTiebreak) return `Shared win: ${names2.join(' and ')} on ${ev.winningScore}.`;
       if (ev.shared) return `Shared win: ${names2.join(' and ')} on ${ev.winningScore}${ev.tiedOnTotal.length > 1 ? `, level on curios too (${plural(ev.curioTotals[ev.winners[0]], 'curio', 'curios')} each)` : ''}.`;
       const w = names2[0];
       if (ev.tiebreakUsed) {

@@ -13,16 +13,16 @@
 
 import { legalActionsFromView, getValidActions, seenCards, shownVoids } from '../engine/index.js';
 import { baseChoose } from './base-policy.js';
-import { walkChoose } from './walk-policy.js';
+import { rowChoose } from './row-policy.js';
 
-/** The walking panda is another game with its own policy. */
-const choose = (ctx) => (ctx.walk ? walkChoose(ctx) : baseChoose(ctx));
+/** The panda's cards in a row are another game with its own policy. */
+const choose = (ctx) => (ctx.row ? rowChoose(ctx) : baseChoose(ctx));
 
 /** The context a view gives the policy (see base-policy.js). */
 export function contextFromView(view) {
   return {
     seat: view.seat, hand: view.hand, counter: view.counter, trump: view.trump, suit: view.suits[view.seat],
-    params: view.params, trick: view.trick, walk: view.walk, seen: view.seen, voids: view.voids,
+    params: view.params, trick: view.trick, row: view.row, suits: view.suits, seen: view.seen, voids: view.voids,
   };
 }
 
@@ -30,7 +30,7 @@ export function contextFromView(view) {
 export function contextFromState(st) {
   const seat = st.toAct;
   return {
-    seat, hand: st.hands[seat], counter: st.counter, trump: st.trump, suit: st.suits[seat], params: st.params, trick: st.trick, walk: st.walk,
+    seat, hand: st.hands[seat], counter: st.counter, trump: st.trump, suit: st.suits[seat], params: st.params, trick: st.trick, row: st.row, suits: st.suits,
     get seen() { return seenCards(st); },
     get voids() { return shownVoids(st); },
   };

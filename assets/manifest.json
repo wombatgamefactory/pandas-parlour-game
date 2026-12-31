@@ -1,6 +1,6 @@
 {
  "version": 1,
- "total_bytes": 1302662,
+ "total_bytes": 1501396,
  "assets": [
   {
    "id": "favicon",
@@ -163,6 +163,36 @@
    "source": "TTS/Panda's-Parlour-TTS-1.png"
   },
   {
+   "id": "card-teapot-13",
+   "file": "cards/card-teapot-13.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17134,
+   "status": "real",
+   "what": "Teapot 13 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-14",
+   "file": "cards/card-teapot-14.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16932,
+   "status": "real",
+   "what": "Teapot 14 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-teapot-15",
+   "file": "cards/card-teapot-15.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17082,
+   "status": "real",
+   "what": "Teapot 15 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
    "id": "card-umbrella-1",
    "file": "cards/card-umbrella-1.webp",
    "width": 300,
@@ -280,6 +310,36 @@
    "bytes": 15496,
    "status": "real",
    "what": "Umbrella 12 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-13",
+   "file": "cards/card-umbrella-13.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15542,
+   "status": "real",
+   "what": "Umbrella 13 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-14",
+   "file": "cards/card-umbrella-14.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15242,
+   "status": "real",
+   "what": "Umbrella 14 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-umbrella-15",
+   "file": "cards/card-umbrella-15.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 15496,
+   "status": "real",
+   "what": "Umbrella 15 (web only: built from the printed digits)",
    "source": "TTS/Panda's-Parlour-TTS-1.png"
   },
   {
@@ -403,6 +463,36 @@
    "source": "TTS/Panda's-Parlour-TTS-1.png"
   },
   {
+   "id": "card-watch-13",
+   "file": "cards/card-watch-13.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17246,
+   "status": "real",
+   "what": "Watch 13 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-14",
+   "file": "cards/card-watch-14.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17040,
+   "status": "real",
+   "what": "Watch 14 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-watch-15",
+   "file": "cards/card-watch-15.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 17130,
+   "status": "real",
+   "what": "Watch 15 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
    "id": "card-pen-1",
    "file": "cards/card-pen-1.webp",
    "width": 300,
@@ -520,6 +610,36 @@
    "bytes": 16568,
    "status": "real",
    "what": "Pen 12 (48-card deck only)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-13",
+   "file": "cards/card-pen-13.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16744,
+   "status": "real",
+   "what": "Pen 13 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-14",
+   "file": "cards/card-pen-14.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16494,
+   "status": "real",
+   "what": "Pen 14 (web only: built from the printed digits)",
+   "source": "TTS/Panda's-Parlour-TTS-1.png"
+  },
+  {
+   "id": "card-pen-15",
+   "file": "cards/card-pen-15.webp",
+   "width": 300,
+   "height": 429,
+   "bytes": 16652,
+   "status": "real",
+   "what": "Pen 15 (web only: built from the printed digits)",
    "source": "TTS/Panda's-Parlour-TTS-1.png"
   },
   {

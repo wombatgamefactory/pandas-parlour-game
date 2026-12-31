@@ -22,7 +22,7 @@
 // It reads only its view. It draws from the rng it is given (so a game is reproducible from a seed) and
 // never reads a clock: the cost of a decision is bounded by a fixed budget of rollouts, not by time.
 
-import { applyAction, determinise, legalActionsFromView, cloneState, unknownCards, feedsPanda, bellsOn, cardSuit, cardValue, cardInt, SUITS } from '../engine/index.js';
+import { applyAction, determinise, legalActionsFromView, cloneState, unknownCards, feedsPanda, cardPoints, cardSuit, cardValue, cardInt, SUITS } from '../engine/index.js';
 import { mediumActionFromState, chooseMediumFromView } from './medium.js';
 
 // ---- tuning constants ------------------------------------------------------------------------------------
@@ -95,7 +95,7 @@ export function pruneEquivalent(view, legal) {
   const block = SUITS.map(() => new Set());
   const add = (c) => block[SUITS.indexOf(cardSuit(c))].add(cardValue(c));
   for (const c of unknownCards(view)) add(c);
-  for (const c of view.counter) if (c !== null) add(c);
+  for (const c of view.counter) add(c);
   if (view.trick) {
     if (view.trick.panda) add(view.trick.panda);
     for (const p of view.trick.plays) add(p.card);
@@ -107,7 +107,7 @@ export function pruneEquivalent(view, legal) {
       const lo = cardValue(prev.card); const hi = cardValue(a.card);
       let between = false;
       for (const r of block[SUITS.indexOf(cardSuit(a.card))]) if (r > lo && r < hi) { between = true; break; }
-      if (!between && !(view.walk && bellsOn(prev.card) !== bellsOn(a.card))) continue; // a bell moves the walking panda
+      if (!between && !(view.row && cardPoints(prev.card) !== cardPoints(a.card))) continue; // with the row, cards differ in points
     }
     out.push(a);
     prev = a;

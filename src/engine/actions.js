@@ -24,9 +24,9 @@
 //   trumps-set         straight after round-start: the round's trump suit and the card on the counter that named it
 //                      (R3.1 step 5; state.js dealRound)
 //
-// The walking panda (RV3) differs in three places: his card is the one at his place; in a trick a player takes, curio-taken
-// comes straight after trick-won and then suit-set if it is their first (there is no kept event); and after the restock
-// comes panda-walks { from, to, bells }, except after the last trick. His trick records also carry job, place and bells.
+// The panda's cards in a row (RV3) differ in three places: his card is the one at the left end of the row; kept comes for the
+// panda too, with seat -1 (his suit is trumps, set at the deal), and counts his card in the trick; and there are no curio-taken, restock or no-restock
+// events. The trick record's keptBy is -1 when the panda kept the cards.
 //
 // A completed trick record (state.tricks, roundLog[r].tricks) is:
 //   { n, leader, seats, ledSuit, plays: [{ seat, card }], panda, pandaSatOut, pandaReason, fed,
@@ -38,7 +38,6 @@ import { cardSuit } from './cards.js';
 import { getActionBlockReason, getValidActions, trickWinner, pandaReply, cardKey } from './legality.js';
 import { dealRound } from './state.js';
 import { reckonRound, gameResult } from './scoring.js';
-import { countBells, jobNow, placeAfter } from './walk.js';
 
 /**
  * Applies one action by state.toAct, then any forced (single-option) decisions.
@@ -78,7 +77,6 @@ function playCard(state, card, events, auto) {
     state.trick = {
       n: state.trickNo + 1, leader: seat, seats: Array.from({ length: n }, (_, k) => (seat + k) % n),
       ledSuit: null, plays: [], panda: null, pandaSatOut: false, pandaReason: null, fed: false, trumpAtStart: state.trump,
-      ...(state.walk ? { job: jobNow(state), place: state.walk.pos } : {}),
     };
   }
   const t = state.trick;
@@ -105,7 +103,7 @@ function playCard(state, card, events, auto) {
 /** R4.3-R4.5: the panda's reply to the lead, taken off the counter at once. */
 function pandaPlays(state, leadCard, events) {
   const t = state.trick;
-  const reply = state.walk ? state.counter[state.walk.pos] : pandaReply(state.counter, t.ledSuit, t.trumpAtStart, state.params.pandaTrumps);
+  const reply = state.row ? state.counter[0] : pandaReply(state.counter, t.ledSuit, t.trumpAtStart, state.params.pandaTrumps);
   if (reply === null) {
     t.pandaSatOut = true;
     t.pandaReason = state.counter.length === 0 ? 'empty-counter' : 'no-card';
@@ -113,14 +111,14 @@ function pandaPlays(state, leadCard, events) {
     if (events) events.push({ type: 'panda-sits-out', roundNo: state.roundNo, trickNo: t.n, ledSuit: t.ledSuit, reason: t.pandaReason });
     return;
   }
-  state.counter = state.walk ? state.counter.map((c) => (c === reply ? null : c)) : state.counter.filter((c) => c !== reply);
+  state.counter = state.counter.filter((c) => c !== reply);
   t.panda = reply;
   t.fed = cardKey(reply, t.ledSuit, t.trumpAtStart) > cardKey(leadCard, t.ledSuit, t.trumpAtStart);
   if (t.fed) state.measures.feedingLeads++;
   if (events) {
     events.push({
       type: 'panda-plays', roundNo: state.roundNo, trickNo: t.n, card: reply, ledSuit: t.ledSuit,
-      byTrump: state.walk ? cardSuit(reply) !== t.ledSuit && cardSuit(reply) === t.trumpAtStart : cardSuit(reply) !== t.ledSuit, beatsLead: t.fed, counter: [...state.counter],
+      byTrump: cardSuit(reply) !== t.ledSuit && cardSuit(reply) === t.trumpAtStart, beatsLead: t.fed, counter: [...state.counter], ...(state.row ? { row: true } : {}),
     });
   }
 }
@@ -130,7 +128,7 @@ function resolveTrick(state, events) {
   const m = state.measures;
   const r = state.roundNo;
   const last = t.n === state.handSize;
-  const win = trickWinner(t.plays, t.panda, t.ledSuit, t.trumpAtStart, t.job);
+  const win = trickWinner(t.plays, t.panda, t.ledSuit, t.trumpAtStart);
   const playerCards = t.plays.map((p) => p.card);
   const rec = {
     n: t.n, leader: t.leader, seats: [...t.seats], ledSuit: t.ledSuit, plays: t.plays.map((p) => ({ seat: p.seat, card: p.card })),
@@ -139,14 +137,12 @@ function resolveTrick(state, events) {
     nextLeader: win.byPanda ? win.bestSeat : win.winner, // R4.8, R5.8
     suitSet: null, kept: [], keptBy: null, curio: null, toBackRoom: [],
     restock: null, noRestock: null, stockAfter: 0, counterAfter: [], last,
-    ...(state.walk ? { job: t.job, place: t.place, bells: countBells([...playerCards, t.panda]) } : {}),
   };
   m.tricks++;
   if (events) {
     events.push({
       type: 'trick-won', roundNo: r, trickNo: t.n, winner: win.winner, card: win.card, byPanda: win.byPanda, byTrump: win.byTrump,
       ledSuit: t.ledSuit, bestSeat: win.bestSeat, nextLeader: last ? null : rec.nextLeader, last,
-      ...(state.walk ? { job: t.job, panda: t.panda } : {}),
     });
   }
   const toBack = [];
@@ -154,23 +150,8 @@ function resolveTrick(state, events) {
     m.pandaTricks++;
     if (win.byTrump) m.pandaTrumpWins++;
     if (t.fed) m.feedingLeadsPandaWon++;
-    toBack.push(...playerCards, t.panda); // R4.7: the whole trick, his card too; his wins set nothing (R4.6)
-  } else if (state.walk) {
-    const w = win.winner;
-    m.tricksWon[w]++;
-    if (w === t.leader) m.leaderWins++;
-    if (win.byTrump) m.playerTrumpWins++;
-    state.curios[w].push(t.panda);
-    rec.curio = t.panda;
-    m.curios++;
-    m.curiosBy[w]++;
-    if (events) events.push({ type: 'curio-taken', roundNo: r, trickNo: t.n, seat: w, card: t.panda });
-    if (state.suits[w] === null) {
-      state.suits[w] = cardSuit(t.panda); // the first card taken is what they came in for
-      rec.suitSet = w;
-      if (events) events.push({ type: 'suit-set', roundNo: r, trickNo: t.n, seat: w, suit: state.suits[w], card: t.panda, walk: true });
-    }
-    toBack.push(...playerCards); // nobody keeps a card a player played
+    if (state.row) keepRow(state, rec, [...playerCards, t.panda], toBack, events);
+    else toBack.push(...playerCards, t.panda); // R4.7: the whole trick, his card too; his wins set nothing (R4.6)
   } else {
     const w = win.winner;
     m.tricksWon[w]++;
@@ -183,23 +164,26 @@ function resolveTrick(state, events) {
       state.firstWins[w] = win.card;
       fresh = win.card;
       rec.suitSet = w;
-      if (events) events.push({ type: 'suit-set', roundNo: r, trickNo: t.n, seat: w, suit: state.suits[w], card: win.card });
+      if (events) events.push({ type: 'suit-set', roundNo: r, trickNo: t.n, seat: w, suit: state.suits[w], card: win.card, ...(state.row ? { row: true } : {}) });
     }
-    // R6.2: keep the players' cards of your suit; everything else to the back room.
-    const mine = state.suits[w];
-    const kept = playerCards.filter((c) => cardSuit(c) === mine);
-    for (const c of kept) if (c !== fresh) state.piles[w].push(c);
-    toBack.push(...playerCards.filter((c) => cardSuit(c) !== mine));
-    rec.kept = kept;
-    rec.keptBy = w;
-    if (events) events.push({ type: 'kept', roundNo: r, trickNo: t.n, seat: w, cards: [...kept], keptCount: (state.firstWins[w] ? 1 : 0) + state.piles[w].length });
-    if (t.panda !== null) {
-      // R6.3: his card is a curio, never also a suit card.
-      state.curios[w].push(t.panda);
-      rec.curio = t.panda;
-      m.curios++;
-      m.curiosBy[w]++;
-      if (events) events.push({ type: 'curio-taken', roundNo: r, trickNo: t.n, seat: w, card: t.panda });
+    if (state.row) keepRow(state, rec, [...playerCards, t.panda], toBack, events);
+    else {
+      // R6.2: keep the players' cards of your suit; everything else to the back room.
+      const mine = state.suits[w];
+      const kept = playerCards.filter((c) => cardSuit(c) === mine);
+      for (const c of kept) if (c !== fresh) state.piles[w].push(c);
+      toBack.push(...playerCards.filter((c) => cardSuit(c) !== mine));
+      rec.kept = kept;
+      rec.keptBy = w;
+      if (events) events.push({ type: 'kept', roundNo: r, trickNo: t.n, seat: w, cards: [...kept], keptCount: (state.firstWins[w] ? 1 : 0) + state.piles[w].length });
+      if (t.panda !== null) {
+        // R6.3: his card is a curio, never also a suit card.
+        state.curios[w].push(t.panda);
+        rec.curio = t.panda;
+        m.curios++;
+        m.curiosBy[w]++;
+        if (events) events.push({ type: 'curio-taken', roundNo: r, trickNo: t.n, seat: w, card: t.panda });
+      }
     }
   }
   if (toBack.length) {
@@ -209,23 +193,19 @@ function resolveTrick(state, events) {
   }
   // R4.9, R4.10: restock if he played, it is not the last trick and the stock has a card.
   let why = null;
-  if (t.panda === null) why = 'sat-out';
+  if (state.row) why = 'row'; // his row is all he has: nothing is turned up
+  else if (t.panda === null) why = 'sat-out';
   else if (last) why = 'last-trick';
   else if (state.stock.length === 0) { why = 'stock-empty'; m.restocksDenied++; }
   if (why === null) {
     const card = state.stock.shift();
-    if (state.walk) state.counter[state.walk.pos] = card; else state.counter.push(card);
+    state.counter.push(card);
     rec.restock = card;
     m.restocks++;
     if (events) events.push({ type: 'restock', roundNo: r, trickNo: t.n, card, counter: [...state.counter], stockCount: state.stock.length });
   } else {
     rec.noRestock = why;
-    if (events) events.push({ type: 'no-restock', roundNo: r, trickNo: t.n, reason: why, stockCount: state.stock.length });
-  }
-  if (state.walk && !last) {
-    const from = state.walk.pos;
-    state.walk.pos = placeAfter(state.walk, rec.bells);
-    if (events) events.push({ type: 'panda-walks', roundNo: r, trickNo: t.n, from, to: state.walk.pos, bells: rec.bells, job: jobNow(state), card: state.counter[state.walk.pos] });
+    if (events && !state.row) events.push({ type: 'no-restock', roundNo: r, trickNo: t.n, reason: why, stockCount: state.stock.length });
   }
   rec.stockAfter = state.stock.length;
   rec.counterAfter = [...state.counter];
@@ -235,6 +215,22 @@ function resolveTrick(state, events) {
   if (last) { endRound(state, events); return; }
   state.leader = rec.nextLeader;
   state.toAct = rec.nextLeader;
+}
+
+/** The row (RV3): the winner of the trick, the panda included, keeps its cards of their suit, face up; the first win sets the suit. */
+function keepRow(state, rec, all, toBack, events) {
+  const w = rec.winner;
+  const at = { roundNo: state.roundNo, trickNo: rec.n, seat: w };
+  let fresh = null;
+  const mine = w === -1 ? state.row.suit : state.suits[w];
+  if (rec.suitSet === w) fresh = rec.winningCard; // already in front of them, as the card that set the suit
+  const kept = all.filter((c) => cardSuit(c) === mine);
+  const pile = w === -1 ? state.row.kept : state.piles[w];
+  pile.push(...kept.filter((c) => c !== fresh));
+  toBack.push(...all.filter((c) => cardSuit(c) !== mine));
+  rec.kept = kept;
+  rec.keptBy = w;
+  if (events) events.push({ type: 'kept', ...at, cards: [...kept], keptCount: pile.length + (w !== -1 && state.firstWins[w] ? 1 : 0), row: true });
 }
 
 /** Per-round measures (spec N1), from the round's trick records and the reckoning. */
@@ -273,9 +269,10 @@ function endRound(state, events) {
     curioCounts: rk.seats.map((s) => s.curioCount),
     trump: state.trump,
     trumpCard: state.trumpCard,
-    counterLeft: state.counter.filter((c) => c !== null), // already face up (Q5)
+    counterLeft: [...state.counter], // already face up (Q5)
     stockLeftCount: state.stock.length, // the stock is not turned up (Q5)
     backRoomCount: state.backRoom.length,
+    ...(rk.panda ? { panda: rk.panda } : {}),
     measures: rm,
     tricks: state.tricks,
   };

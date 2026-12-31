@@ -24,7 +24,6 @@ function trickFrom(t) {
     plays: t.plays.map((p) => ({ seat: p.seat, card: p.card })),
     panda: t.panda, pandaSatOut: t.pandaSatOut,
     winner: null, winningCard: null, byPanda: false, byTrump: false, done: false,
-    ...(t.job ? { job: t.job, place: t.place } : {}),
   };
 }
 
@@ -49,8 +48,9 @@ export function boardFromState(state, humanSeats = []) {
     stockCount: state.stock.length,
     trump: state.trump,
     trumpCard: state.trumpCard,
-    walk: state.walk ? copy(state.walk) : null, // the walking panda: { jobs, pos }
-    params: copy(state.params),
+    row: state.row ? copy(state.row) : null, // the panda's cards in a row: { suit, kept }
+    // The players' kept cards are face up only with the row; in the standard game the board has just their number (kept).
+    keptCards: state.piles.map((p, s) => (state.row ? [...(state.firstWins[s] ? [state.firstWins[s]] : []), ...p] : [])),
     suits: [...state.suits],
     firstWins: [...state.firstWins],
     curios: state.curios.map((c) => [...c]),
@@ -92,7 +92,8 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.stockCount = ev.stockCount;
       b.trump = null;
       b.trumpCard = null;
-      b.walk = ev.walk ? copy(ev.walk) : null;
+      b.row = ev.row ? { suit: null, kept: [] } : null;
+      b.keptCards = Array.from({ length: n }, () => []);
       b.suits = Array.from({ length: n }, () => null);
       b.firstWins = Array.from({ length: n }, () => null);
       b.curios = Array.from({ length: n }, () => []);
@@ -109,7 +110,6 @@ export function reduceBoard(board, ev, ctx = {}) {
         b.trick = {
           n: ev.trickNo, leader: ev.seat, seats: Array.from({ length: n }, (_, k) => (ev.seat + k) % n), ledSuit: ev.ledSuit, plays: [],
           panda: null, pandaSatOut: false, winner: null, winningCard: null, byPanda: false, byTrump: false, done: false,
-          ...(b.walk ? { job: b.walk.jobs[b.walk.pos], place: b.walk.pos } : {}),
         };
       }
       const t = b.trick;
@@ -146,16 +146,19 @@ export function reduceBoard(board, ev, ctx = {}) {
     case 'trumps-set': // straight after the deal: the round's Trump card goes down beside the counter
       b.trump = ev.suit;
       b.trumpCard = ev.card;
+      if (b.row) b.row.suit = ev.suit; // the row: trumps are the panda's own suit
       b.fx = { trumps: ev.suit, trumpsEvent: copy(ev) };
       return b;
     case 'suit-set':
+      if (ev.row) b.keptCards[ev.seat].push(ev.card);
       b.suits[ev.seat] = ev.suit;
-      if (!ev.walk) b.firstWins[ev.seat] = ev.card; // the walking panda: the first card taken is among the curios
+      b.firstWins[ev.seat] = ev.card;
       b.fx = { suitSet: ev.seat };
       b.steps.push(copy(ev));
       return b;
     case 'kept':
-      b.kept[ev.seat] = ev.keptCount;
+      if (ev.row) { const own = ev.seat === -1 ? b.row.kept : b.keptCards[ev.seat]; own.push(...ev.cards.filter((c) => !own.includes(c))); }
+      if (ev.seat !== -1) b.kept[ev.seat] = ev.keptCount;
       b.fx = { kept: ev.seat, keptN: ev.cards.length };
       b.steps.push(copy(ev));
       return b;
@@ -173,11 +176,6 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.counter = [...ev.counter];
       b.stockCount = ev.stockCount;
       b.fx = { restock: ev.card };
-      b.steps.push(copy(ev));
-      return b;
-    case 'panda-walks':
-      b.walk.pos = ev.to;
-      b.fx = { walked: ev.to };
       b.steps.push(copy(ev));
       return b;
     case 'no-restock':
@@ -207,7 +205,7 @@ export function sameBoard(a, b) {
 }
 
 /** Events that get a beat of their own with a log line (one beat per consequence, R5.7). */
-const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1500, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450, 'panda-walks': 1300 };
+const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1500, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450 };
 
 /**
  * Frames for the events of ONE action, starting from `board` (what is on screen now).
@@ -251,8 +249,6 @@ export function buildFrames(board, events, ctx) {
         break;
       default:
         if (BEATS[ev.type] !== undefined) {
-          // The walking panda's card was on show before the lead, so it needs no beat or log line of its own.
-          if (b.walk && ev.type === 'panda-plays') { push(reduceBoard(b, ev, ctx), { kind: ev.type, hold: 0 }); break; }
           const line = ctx.describe(ev, ctx.names);
           push(reduceBoard(b, ev, ctx), { kind: ev.type, hold: line ? BEATS[ev.type] : 0, ...(line ? { log: line, logKind: 'info' } : {}) });
         }

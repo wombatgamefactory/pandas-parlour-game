@@ -13,7 +13,7 @@
 // this file import each other and a value read at module load could hit the temporal dead zone).
 // The art ids: keep BUILT_IN in step with assets/manifest.json (the kit's ui-node checks it).
 
-import { SUITS, SUIT_ICONS, SUIT_NAMES, cardFace, cardSuit, cardValue, cardName, fullDeck } from '../engine/index.js';
+import { CONSTANTS, SUITS, SUIT_ICONS, SUIT_NAMES, cardFace, cardSuit, cardValue, cardName, fullDeck } from '../engine/index.js';
 import { esc, img } from '../kit/assets.js';
 
 export { esc, loadManifest, useManifest, assetUrl, builtInIds, chip, img, installImageFallback, resetAssets } from '../kit/assets.js';
@@ -32,7 +32,7 @@ const BUILT_IN = {
 };
 for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`icon-${s}`] = `icon-${s}.webp`; BUILT_IN[`card-trump-${s}`] = `cards/card-trump-${s}.webp`; }
 for (let s = 1; s <= 5; s++) BUILT_IN[`avatar-${s}`] = `avatar-${s}.webp`;
-for (const c of fullDeck()) BUILT_IN[cardFace(c)] = `cards/${cardFace(c)}.webp`; // all 48 cards
+for (const c of fullDeck(CONSTANTS.ROW.RANKS)) BUILT_IN[cardFace(c)] = `cards/${cardFace(c)}.webp`; // the 48 cards, and the 13s to 15s of the row
 
 /** The id -> file table, as a fresh object. The port's art.builtIn returns it; the kit's assets.js reads it from there. */
 export function builtInTable() {

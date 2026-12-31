@@ -58,7 +58,8 @@ export function viewFor(state, seat) {
     stockCount: state.stock.length,
     trump: state.trump,
     trumpCard: state.trumpCard,
-    walk: state.walk ? { jobs: [...state.walk.jobs], pos: state.walk.pos } : null,
+    row: state.row ? { suit: state.row.suit, kept: [...state.row.kept] } : null,
+    ...(state.row ? { piles: state.piles.map((p) => [...p]) } : {}), // face up with the row, hidden in the standard game
     suits: [...state.suits],
     firstWins: [...state.firstWins],
     curios: state.curios.map((c) => [...c]),
@@ -99,7 +100,7 @@ export function legalActionsFromView(view) {
  * whole set. Sorted in engine order. Works on a state too.
  */
 export function seenCards(v) {
-  const seen = new Set(v.counter.filter((c) => c !== null)); // a place in the walking panda's ring can be empty
+  const seen = new Set(v.counter);
   const add = (t) => { for (const p of t.plays) seen.add(p.card); if (t.panda) seen.add(t.panda); };
   for (const t of v.tricks) add(t);
   if (v.trick) add(v.trick);
@@ -185,7 +186,7 @@ export function determinise(view, rng) {
   const piles = Array.from({ length: n }, () => []);
   const backRoom = [];
   for (const t of tricks) {
-    if (t.keptBy !== null && t.keptBy !== undefined) for (const c of t.kept) if (c !== view.firstWins[t.keptBy]) piles[t.keptBy].push(c);
+    if (t.keptBy !== null && t.keptBy !== undefined && t.keptBy >= 0) for (const c of t.kept) if (c !== view.firstWins[t.keptBy]) piles[t.keptBy].push(c);
     backRoom.push(...t.toBackRoom);
   }
   return {
@@ -211,7 +212,7 @@ export function determinise(view, rng) {
     stock,
     trump: view.trump,
     trumpCard: view.trumpCard,
-    walk: view.walk ? { jobs: [...view.walk.jobs], pos: view.walk.pos } : null,
+    row: view.row ? { suit: view.row.suit, kept: [...view.row.kept] } : null,
     suits: [...view.suits],
     firstWins: [...view.firstWins],
     piles,

@@ -9,24 +9,24 @@ import { RULEBOOK_URL } from '../src/game-config.js';
 import { conservation as gameConservation } from './lib.mjs';
 
 /** Node suites of this game's own, run after the kit's (names under tests/). A missing file is skipped with a note. */
-export const NODE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'stats-game.mjs', 'ui-game.mjs', 'walk.mjs', 'walk-bots.mjs'];
+export const NODE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'stats-game.mjs', 'ui-game.mjs', 'row.mjs', 'row-bots.mjs'];
 /** This game's own browser files, run by the kit's browser suite of the same family when it has finished. */
-export const GAME_BROWSER_SUITES = { ui: ['ui-game-browser.mjs', 'walk-browser.mjs'], stats: ['stats-game-browser.mjs'], qa: ['qa/qa-game.mjs'] };
+export const GAME_BROWSER_SUITES = { ui: ['ui-game-browser.mjs', 'row-browser.mjs'], stats: ['stats-game-browser.mjs'], qa: ['qa/qa-game.mjs'] };
 /** The subset that needs only the engine and bots (run-all --engine). */
-export const ENGINE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'walk.mjs', 'walk-bots.mjs'];
+export const ENGINE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'row.mjs', 'row-bots.mjs'];
 
 /** Every card must be in exactly one of the nine places of the rules: returns { ok, problem }. */
 export const conservation = gameConservation;
 
 /**
  * Game-specific invariants checked after every action of the smoke games: a problem sentence, or null.
- * The counter never holds more than its size (4 cards; 6 places when the panda walks), the stock never grows within a round, no score is negative.
+ * The counter never holds more than its size (4 cards, or his row of 12), the stock never grows within a round, no total is negative in the standard game.
  * `previous` is a copy of the state before the action (null at the start of a game).
  */
 export function invariants(state, events, previous) {
   if (state.counter.length > state.params.counterSize) return `counter above ${state.params.counterSize}`;
   if (previous && previous.roundNo === state.roundNo && state.stock.length > previous.stock.length) return 'the stock grew';
-  if (state.totals.some((t) => t < 0)) return `a negative total ${JSON.stringify(state.totals)}`;
+  if (!state.row && state.totals.some((t) => t < 0)) return `a negative total ${JSON.stringify(state.totals)}`;
   return null;
 }
 
@@ -41,8 +41,8 @@ export { sameBoard } from '../src/ui/board.js';
 /** True when the view-model carries only public information. It holds the shown seat's own hand, so false. */
 export const VM_IS_PUBLIC = false;
 
-/** Cards dealt to each seat at n players (fewer when the panda walks), and deals (rounds) in a whole game. */
-export const handSize = (n, rules = {}) => (rules && rules.PANDA_WALKS === 'on' ? CONSTANTS.WALK.HAND_SIZE : CONSTANTS.HAND_SIZE)[n];
+/** Cards dealt to each seat at n players (12 with the panda's cards in a row), and deals (rounds) in a whole game. */
+export const handSize = (n, rules = {}) => (rules && rules.PANDA_ROW === 'on' ? CONSTANTS.ROW.HAND_SIZE : CONSTANTS.HAND_SIZE)[n];
 export const dealsPerGame = (n) => CONSTANTS.ROUNDS_PER_GAME[n];
 
 /** The smoke harness: games per run, a livelock cap, and named combinations of switches beyond "all non-default". */
@@ -54,8 +54,8 @@ export const SWITCH = { name: 'PANDA_TRUMPS', value: 'off' };
 /** What the log says when the lone human acts (the controller test names "You"). */
 export const YOU_PATTERN = /^You (win|lead|play)/;
 
-/** A card id that is never a legal play: the deck is numbered 1 to 12. */
-export const NEVER_LEGAL = 'pen-13';
+/** A card id that is never a legal play: the decks are numbered 1 to 12 and 1 to 15. */
+export const NEVER_LEGAL = 'pen-16';
 
 /** A human decision other than "play a card" or Continue: this game has none. */
 export const humanStepNode = null;

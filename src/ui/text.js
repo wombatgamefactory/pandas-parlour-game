@@ -5,7 +5,8 @@
 // `names` is the per-seat label array from the controller ('Charles', 'Loretta', 'Easy bot 3' ...). A seat
 // called "You" gets second-person verbs. Seat -1 is the panda.
 
-import { DEFAULT_RULES, SUIT_NAMES, SUIT_SINGULAR, cardSuit, cardName, listCardNames, legalActionsFromView, pandaReplyFor, describeEvent, JOB_NAMES, JOB_RULES, jobNow } from '../engine/index.js';
+import { DEFAULT_RULES, SUIT_NAMES, SUIT_SINGULAR, cardSuit, cardName, listCardNames, legalActionsFromView, pandaReplyFor, describeEvent, cardPoints, sumPoints } from '../engine/index.js';
+import { signed, total } from './row-view.js';
 
 const isYou = (name) => name === 'You';
 const nameOf = (names, s) => (s === -1 ? 'The panda' : names[s]);
@@ -43,14 +44,13 @@ export function trickSentence(trick, ev, names) {
     if (i === 0) clause = `${who} led ${cardName(p.card)}`;
     else if (cardSuit(p.card) === led) clause = `${who} followed with ${cardName(p.card)}`;
     else clause = `${who} had no ${suitName(led)} and played ${cardName(p.card)}`;
-    if (p.seat === ev.winner) clause += ev.job ? ` and ${v(who, 'takes', 'take')} it` : ` and ${v(who, 'wins')}`;
+    if (p.seat === ev.winner) clause += ` and ${v(who, 'wins')}`;
     parts.push(clause);
-    if (i === 0 && !ev.job) {
+    if (i === 0) {
       if (trick.panda) parts.push(`the panda played ${cardName(trick.panda)}${ev.winner === -1 ? ' and wins' : ''}`);
       else parts.push('the panda sat out');
     }
   });
-  if (ev.job) parts.unshift(`${JOB_NAMES[ev.job]}: the panda played ${cardName(trick.panda)}${ev.winner === -1 ? ' and keeps it' : ''}`);
   const s = `${parts.join('; ')}.`;
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -58,15 +58,12 @@ export function trickSentence(trick, ev, names) {
 /** The short banner under the trick: "Loretta wins with Watch 9" / "The panda wins with Pen 10". */
 export function winnerBanner(banner, names) {
   const who = nameOf(names, banner.winner);
-  if (banner.job) return banner.winner === -1 ? `The panda keeps his ${cardName(banner.panda)}` : `${who} ${v(who, 'takes', 'take')} the panda's ${cardName(banner.panda)} with ${cardName(banner.card)}`;
   const trump = banner.byTrump ? ' (trump)' : '';
   return `${who} ${v(who, 'wins')} with ${cardName(banner.card)}${trump}`;
 }
 
 /** Why that card won (R5.5): the highest trump if any was played, otherwise the highest card of the led suit. */
-export function whyText(card, ledSuit, byTrump, byPanda, job = null, inRunning = 2) {
-  if (job === 'lowest') return `${cardName(card)} is the lowest ${SUIT_SINGULAR[ledSuit]} in the trick${byPanda ? ', and the panda\'s card counts too' : ''}.`;
-  if (job === 'second') return inRunning > 1 ? `${cardName(card)} comes second in the trick${byPanda ? ', and the panda\'s card counts too' : ''}.` : `${cardName(card)} is the only card in the running, so it counts as second best.`;
+export function whyText(card, ledSuit, byTrump, byPanda) {
   const tail = byPanda ? ', and the panda\'s card counts like any other' : '';
   if (byTrump) return `${cardName(card)} is the highest trump in the trick${tail}.`;
   return `${cardName(card)} is the highest ${SUIT_SINGULAR[ledSuit]} in the trick${tail}.`;
@@ -84,7 +81,7 @@ export function turnPrompt(view) {
   const hand = view.hand;
   const acts = legalActionsFromView(view);
   const led = t ? t.ledSuit : null;
-  if (led === null && view.walk) return `You lead: play any card. The panda is playing ${cardName(view.counter[view.walk.pos])}, and ${JOB_RULES[jobNow(view)]}.`;
+  if (led === null && view.row) return `You lead: play any card. The panda plays ${withPoints(view.counter[0])} next, whatever you lead.`;
   if (led === null) return 'You lead. Play any card: the panda answers it at once, from his counter, then everyone else must follow its suit if they can.';
   const follow = hand.filter((c) => cardSuit(c) === led);
   if (follow.length) {
@@ -92,7 +89,6 @@ export function turnPrompt(view) {
     return `${ledText(led)}. You hold ${suitName(led)}, so you must follow suit.`;
   }
   if (acts.length === 1) return `${ledText(led)} and you have none. ${cardName(acts[0].card)} is your last card, so you play it.`;
-  if (view.walk && t.job === 'lowest') return `${ledText(led)} and you have none. Play anything: only a ${SUIT_SINGULAR[led]} can take his card here, but a bell still moves the panda.`;
   if (view.trump && hand.some((c) => cardSuit(c) === view.trump)) return `${ledText(led)} and you have none. Play anything. ${suitName(view.trump)} are trumps: they beat every other suit.`;
   return `${ledText(led)} and you have none. Play anything: a card of another suit cannot win this trick.`;
 }
@@ -109,26 +105,26 @@ export function waitingText(board, names, seatTypes) {
 /** "1 point" / "3 points". */
 export const points = (k) => `${k} point${k === 1 ? '' : 's'}`;
 
-/** The same hint in the walking-panda game: who would get his card as it stands, and where the bells would take him. */
-function walkPreview(pv, names) {
-  const w = pv.walk;
-  const his = cardName(w.card);
-  const who = nameOf(names, pv.winnerSeat);
-  let first;
-  if (pv.winnerSeat === -1) first = `the panda ${pv.final ? 'keeps' : 'would keep'} his ${his}`;
-  else if (pv.wins) first = `${isYou(who) ? 'you' : who} ${pv.final ? v(who, 'takes', 'take') : 'would take'} the panda's ${his}`;
-  else first = `${isYou(who) ? 'you' : who} ${pv.final ? v(who, 'takes', 'take') : 'would take'} the panda's ${his} with ${cardName(pv.winnerCard)}`;
-  const still = pv.final ? '' : ` as it stands (${pv.remaining} still to play)`;
-  if (w.last) return `${cardName(pv.card)}: ${first}${still}.`;
-  const bells = w.bells === 0 ? 'No bells, so he would stay' : `${plural(w.bells, 'bell', 'bells')}${pv.final ? '' : ' so far'}: he would walk to ${JOB_NAMES[w.jobTo]}${w.cardTo ? ` with ${cardName(w.cardTo)}` : ''}`;
-  return `${cardName(pv.card)}: ${first}${still}. ${bells}.`;
+/** 'Teapot 14 (+5)': a card with its points, when they are not 1. */
+export const withPoints = (card) => (cardPoints(card) === 1 ? cardName(card) : `${cardName(card)} (${signed(cardPoints(card))})`);
+const listWithPoints = (cards) => { const x = cards.map(withPoints); return x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} and ${x[x.length - 1]}`; };
+
+/** The same hint with the panda's cards in a row: who would win the trick, and what it is worth to them. */
+function rowPreview(pv, names) {
+  const w = nameOf(names, pv.winnerSeat);
+  const who = isYou(w) ? 'you' : pv.winnerSeat === -1 ? 'the panda' : w;
+  const head = pv.wins
+    ? `${withPoints(pv.card)} ${pv.final ? 'wins' : 'would win'} the trick`
+    : `${withPoints(pv.card)} ${pv.final ? 'loses' : 'would lose'}: ${who} ${pv.final ? v(w, 'wins') : 'would win'} with ${withPoints(pv.winnerCard)}`;
+  const reply = pv.kind === 'lead' && pv.wins ? `, over the panda's ${withPoints(pv.pandaReply)}` : '';
+  return `${head}${reply}. It is worth ${signed(pv.points)} to ${who}${pv.final ? '' : ` as it stands (${pv.remaining} still to play)`}.`;
 }
 
 /** Hover / tap hint for a card the human may play, from previewCard(). */
 export function previewText(pv, names) {
   if (!pv) return '';
+  if (pv.points !== null) return rowPreview(pv, names);
   const name = cardName(pv.card);
-  if (pv.walk) return walkPreview(pv, names);
   const ahead = (() => {
     if (pv.winnerSeat === null || pv.winnerSeat === undefined) return '';
     const w = nameOf(names, pv.winnerSeat);
@@ -167,6 +163,7 @@ export function tiedGroups(result) {
 export function tiebreakText(result, names) {
   const tied = result.tiedOnTotal;
   if (tied.length < 2) return '';
+  if (result.noTiebreak) return `${tied.map((s) => names[s]).join(tied.length === 2 ? ' and ' : ', ')} tied on ${total(result.winningScore)}, so the win is shared.`;
   const label = (s) => names[s];
   const join = (seats) => (seats.length === 1 ? label(seats[0]) : seats.length === 2 ? `${label(seats[0])} and ${label(seats[1])}` : `${seats.slice(0, -1).map(label).join(', ')} and ${label(seats[seats.length - 1])}`);
   const head = `${join(tied)} tied on ${result.winningScore}.`;
@@ -193,13 +190,14 @@ export function roundEndText(ev, names) {
  */
 export function describeUi(ev, names) {
   const who = (s) => nameOf(names, s);
-  if (ev.type === 'suit-set' && !ev.walk) {
+  if (ev.type === 'suit-set' && !ev.row) {
     const s = who(ev.seat);
     return `${s} ${v(s, 'wins')} for the first time: ${cardName(ev.card)} stays face up, and ${suitName(ev.suit)} are ${poss(s)} suit${isYou(s) ? ': what you came in for' : ''}.`;
   }
   if (ev.type === 'back-room') {
     return `${listCardNames(ev.cards)} ${ev.cards.length === 1 ? 'goes' : 'go'} to the back room.`;
   }
+  if (ev.type === 'kept' && ev.row) return keptRow(ev, names);
   if (ev.type === 'kept' && ev.cards.length) {
     const s = who(ev.seat);
     return `${s} ${v(s, 'keeps')} ${listCardNames(ev.cards)} (${ev.keptCount} kept this round).`;
@@ -217,19 +215,19 @@ export function stepText(step, ctx) {
   switch (step.type) {
     case 'curio-taken': {
       const s = who(step.seat);
-      if (ctx.walks) return `${s} ${v(s, 'takes', 'take')} the panda's ${cardName(step.card)}.`;
       return `${s} ${v(s, 'takes')} the panda's ${cardName(step.card)} as a curio: ${points(curioValue)}, whatever its suit.`;
     }
     case 'back-room': {
       const cards = listCardNames(step.cards);
       const verbForm = step.cards.length === 1 ? 'goes' : 'go';
-      if (ctx.walks) return `${cards} ${verbForm} to the back room.`;
+      if (ctx.row) return `${cards} ${verbForm} to the back room.`;
       if (winner === -1) return `${cards} ${verbForm} to the back room: nobody keeps cards when the panda wins.`;
       const s = who(winner);
       const suit = suits[winner];
       return `${cards} ${verbForm} to the back room: ${step.cards.length === 1 ? 'it is' : 'they are'} not ${poss(s)} suit${suit ? ` (${suitName(suit)})` : ''}.`;
     }
     case 'kept': {
+      if (step.row) return keptRow(step, names);
       const s = who(step.seat);
       if (!step.cards.length) return `${s} ${v(s, 'keeps')} nothing from this trick: no card of ${poss(s)} suit was played.`;
       return `${s} ${v(s, 'keeps')} ${listCardNames(step.cards)}: ${step.cards.length === 1 ? 'it is' : 'they are'} of ${poss(s)} suit. ${step.keptCount} kept this round.`;
@@ -239,10 +237,17 @@ export function stepText(step, ctx) {
   }
 }
 
+/** The row: the cards the winner keeps from the trick and what they are worth. */
+function keptRow(ev, names) {
+  const s = nameOf(names, ev.seat);
+  if (!ev.cards.length) return `${s} ${v(s, 'keeps')} nothing from this trick: no card of ${ev.seat === -1 ? 'his' : poss(s)} suit was played.`;
+  return `${s} ${v(s, 'keeps')} ${listWithPoints(ev.cards)}: ${signed(sumPoints(ev.cards))}.`;
+}
+
 /** The Playtest switches that are not at standard, in words: "the panda never trumps; curios are worth 3." */
 export function variantNote(rules) {
   const r = { ...DEFAULT_RULES, ...rules };
-  if (r.PANDA_WALKS === 'on') return 'the walking panda, a new version.';
+  if (r.PANDA_ROW === 'on') return 'the panda\'s cards in a row, a new version.';
   const parts = [];
   if (r.PANDA_TRUMPS === 'off') parts.push('the panda never trumps');
   if (String(r.CURIO) !== '2') parts.push(`curios are worth ${r.CURIO}`);

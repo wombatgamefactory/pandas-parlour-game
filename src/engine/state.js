@@ -18,8 +18,8 @@
 //   leader       the leader of the current (or next) trick
 //   hands        [seat][cards], kept sorted in engine order (HIDDEN except the viewer's own)
 //   counter      the panda's face-up cards, in the order they arrived (R4.2; public)
-//   walk         the walking panda (RV3, walk.js): { jobs: [job by place], pos }, else null; public. The counter then has one
-//                card by place (null while it is in the trick)
+//   row          the panda's cards in a row (RV3, row.js): { suit, kept: [cards] }, his suit and the cards he keeps, else null;
+//                public. The counter is then his row, left to right, the stock is the cards set aside, and piles are face up
 //   stock        the panda's face-down draw pile, index 0 = the top card (HIDDEN order; size public)
 //   trump        the trump suit of the round, fixed at the deal (R3.1 step 5, R4.6; public)
 //   trumpCard    the card on the counter that named trumps at the deal: the highest, the first turned of equals
@@ -46,7 +46,6 @@ import { resolveVariants, rulesCode, deriveParams } from './rules.js';
 import { makeRng, rngInt, shuffle } from './rng.js';
 import { fullDeck, sortCards } from './cards.js';
 import { trumpFromCounter } from './legality.js';
-import { jobDeck } from './walk.js';
 
 const filled = (n, f) => Array.from({ length: n }, f);
 
@@ -125,12 +124,10 @@ export function dealRound(state, events) {
   state.hands = hands.map((h) => sortCards(h));
   state.counter = counter;
   state.stock = stock;
-  // The walking panda: the six jobs are shuffled into a ring and he starts at the first. Drawn after the deck, so the
-  // standard game's shuffles are untouched by it.
-  state.walk = params.walks ? { jobs: fixed && fixed.jobs ? [...fixed.jobs] : shuffle(state.rng, jobDeck()), pos: 0 } : null;
   const named = trumpFromCounter(counter); // step 5: the highest card on the counter names trumps for the round
   state.trump = named ? named.suit : null;
   state.trumpCard = named ? named.card : null;
+  state.row = params.row ? { suit: state.trump, kept: [] } : null; // the row: trumps are the panda's own suit
   if (named && named.tied.length) state.measures.trumpTieRounds++;
   state.suits = filled(n, () => null);
   state.firstWins = filled(n, () => null);
@@ -146,10 +143,10 @@ export function dealRound(state, events) {
   if (events) {
     events.push({
       type: 'round-start', roundNo: r, roundsPerGame: params.roundsPerGame, dealer: state.dealer, leader: state.leader,
-      handSize: k, counter: [...state.counter], stockCount: state.stock.length, ...(state.walk ? { walk: { jobs: [...state.walk.jobs], pos: 0 } } : {}),
+      handSize: k, counter: [...state.counter], stockCount: state.stock.length, ...(state.row ? { row: true } : {}),
     });
     // suit: trumps for the round; card: the card on the counter that named them; tied: the other cards on the counter of its number
-    if (named) events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, tied: [...named.tied] });
+    if (named) events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, tied: [...named.tied], ...(state.row ? { row: true } : {}) });
   }
 }
 
@@ -202,7 +199,7 @@ export function startGame(opts = {}) {
     stock: [],
     trump: null,
     trumpCard: null,
-    walk: null,
+    row: null,
     suits: filled(n, () => null),
     firstWins: filled(n, () => null),
     piles: filled(n, () => []),

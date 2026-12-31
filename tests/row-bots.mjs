@@ -1,16 +1,16 @@
-// walk-bots.mjs - the bots in the walking-panda game: each level beats the one below it. --long plays five times as many hands.
+// row-bots.mjs - the bots in the game with the cards in a row: each level beats the one below it. --long plays five times as many hands.
 
 import { createGame, applyAction, viewFor, makeRng } from '../src/engine/index.js';
 import { getBot } from '../src/bots/index.js';
 import { suite } from './lib.mjs';
 
-const { check, done } = suite('walk-bots');
-const WALK = { PANDA_WALKS: 'on' };
+const { check, done } = suite('row-bots');
+const ROW = { PANDA_ROW: 'on' };
 
 const share = (n, a, b, rounds) => {
   let wins = 0;
   for (let i = 0; i < rounds; i++) {
-    const st = createGame({ seed: `b${i}`, players: n, rules: WALK });
+    const st = createGame({ seed: `b${i}`, players: n, rules: ROW });
     st.params.roundsPerGame = 1;
     const seat = i % n;
     const rngs = Array.from({ length: n }, (_, s) => makeRng(`b${i}:${s}`));

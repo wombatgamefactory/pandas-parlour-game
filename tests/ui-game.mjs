@@ -42,7 +42,7 @@ const BAD = /undefined|NaN|\[object/;
   check('assets: the UI\'s art ids are all built in', ['card-back', 'card-trump-teapot', 'card-trump-umbrella', 'card-trump-watch', 'card-trump-pen', 'favicon', 'avatar-1', 'avatar-5', 'badge-pen', 'badge-teapot', 'icon-umbrella', 'icon-watch', 'hero', 'hero-wide', 'trump-banner', 'curio-marker', 'stock-icon'].every((id) => builtInIds().includes(id)));
   check('assets: the two hero pictures are in the manifest with their real sizes', ids.has('hero') && ids.has('hero-wide') && manifest.assets.find((a) => a.id === 'hero-wide').width === 2000 && manifest.assets.find((a) => a.id === 'hero').width === 1600);
   useManifest(manifest);
-  check('assets: assetUrl resolves real art and refuses an unknown face', assetUrl('badge-teapot') === 'assets/badge-teapot.webp' && assetUrl('card-pen-7') === 'assets/cards/card-pen-7.webp' && assetUrl('card-pen-13') === null);
+  check('assets: assetUrl resolves real art and refuses an unknown face', assetUrl('badge-teapot') === 'assets/badge-teapot.webp' && assetUrl('card-pen-7') === 'assets/cards/card-pen-7.webp' && assetUrl('card-pen-15') === 'assets/cards/card-pen-15.webp' && assetUrl('card-pen-16') === null);
   check('assets: an unknown id gives a text chip, not a broken image', /asset-chip/.test(img('nope', { label: 'Nope' })) && !/<img/.test(img('nope')));
   check('assets: a card with art is an <img> by manifest id', /<img/.test(cardImg('pen-7')) && /cards\/card-pen-7\.webp/.test(cardImg('pen-7')));
   check('assets: a card with no art is drawn as a face with its number, suit shape and a label', (() => {

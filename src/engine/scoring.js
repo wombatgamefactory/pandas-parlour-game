@@ -3,11 +3,12 @@
 // Round score (R7.1, R7.2): 1 point per card kept (the face-up first winning card included) plus
 // CURIO (2, or 3 under RV2) per curio. Nothing is ever subtracted. Cards on the counter, in the stock or
 // in the back room score for nobody (R7.3).
-// The walking panda (RV3): 3 points for each of his cards of your suit and 1 for each other; nothing else is kept.
+// The panda's cards in a row (RV3, row.js): the points on the cards you kept, which can be below zero; with no trick won, double
+// the panda's total, split between everyone who won none. There are no curios, so a tie at the end is a shared win.
 // Game (R8.1, R8.2): the highest total wins; among those tied on it, the most curios over the whole game
 // wins; still tied = a shared win.
 
-import { curioPoints as pointsFor } from './walk.js';
+import { rowScores } from './row.js';
 
 /**
  * The reckoning of a round that has just ended (R7.1, R7.4).
@@ -16,15 +17,27 @@ import { curioPoints as pointsFor } from './walk.js';
  *   curios:string[], curioCount:number, curioPoints:number, score:number}[], scores:number[] }}
  */
 export function reckonRound(state) {
-  const { suitCardValue } = state.params;
+  const { suitCardValue, curioValue } = state.params;
+  if (state.row) return reckonRow(state);
   const seats = state.suits.map((suit, s) => {
     const kept = (state.firstWins[s] ? 1 : 0) + state.piles[s].length;
     const curios = [...state.curios[s]];
     const keptPoints = kept * suitCardValue;
-    const curioPoints = pointsFor(state.params, suit, curios);
+    const curioPoints = curios.length * curioValue;
     return { seat: s, suit, firstWin: state.firstWins[s], kept, keptPoints, curios, curioCount: curios.length, curioPoints, score: keptPoints + curioPoints };
   });
   return { seats, scores: seats.map((x) => x.score) };
+}
+
+/** The reckoning with the panda's cards in a row: the same shape, plus each seat's `cards` and `noTricks`, and the panda's own count. */
+function reckonRow(state) {
+  const cards = state.suits.map((_, s) => [...(state.firstWins[s] ? [state.firstWins[s]] : []), ...state.piles[s]]);
+  const sc = rowScores(state.suits, cards, state.row.kept);
+  const seats = state.suits.map((suit, s) => ({
+    seat: s, suit, firstWin: state.firstWins[s], kept: cards[s].length, keptPoints: suit === null ? 0 : sc.seats[s],
+    curios: [], curioCount: 0, curioPoints: 0, score: sc.seats[s], cards: cards[s], noTricks: suit === null,
+  }));
+  return { seats, scores: sc.seats, panda: { suit: state.row.suit, cards: [...state.row.kept], score: sc.panda, sharers: sc.sharers } };
 }
 
 /**
@@ -67,6 +80,7 @@ export function gameResult(state) {
     ranking,
     winningScore: top,
     margin: n > 1 ? sorted[0] - sorted[1] : 0,
+    ...(state.row ? { noTiebreak: true } : {}), // the row: no curios, so a tie is shared
     rounds: state.roundLog.length,
     tricks: state.measures.tricks,
   };

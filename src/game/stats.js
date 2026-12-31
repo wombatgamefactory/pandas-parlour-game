@@ -22,7 +22,8 @@ export function roundRecord(r) {
     zero_score_seats: m.zeroScoreSeats,
     shared_suit: !!m.sharedSuit,
     stock_out: m.stockOutTrick !== null && m.stockOutTrick !== undefined,
-    seats: r.seats.map((s) => ({ suit: s.suit || '', kept: s.kept, curios: s.curioCount, score: s.score })),
+    seats: r.seats.map((s) => ({ suit: s.suit || '', kept: s.kept, curios: s.curioCount, score: s.score, ...(s.noTricks ? { no_tricks: true } : {}) })),
+    ...(r.panda ? { panda_score: r.panda.score } : {}),
   };
 }
 
@@ -32,11 +33,12 @@ function knownCodes() {
   for (const v of VARIANTS) combos = combos.flatMap((c) => v.values.map((val) => [...c, [v, val]]));
   return new Set(combos.map((c) => {
     const parts = c.filter(([v, val]) => val !== v.default).map(([v, val]) => `${v.code}-${val}`);
-    if (c.some(([v, val]) => v.name === 'PANDA_WALKS' && val === 'on')) return 'walk-on'; // a game of its own (rulesCode)
+    if (c.some(([v, val]) => v.name === 'PANDA_ROW' && val === 'on')) return 'row-on'; // a game of its own (rulesCode)
     return parts.length ? parts.join('+') : 'std';
   }));
 }
 const CODES = knownCodes();
+CODES.add('walk-on'); // a version tried in December 2026 and taken out: results saved under it stay on the stats screen
 
 /** The <p> and <ul> of the panda's section over s.all (the kit supplies the <h3> and the line breaks around it). */
 function pandaSection(s, h) {
@@ -122,5 +124,5 @@ export const stats = {
 
   section: { title: 'The panda and the shop', html: (s, h) => pandaSection(s, h) },
 
-  rulesNote: 'pt-off: the panda never trumps. cur-3: a curio is worth 3. walk-on: the walking panda, a different game, so its scores do not compare with the others.',
+  rulesNote: 'pt-off: the panda never trumps. cur-3: a curio is worth 3. row-on: the panda\'s cards in a row, a different game, so its scores do not compare with the others. walk-on: the walking panda, an earlier version that is no longer in the game.',
 };

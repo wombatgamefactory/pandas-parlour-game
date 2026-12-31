@@ -18,15 +18,16 @@ A trick-taking card game for 2 to 4 players, played in the browser. The shop is 
 - At the end of a round, each card in your pile (your face-up card too) scores 1 and each curio scores 2. **Nothing is ever subtracted.** Cards left on the counter, in the stock or in the back room score for nobody, and a player with no win has no suit and scores 0.
 - A game is 4 rounds at 2 players, 3 at 3 and 4 at 4. The highest total wins; a tie goes to the most curios over the game, and if that is level too the win is shared.
 
-### The walking panda (a new version, being tested)
+### Cards in a row (a new version, being tested)
 
-"Which panda?" on the setup screen offers a second game with the same cards. The panda walks round six jobs laid in a ring, each with a card face up beside it.
+"Which panda?" on the setup screen offers a second game. It uses 60 cards: the same four suits, numbered 1 to 15.
 
-- He plays the card where he stands, before anyone leads. He never follows suit and never chooses.
-- The job says who gets his card. **Best:** the winner by the normal rules. **Lowest:** the lowest card of the led suit; trumps do not matter. **Second best:** the runner-up by the normal rules, or the only card in the running. If it is his own card, he keeps it.
-- Every 1, 2 and 3 has a bell. After a trick, the panda walks on one place for each bell in it, his own card included.
-- The first card you take sets your suit. The panda's cards of that suit score 3 each and any others 1. Nothing else is kept.
-- Hands are 14, 10 and 8 cards at 2, 3 and 4 players. Trumps, the number of rounds and the tiebreak are as in the standard game.
+- Every card has its points on it: each 14 is worth +5, each 2 is worth -5 and every other card 1.
+- Everyone is dealt 12 cards, and the panda has 12 face up in a row. Any left over are set aside, unseen. The highest card in his row names his suit (the one furthest left, if they tie), and his suit is trumps for the round.
+- The panda plays second in every trick: always the card at the left end of his row, whatever was led. Players follow suit if they can, and the highest trump or else the highest card of the led suit takes the whole trick.
+- The suit of the first card you win with is your suit. You keep the cards of it from every trick you win, face up; the rest score for nobody. The panda keeps the cards of his suit in the same way when he wins, and then the player with the best card leads.
+- At the end of a round, add up the points on your cards. **A player who won no tricks scores double the panda's total**, shared evenly if several won none (fractions are ignored).
+- The number of rounds is as in the standard game. A tie is a shared win.
 
 The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v8.pdf), and the page has a short how-to-play with a worked example.
 
@@ -41,13 +42,13 @@ The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v8.pdf), a
 
 ### Playtest switches
 
-Two open questions, and the walking panda above, are offered as switches in the "Playtest rules" panel on the setup screen. Each game records which rules it used, and the stats screen splits results by rules.
+Two open questions, and the cards in a row above, are offered as switches in the "Playtest rules" panel on the setup screen. Each game records which rules it used, and the stats screen splits results by rules.
 
 | Switch | Standard | Other value |
 |---|---|---|
 | The panda trumps | On: with no card of the led suit, he plays his highest trump | Off: he never plays a trump, and sits out instead |
 | A curio is worth | 2 points | 3 points |
-| The walking panda | Off: he stands at his counter | On: he walks round six jobs (the other two switches do nothing) |
+| His cards in a row | Off: he plays from his counter | On: his whole hand is face up and he plays it left to right (the other two switches do nothing) |
 
 ### Privacy
 

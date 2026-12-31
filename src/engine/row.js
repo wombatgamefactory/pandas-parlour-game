@@ -1,0 +1,38 @@
+// row.js - the panda's cards in a row (the PANDA_ROW switch): what a card scores, and what a player with no tricks scores.
+//
+// A game of its own, with 15 ranks in each suit. The panda is dealt as many cards as each player, all face up in a row,
+// and plays them left to right, one a trick, second in every trick, whatever is led. The winner takes the whole trick.
+// The highest card in his row names his suit at the deal, and his suit is trumps for the round. The suit of the card you first win
+// with is your suit. Everyone, the panda included, keeps the cards of their suit from the tricks they win, face up; the rest go to
+// the back room. Each kept card scores the number of points on it: +5 on
+// the 14s, -5 on the 2s, 1 on the rest. A player who won no trick scores double the panda's total; if several won none,
+// they split that evenly, ignoring fractions.
+//
+// `state.row` is null in the standard game, else { suit, kept: [cards] }: the panda's suit and the cards he keeps. The
+// players' kept cards are firstWins and piles, as in the standard game, but face up. `state.counter` is his row.
+
+import { CONSTANTS } from './rules.js';
+import { cardValue } from './cards.js';
+
+/** The points printed on a card. */
+export function cardPoints(card) {
+  const { PLUS, MINUS, BIG } = CONSTANTS.ROW;
+  const v = cardValue(card);
+  return v === PLUS ? BIG : v === MINUS ? -BIG : 1;
+}
+
+/** The points on a list of cards. */
+export const sumPoints = (cards) => cards.reduce((a, c) => a + cardPoints(c), 0);
+
+/** What each of `sharers` players with no tricks scores when the panda's total is `panda`: double it, split evenly, fractions dropped. */
+export const noTrickPoints = (panda, sharers) => (sharers ? Math.trunc((CONSTANTS.ROW.TIMES * panda) / sharers) + 0 : 0);
+
+/**
+ * Every score as the round stands. `kept` is each player's kept cards by seat, `suits` their suits (null = no trick won yet).
+ * @returns {{ panda:number, sharers:number, seats:number[] }}
+ */
+export function rowScores(suits, kept, pandaKept) {
+  const panda = sumPoints(pandaKept);
+  const sharers = suits.filter((s) => s === null).length;
+  return { panda, sharers, seats: suits.map((s, i) => (s === null ? noTrickPoints(panda, sharers) : sumPoints(kept[i]))) };
+}

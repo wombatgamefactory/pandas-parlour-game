@@ -65,7 +65,7 @@ await scenario('Pass-and-play: the cover names no card, score or other seat\'s d
 
 await scenario('Every non-standard rules value: How to play, table note, count and end screen agree', async () => {
   const combos = [];
-  const own = VARIANTS.filter((d) => d.name !== 'PANDA_WALKS'); // the walking panda is another game: the next scenario
+  const own = VARIANTS.filter((d) => d.name !== 'PANDA_ROW'); // the panda's cards in a row are another game: the next scenario
   for (const def of own) for (const value of def.values.filter((x) => x !== def.default)) combos.push({ rules: { [def.name]: value }, label: `${def.name}=${value}`, code: `${def.code}-${value}` });
   combos.push({ rules: Object.fromEntries(own.map((d) => [d.name, d.values.find((x) => x !== d.default)])), label: 'both', code: own.map((d) => `${d.code}-${d.values.find((x) => x !== d.default)}`).join('+') });
   for (const c of combos) {
@@ -100,27 +100,27 @@ await scenario('Every non-standard rules value: How to play, table note, count a
   }
 });
 
-await scenario('The walking panda: How to play, table note, count, end screen and record agree', async () => {
-  const rules = { PANDA_WALKS: 'on' };
+await scenario('The cards in a row: How to play, table note, count, end screen and record agree', async () => {
+  const rules = { PANDA_ROW: 'on' };
   const page = await newPage();
   await begin(page, { players: 3, types: ['human', 'easy', 'easy'], rules }, 'seed=61&botdelay=0');
   const flag = await page.textContent('#rules-flag');
-  check('walking: the table note names it', /the walking panda/.test(flag) && /Not the standard game/.test(flag), flag);
+  check('row: the table note names it', /the panda's cards in a row/.test(flag) && /Not the standard game/.test(flag), flag);
   await page.click('.topbar [data-action=open-rules]');
   const how = await page.textContent('.dialog .how');
-  check('walking: How to play is its own, with its hand sizes and points', /Look where the panda is standing/.test(how) && /14 cards each at 2 players, 10 at 3, 8 at 4/.test(how) && /3 points each/.test(how) && !/sits out/.test(how));
+  check('row: How to play is its own, with its hand sizes and points', /whole hand is face up/.test(how) && /60 cards in four suits, numbered 1 to 15/.test(how) && /Deal 12 cards to each player/.test(how) && /double the panda's total/.test(how) && !/sits out/.test(how));
   await page.close();
   const p3 = await newPage();
   await begin(p3, { players: 3, types: ['easy', 'medium', 'hard'], rules }, 'seed=63&botdelay=0');
   await finish(p3);
-  check('walking: the end panel names the rules', (await p3.textContent('.end__rules')).includes('Playtest rules were on'));
+  check('row: the end panel names the rules', (await p3.textContent('.end__rules')).includes('Playtest rules were on'));
   const stored = (await storedGames(p3, STORE))[0];
-  check('walking: the stored rules code is walk-on, 30 tricks', stored.rules_code === 'walk-on' && stored.tricks === 30, `${stored.rules_code} ${stored.tricks}`);
+  check('row: the stored rules code is row-on, 36 tricks, with the panda\'s score each round', stored.rules_code === 'row-on' && stored.tricks === 36 && stored.round_log.every((r) => Number.isInteger(r.panda_score)), `${stored.rules_code} ${stored.tricks}`);
   await p3.close();
   const p4 = await newPage(1280, 900);
   await begin(p4, { players: 3, types: ['easy', 'easy', 'easy'], rules }, 'seed=64&botdelay=40');
   const countText = await p4.waitForFunction(() => { const e = document.querySelector('[data-overlay=round] .end__note'); return e ? e.textContent : null; }, null, { timeout: 60000 }).then((h) => h.jsonValue());
-  check('walking: the round count says 3 points and 1 point', /3 points for each of the panda's cards of your suit, and 1 point for each other/.test(countText), countText);
+  check('row: the round count says how to add up, and what no tricks scores', /Add up the points on the cards you kept. A player who won no tricks scores double the panda's total/.test(countText), countText);
   await p4.close();
 });
 

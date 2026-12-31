@@ -53,8 +53,11 @@ export const CONSTANTS = {
   ROUNDS_PER_GAME: { 2: 4, 3: 3, 4: 4 },
   /** Points per kept card of your suit (R7.1). */
   SUIT_CARD_VALUE: 1,
-  /** The walking panda (PANDA_WALKS, RV3; walk.js): places in the ring, hand sizes, the highest card with a bell, points. */
-  WALK: { PLACES: 6, HAND_SIZE: { 2: 14, 3: 10, 4: 8 }, BELL_TOP: 3, OWN: 3, OTHER: 1 },
+  /**
+   * The panda's cards in a row (PANDA_ROW, RV3; row.js): ranks per suit, cards for each player and for the panda, the card worth
+   * +BIG and the one worth -BIG in each suit, and how many times the panda's total goes to a player with no tricks.
+   */
+  ROW: { RANKS: 15, HAND_SIZE: { 2: 12, 3: 12, 4: 12 }, PLUS: 14, MINUS: 2, BIG: 5, TIMES: 2 },
 };
 
 /**
@@ -74,7 +77,7 @@ export const CONSTANTS = {
 
 /**
  * The Playtest rules. The first two shape the standard game and are independent of each other; the third is a different
- * game (the walking panda, walk.js) in which the first two do nothing. The panel on the setup page, the stats filter, the CSV columns and rules_code are all generated from this table.
+ * game (the panda's cards in a row, row.js) in which the first two do nothing. The panel on the setup page, the stats filter, the CSV columns and rules_code are all generated from this table.
  * @type {VariantDef[]}
  */
 export const VARIANTS = [
@@ -93,11 +96,11 @@ export const VARIANTS = [
     python: 'curio3=2 / curio3=3',
   },
   {
-    id: 'V3', name: 'PANDA_WALKS', code: 'walk', values: ['off', 'on'], implemented: ['off', 'on'],
-    default: 'off', rule: 'RV3', label: 'The walking panda',
-    valueLabels: { off: 'No: he stands at his counter', on: 'Yes: he walks round six jobs' },
-    description: 'A new version. The panda walks round six jobs, plays the card where he stands, and the job says who gets it. The two switches above do nothing in it.',
-    python: 'a separate script; tests/walk.mjs replays hands it played',
+    id: 'V3', name: 'PANDA_ROW', code: 'row', values: ['off', 'on'], implemented: ['off', 'on'],
+    default: 'off', rule: 'RV3', label: 'His cards in a row',
+    valueLabels: { off: 'No: he plays from his counter', on: 'Yes: his whole hand is face up, played left to right' },
+    description: 'A new version, with cards up to 15. The panda plays his face-up row from left to right, one card a trick. His suit is trumps, and every card has its points on it. The two switches above do nothing in it.',
+    python: 'a separate script; tests/row.mjs replays hands it played',
   },
 ];
 
@@ -138,14 +141,14 @@ export function resolveVariants(overrides = {}, table = VARIANTS) {
 /**
  * The short rules code for stats and analytics: 'std' when every switch is at its
  * default; otherwise the non-default values as `code-value` joined with '+', in table order, e.g.
- * 'pt-off+cur-3'. The walking panda is a game of its own, where the other switches do nothing, so its code is
- * always 'walk-on'.
+ * 'pt-off+cur-3'. The panda's cards in a row are a game of their own, where the other switches do nothing, so its
+ * code is always 'row-on'.
  * @param {object} rules  a resolved rules object
  * @param {number} [n]    player count (unused: kept for the shared signature)
  */
 // eslint-disable-next-line no-unused-vars
 export function rulesCode(rules, n) {
-  if (rules.PANDA_WALKS === 'on') return 'walk-on';
+  if (rules.PANDA_ROW === 'on') return 'row-on';
   const parts = [];
   for (const def of VARIANTS) {
     if (rules[def.name] !== def.default) parts.push(`${def.code}-${rules[def.name]}`);
@@ -158,20 +161,20 @@ export function rulesCode(rules, n) {
  * state.params by createGame).
  * @returns {{ n:number, deckRanks:number, deckSize:number, handSize:number, counterSize:number,
  *   stockSize:number, roundsPerGame:number, curioValue:number, suitCardValue:number, pandaTrumps:boolean,
- *   walks:boolean, ownValue:number, otherValue:number }}
+ *   row:boolean }}
  */
 export function deriveParams(rules, n) {
   if (!Number.isInteger(n) || n < CONSTANTS.MIN_PLAYERS || n > CONSTANTS.MAX_PLAYERS) {
     throw new Error(`This game needs ${CONSTANTS.MIN_PLAYERS} to ${CONSTANTS.MAX_PLAYERS} players, got ${n}`);
   }
-  const deckRanks = CONSTANTS.DECK_RANKS; // R1.1: 12
-  if (deckRanks > CONSTANTS.RANK_MAX) throw new Error(`Ranks 1-${deckRanks} need cards above ${CONSTANTS.RANK_MAX}`);
-  const deckSize = SUITS.length * deckRanks; // 48
-  const walks = rules.PANDA_WALKS === 'on'; // RV3
-  const handSize = (walks ? CONSTANTS.WALK.HAND_SIZE : CONSTANTS.HAND_SIZE)[n];
+  const row = rules.PANDA_ROW === 'on'; // RV3
+  const deckRanks = row ? CONSTANTS.ROW.RANKS : CONSTANTS.DECK_RANKS; // R1.1: 12
+  if (!row && deckRanks > CONSTANTS.RANK_MAX) throw new Error(`Ranks 1-${deckRanks} need cards above ${CONSTANTS.RANK_MAX}`);
+  const deckSize = SUITS.length * deckRanks; // 48, or 60 with the row
+  const handSize = (row ? CONSTANTS.ROW.HAND_SIZE : CONSTANTS.HAND_SIZE)[n];
   if (!Number.isInteger(handSize) || handSize < 1) throw new Error(`No hand size for ${n} players`);
-  const counterSize = walks ? CONSTANTS.WALK.PLACES : CONSTANTS.COUNTER_SIZE;
-  const stockSize = deckSize - n * handSize - counterSize; // R1.6: nothing is left out
+  const counterSize = row ? handSize : CONSTANTS.COUNTER_SIZE; // the row: one card for every trick
+  const stockSize = deckSize - n * handSize - counterSize; // R1.6: nothing is left out (with the row, these cards are set aside unseen)
   if (stockSize < 0) throw new Error(`${n} hands of ${handSize} and ${counterSize} counter cards do not fit ${deckSize} cards`);
   const roundsPerGame = CONSTANTS.ROUNDS_PER_GAME[n];
   if (!Number.isInteger(roundsPerGame) || roundsPerGame < 1) throw new Error(`No round count for ${n} players`);
@@ -186,8 +189,6 @@ export function deriveParams(rules, n) {
     curioValue: Number(rules.CURIO), // RV2
     suitCardValue: CONSTANTS.SUIT_CARD_VALUE,
     pandaTrumps: rules.PANDA_TRUMPS === 'on', // RV1
-    walks,
-    ownValue: CONSTANTS.WALK.OWN,
-    otherValue: CONSTANTS.WALK.OTHER,
+    row,
   };
 }

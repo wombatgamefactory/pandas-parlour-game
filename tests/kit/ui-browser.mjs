@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { suite } from './lib.mjs';
 import { requireChromium, serveRepo, partFilter, runGameSuites } from './browser-lib.mjs';
 import * as support from '../game-support.mjs';
-import { minDeals } from './deals.mjs';
+import { minDeals, minPlays } from './deals.mjs';
 import {
   pageKit, G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, rulesWith, switchCode, rulesWordsFor, plain, makePhaseSiteCopy, makeOptionsSiteCopy,
   SOLO, ranked, waitForTurn, copiesOf, cardGone, makeFreeSiteCopy,
@@ -228,7 +228,7 @@ if (part('levels') && !SOLO) {
       await page.waitForSelector('.hand .card.is-legal', { timeout: 30000 });
       const s = await playHuman(page);
       check(`${n}p v ${level}: the game ends with a ranking of ${n}`, (await page.locator('.end--game').count()) === 1 && (await page.locator('.rank').count()) === n, JSON.stringify(s));
-      check(`${n}p v ${level}: the human played their share of the cards (${support.handSize(n)} a ${WORD}, ${minDeals(n)} ${WORD}s at least)`, s.plays >= (support.handSize(n) * minDeals(n)) / 2, JSON.stringify(s));
+      check(`${n}p v ${level}: the human played their share of the cards (${support.handSize(n)} a ${WORD}, ${minDeals(n)} ${WORD}s at least)`, s.plays >= minPlays(n), JSON.stringify(s));
       await page.close();
     }
   }
@@ -455,13 +455,19 @@ if (part('phase')) {
   {
     const page = await PK.newPage();
     await PK.setup(page, { players: n, types: types(n, 'easy'), q: 'seed=33', delay: 20 });
-    let notes = 0; let continues = 0;
+    // the note is up for one bot delay, too short to poll for: the page itself counts every change that shows one
+    await page.evaluate(() => {
+      window.__rests = { notes: 0, continues: 0 };
+      const look = () => {
+        if ([...document.querySelectorAll('.end__note')].some((e) => e.textContent.includes('is dealt in a moment'))) window.__rests.notes++;
+        if (document.querySelector('#continue')) window.__rests.continues++;
+      };
+      new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+      look();
+    });
     const deadline = Date.now() + 120000;
-    while (Date.now() < deadline && !(await page.locator('.end--game').count())) {
-      if (await page.locator('.end__note').filter({ hasText: 'is dealt in a moment' }).count()) notes++;
-      if (await page.locator('#continue').count()) continues++;
-      await page.waitForTimeout(15);
-    }
+    while (Date.now() < deadline && !(await page.locator('.end--game').count())) await page.waitForTimeout(50);
+    const { notes, continues } = await page.evaluate(() => window.__rests);
     check('phase mode, all bots: the game ends by itself', (await page.locator('.end--game').count()) === 1);
     // the wrapper never rests after the last deal, so a one-seat game of one deal has no rest to show
     if (SOLO && !own && minDeals(n) === 1) { info(`one seat, one ${WORD}: no ${WORD} end rests, so there is no all-bot note to read`); check(`phase mode, all bots: no Continue is offered`, continues === 0, `${continues}`); }
@@ -668,8 +674,8 @@ if (part('keyboard')) {
     let last = 'the start'; // what the player did last, to say what the focus survived
     const lost = []; // each time focus was not in the hand when a card was due: where it was, and after which action
     for (let i = 0; i < 600 && !(await page.locator('.end--game').count()); i++) {
-      // a one-seat game's own decision is made by support.humanStep (a click), after which focus is put back by the test
-      if (SOLO && typeof support.humanStep === 'function' && !(await page.locator('.hand .card.is-legal, #continue, .end--game').count()) && await support.humanStep(page, {})) { played = 0; continue; }
+      // a game's own decision is made by support.humanStep (a click), after which focus is put back by the test
+      if (typeof support.humanStep === 'function' && !(await page.locator('.hand .card.is-legal, #continue, .end--game').count()) && await support.humanStep(page, {})) { played = 0; continue; }
       if (await waitForTurn(page, '.hand .card.is-legal, #continue, .end--game', 15000)) played = 0; // the test's click moved the focus
       if (await page.locator('.end--game').count()) break;
       if (await page.locator('#continue').count()) {
@@ -732,12 +738,18 @@ if (part('touch')) {
   const first = page.locator('.hand .card.is-legal').first();
   const card = await first.getAttribute('data-card');
   const before = await page.locator('.hand .card').count();
+  if (G.engine.PICKS) { // kit 2.5: a click only picks a card, so one tap is enough
+    const held = await copiesOf(page, card);
+    await first.tap();
+    check('touch: engine.PICKS: one tap picks the card', await cardGone(page, card, held), card);
+  } else {
   await first.tap();
   await page.waitForTimeout(60);
   check('touch: a first tap selects the card and shows its hint (no hover needed), without playing it', (await page.locator(`.hand .card.is-selected[data-card="${card}"]`).count()) === 1 && (await page.locator('.hand .card').count()) === before && (await page.textContent('#preview')).length > 10);
   const had = await copiesOf(page, card);
   await page.locator(`.hand .card[data-card="${card}"]`).tap();
   check('touch: a second tap plays it', await cardGone(page, card, had), card);
+  }
   const s = await playHuman(page, 120000);
   check(`390px: the whole ${n}-player game plays to the end with no sideways scroll`, (await page.locator('.end--game').count()) === 1 && (await overflow(page)) <= 0, JSON.stringify(s));
   await page.close();

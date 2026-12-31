@@ -247,8 +247,8 @@ function keptRow(ev, names) {
 /** The Playtest switches that are not at standard, in words: "the panda never trumps; curios are worth 3." */
 export function variantNote(rules) {
   const r = { ...DEFAULT_RULES, ...rules };
-  if (r.PANDA_ROW === 'on') return 'the panda\'s cards in a row, a new version.';
-  const parts = [];
+  if (r.PANDA_ROW === 'on') return '';
+  const parts = ['the earlier version, with the panda at his counter'];
   if (r.PANDA_TRUMPS === 'off') parts.push('the panda never trumps');
   if (String(r.CURIO) !== '2') parts.push(`curios are worth ${r.CURIO}`);
   return parts.length ? `${parts.join('; ')}.` : '';

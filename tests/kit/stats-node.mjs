@@ -504,7 +504,7 @@ function J(x) { return JSON.stringify(x); }
   B.logEvent('error', 'x'.repeat(5000));
   const rep0 = B.buildReport({ ctl, screen: 'game' }, { title: 'T', happened: 'H', expected: 'E' });
   // kit 2.2: what one person's report holds as its game: the whole state, or with bugReport.seatView the seat's view
-  const heldBy = (c) => { if (!SEAT_ONLY) return roundTrip(c.state); const v = engine.viewFor(roundTrip(c.state), c.shownSeat() === null ? 0 : c.shownSeat()); if (c.shownSeat() === null) v.hand = []; return roundTrip(v); };
+  const heldBy = (c) => { if (!SEAT_ONLY) return roundTrip(c.state); const v = engine.viewFor(roundTrip(c.state), c.shownSeat() === null ? 0 : c.shownSeat()); if (c.shownSeat() === null) { v.hand = []; if (Array.isArray(v.build)) v.build = []; } return roundTrip(v); };
   check('bug report: a section that fails becomes an error object, not a lost report (no page here)', typeof rep0.environment.error === 'string' && same(rep0.game, heldBy(ctl)) && rep0.schemaVersion === 1);
   globalThis.window = { innerWidth: 800, innerHeight: 600, devicePixelRatio: 2, addEventListener() {} };
   globalThis.location = { href: 'https://play.example/game/?seed=77#x', origin: 'https://play.example', pathname: '/game/' };
@@ -612,7 +612,7 @@ function J(x) { return JSON.stringify(x); }
             if (rep.environment.url !== 'https://play.example/game/' || text.includes('?seed') || text.includes('#x')) bad ||= `the address is not cut to origin and path: ${rep.environment.url}`;
             if (text.includes('"rng"')) bad ||= 'rng in the report';
             const view = engine.viewFor(roundTrip(st), sh === null ? 0 : sh);
-            if (sh === null) view.hand = [];
+            if (sh === null) { view.hand = []; if (Array.isArray(view.build)) view.build = []; }
             if (J(rep.game) !== J(roundTrip(view))) bad ||= 'the game section is not the seat view';
             if (sh === null && ((rep.game.hand || ['x']).length || rep.diagnostics !== null)) bad ||= 'a hand or diagnostics shown with nobody on show';
             const mine = sh === null ? null : engine.viewFor(roundTrip(st), sh).hand;

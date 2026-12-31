@@ -27,7 +27,9 @@ const { base: BASE, close } = await serveRepo(ROOT);
 const browser = await chromium.launch();
 const problems = [];
 const K = pageKit({ browser, base: BASE, problems, shots: SHOTS });
-const { newPage, shot, tryClick, tryPress, overflow, setup, humanStep, playHuman, newStats } = K;
+const { newPage, shot, tryClick, tryPress, overflow, humanStep, playHuman, newStats } = K;
+/** This file is about the earlier game (the panda at his counter); row-browser.mjs has the standard one. */
+const setup = (page, o) => K.setup(page, { ...o, rules: { PANDA_ROW: 'off', ...(o.rules || {}) } });
 const levels = await K.levelsOffered();
 
 const MARKS = { good: 0, bad: 0 }; // every reply-marker comparison made anywhere in the run
@@ -96,17 +98,19 @@ const n0 = (v) => v || 0;
   await shot(page, 'landing-1280');
   // How to play follows the switches, live, on the page itself
   const how = () => page.textContent('#how-body');
+  check('landing: the page opens on the standard game, with no Playtest note', /whole hand is face up/.test(await how()) && !(await page.isVisible('#rules-note')));
+  await page.check('input[name="which-panda"][value="off"]');
   const t0 = await how();
-  check('landing: How to play (standard) says 48 cards, 1 to 12, hands 14 / 12 / 10, curio 2, no Playtest note, nothing about the retired deck or the box', /48 cards in four suits, numbered 1 to 12/.test(t0) && /14 cards at 2 players, 12 at 3, 10 at 4/.test(t0) && /worth 2 points/.test(t0) && !/Playtest rules are on/.test(t0) && !OLD_WORDS.test(t0));
+  check('landing: How to play (the earlier game) says 48 cards, 1 to 12, hands 14 / 12 / 10, curio 2, no Playtest note, nothing about the retired deck or the box', /48 cards in four suits, numbered 1 to 12/.test(t0) && /14 cards at 2 players, 12 at 3, 10 at 4/.test(t0) && /worth 2 points/.test(t0) && !/Playtest rules are on/.test(t0) && !OLD_WORDS.test(t0));
   await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
   await page.selectOption('select[name="rule-CURIO"]', '3');
   await page.selectOption('select[name="rule-PANDA_TRUMPS"]', 'off');
   const t1 = await how();
   check('landing: changing the switches rewrites How to play (3 points, no panda trump)', /worth 3 points/.test(t1) && !/his highest trump/.test(t1) && /Playtest rules are on/.test(t1));
-  check('landing: the panel summary and note say what is switched', /the panda never trumps/.test(await page.textContent('#rules-summary')) && (await page.isVisible('#rules-note')) && /standard rules/.test(await page.textContent('.how__link')));
+  check('landing: the panel summary and note say what is switched', /the panda never trumps/.test(await page.textContent('#rules-summary')) && (await page.isVisible('#rules-note')) && /without the Playtest rules/.test(await page.textContent('.how__link')));
   await shot(page, 'landing-playtest-open');
   await page.click('[data-action=reset-rules]');
-  check('landing: the reset puts the standard rules back (and How to play with them)', !(await page.isVisible('#rules-note')) && /worth 2 points/.test(await how()) && (await page.textContent('#rules-summary')) === 'standard');
+  check('landing: the reset puts the standard rules back (and How to play with them)', !(await page.isVisible('#rules-note')) && /whole hand is face up/.test(await how()) && (await page.textContent('#rules-summary')) === 'standard');
   await page.click('[data-action=open-rules]');
   check('landing: the How to play dialog says "A round, in six steps"', /A round, in six steps/.test(await page.textContent('.dialog')));
   await page.close();

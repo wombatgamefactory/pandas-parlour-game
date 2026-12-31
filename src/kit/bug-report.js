@@ -119,11 +119,12 @@ function diagnosticSeat(ctl) {
 /** True when two or more humans share one screen (GF1). */
 const isSharedScreen = (ctl) => !!ctl && ctl.humanSeats.length >= 2;
 
-/** The state as the seat on show may see it: the engine's view, with the hand blanked if no seat is on show. */
+/** The state as the seat on show may see it: the engine's view, with the hand (and view.build, kit 2.5: cards
+ *  picked for a play and not yet played) blanked if no seat is on show. */
 function seatView(state, ctl) {
   const shown = ctl.shownSeat();
   const view = game().engine.viewFor(state, shown === null ? 0 : shown);
-  if (shown === null) view.hand = [];
+  if (shown === null) { view.hand = []; if (Array.isArray(view.build)) view.build = []; }
   return view;
 }
 

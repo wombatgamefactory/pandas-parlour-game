@@ -36,21 +36,21 @@ if (part('choice')) {
   const page = await open({ width: 1280, height: 900 }, false);
   const read = () => page.evaluate(() => ({
     radio: document.querySelector('input[name="which-panda"]:checked').value, select: document.getElementById('rule-PANDA_ROW').value,
-    how: document.getElementById('how-body').textContent, off: ['PANDA_TRUMPS', 'CURIO'].map((n) => document.querySelector(`.rule[data-rule="${n}"]`).hidden),
+    how: document.getElementById('how-body').textContent,
     summary: document.getElementById('rules-summary').textContent,
   }));
   const a = await read();
-  check('choice: the page opens on the standard game', a.radio === 'off' && a.select === 'off' && /worth 2 points/.test(a.how) && a.off.every((x) => !x));
-  await page.check('input[name="which-panda"][value="on"]');
-  const b = await read();
-  check('choice: Cards in a row sets the switch, rewrites How to play and hides the switches that do nothing', b.select === 'on' && /whole hand is face up/.test(b.how) && b.off.every(Boolean) && /cards in a row/.test(b.summary), JSON.stringify({ ...b, how: b.how.slice(0, 60) }));
+  check('choice: the page opens on the cards in a row', a.radio === 'on' && a.select === 'on' && /whole hand is face up/.test(a.how) && a.summary === 'standard', JSON.stringify({ ...a, how: a.how.slice(0, 60) }));
   await page.screenshot({ path: path.join(SHOTS, 'setup.png'), fullPage: true });
+  await page.check('input[name="which-panda"][value="off"]');
+  const b = await read();
+  check('choice: At his counter sets the switch and rewrites How to play', b.select === 'off' && /worth 2 points/.test(b.how) && /This is the earlier version/.test(b.how) && /earlier version/.test(b.summary), JSON.stringify({ ...b, how: b.how.slice(0, 60) }));
   await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
   await page.click('[data-action=reset-rules]');
   const c = await read();
-  check('choice: Standard rules puts both back', c.radio === 'off' && c.select === 'off' && /worth 2 points/.test(c.how) && c.off.every((x) => !x), JSON.stringify({ ...c, how: '' }));
-  await page.selectOption('#rule-PANDA_ROW', 'on');
-  check('choice: the Playtest switch moves the choice too', (await read()).radio === 'on');
+  check('choice: Standard rules puts both back', c.radio === 'on' && c.select === 'on' && /whole hand is face up/.test(c.how), JSON.stringify({ ...c, how: '' }));
+  await page.selectOption('#rule-PANDA_ROW', 'off');
+  check('choice: the Playtest switch moves the choice too', (await read()).radio === 'off');
   check('choice: no sideways scroll, no errors', (await overflow(page)) <= 0 && page.problems.length === 0, page.problems.join('; '));
   await page.context().close();
 }

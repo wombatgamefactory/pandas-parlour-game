@@ -23,6 +23,7 @@
 //                again" and the next setup's extras (Play again, and Change setup from that finished game, use them);
 //                a [data-action="setup-action"][data-name] button on the setup page calls setup.onAction(name, setup) and, when
 //                that answers, the setup page is redrawn where it stands (ui.gameEndText and ui.onGameEnd: overlays.js, hooks.js)
+//   kit 2.5      engine.PICKS: a card click only picks the card for a play the player confirms, so on a touch screen one tap is enough
 //
 // Every part is a separately exported kit module, so a game that cannot use this file can still compose them in a
 // thin main.js of its own (the fallback; see README.md). Importing this file in Node does nothing: boot() runs only
@@ -336,7 +337,7 @@ export function boot(doc = document) {
   }
 
   // ---------- hints (hover / focus / tap) ----------
-  const previewHint = () => (isCoarse() ? 'Tap a card to see what it would do. Tap it again to play it.' : 'Hover or focus a card to see what it would do.');
+  const previewHint = () => (isCoarse() ? (G.engine.PICKS ? 'Tap a card to add it to your play.' : 'Tap a card to see what it would do. Tap it again to play it.') : 'Hover or focus a card to see what it would do.');
 
   /** Fills the hint line under the hand without re-rendering the screen, and lets the game mark its own parts. */
   function refreshPreview() {
@@ -377,7 +378,7 @@ export function boot(doc = document) {
     if (ui.cache.reasons.size === 0) return;
     const reason = G.engine.getPlayBlockReason(st, seat, card);
     if (reason) { ui.selected = null; ui.preview = null; ui.note = reason; logEvent('refused-click', reason); render(); return; }
-    if (isCoarse() && ui.selected !== card) { // first tap on a touch screen previews
+    if (isCoarse() && !G.engine.PICKS && ui.selected !== card) { // first tap on a touch screen previews
       ui.selected = card;
       ui.note = '';
       refreshPreview();

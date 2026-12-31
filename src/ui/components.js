@@ -29,7 +29,7 @@ import { ptsHtml, ptsSr, scoresOf, rowSeatChips, rowShopHtml, rowEndPanel, total
 export { esc };
 
 const youName = (n) => n === 'You';
-/** With the panda's cards in a row, every card shows its points; in the standard game nothing is added. */
+/** With the panda's cards in a row, every card shows its points; in the earlier game nothing is added. */
 const pts = (vm, card) => (vm.board.row ? ptsHtml(card) : '');
 const sr = (vm, card) => (vm.board.row ? ptsSr(card) : '');
 /** One player's points this round so far. */

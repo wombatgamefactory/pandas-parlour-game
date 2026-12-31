@@ -10,7 +10,7 @@
 //   * have `toAct` an integer seat in range at every step (item 7), so a null or NaN seat cannot spin;
 //   * give legalActionsFromView(view) = getValidActions(state) at every decision;
 //   * keep every card in exactly one place after every action (support.conservation);
-//   * deal every seat support.handSize(n, rules, state) cards at the first card decision of each deal (rules: the whole rules
+//   * deal every seat support.handSize(n, rules, state, seat) cards at the first card decision of each deal (rules: the whole rules
 //     object of that game, state: the state at that decision; a game whose switches never change the deal ignores both);
 //   * hold a card for the player to act, in the engine's CARD_PHASES;
 //   * show no seat a card it must not see (support.hiddenCards) in the first 30 games, at every step
@@ -78,8 +78,8 @@ function playOut(players, rules, seed, { everyStep = false, keepEvents = false }
     if (engine.FREE_PLAY && cardPhase && (view.hand.some((c) => engine.getPlayBlockReason(state, seat, c) !== null) || engine.getValidActions(state).length < 2)) r.freeBad++;
     if (cardPhase && !dealsChecked.has(state[deal.counter])) {
       dealsChecked.add(state[deal.counter]);
-      const want = support.handSize(players, fullRules, state);
       for (let s = 0; s < players; s++) {
+        const want = support.handSize(players, fullRules, state, s); // kit 2.5: the seat, for a game that deals seats different hands
         const k = engine.viewFor(state, s).hand.length;
         if (k !== want) { r.dealBad++; r.dealProblem = r.dealProblem || `seat ${s} holds ${k} cards at the start of deal ${state[deal.counter]}, expected ${want}`; }
       }

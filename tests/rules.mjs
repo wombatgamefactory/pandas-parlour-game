@@ -6,6 +6,7 @@
 // two seats sharing a suit. It is the executable form of the rules.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 
+import './earlier-game.mjs';
 import {
   startGame, createGame, applyAction, getValidActions, getPlayBlockReason, getActionBlockReason, trickWinner, gameResult,
   viewFor, legalActionsFromView, shownVoids, unknownCards, seenCards, determinise, dealRespectingVoids,
@@ -318,15 +319,15 @@ for (const curio of ['2', '3']) {
 
 // ---------- RV switches ----------
 {
-  check('RV: the switches with their codes and defaults', same(VARIANTS.map((v) => [v.name, v.code, v.default, v.values]), [['PANDA_TRUMPS', 'pt', 'on', ['on', 'off']], ['CURIO', 'cur', '2', ['2', '3']], ['PANDA_ROW', 'row', 'off', ['off', 'on']]]));
+  check('RV: the switches with their codes and defaults', same(VARIANTS.map((v) => [v.name, v.code, v.default, v.values]), [['PANDA_ROW', 'row', 'on', ['on', 'off']], ['PANDA_TRUMPS', 'pt', 'on', ['on', 'off']], ['CURIO', 'cur', '2', ['2', '3']]]));
   check('RV: the deck is not a switch (the old deck switch is an unknown rule)', throws(() => resolveVariants({ [OLD_SWITCH]: '48' }), new RegExp(`Unknown rule "${OLD_SWITCH}"`)) && throws(() => createGame({ seed: 1, players: 3, rules: { [OLD_SWITCH]: '40' } }), /Unknown rule/));
   check('RV: every row has the fields the panel needs', VARIANTS.every((v) => v.id && v.label && v.description && v.values.every((x) => v.valueLabels[x] && v.implemented.includes(x))));
   check('RV: resolveVariants fills the defaults and accepts numbers', same(resolveVariants({}), DEFAULT_RULES) && resolveVariants({ CURIO: 3 }).CURIO === '3');
   check('RV: an unknown rule or value is refused', throws(() => resolveVariants({ NOPE: '1' }), /Unknown rule/) && throws(() => resolveVariants({ CURIO: '4' }), /must be one of/));
   const table = [{ id: 'V9', name: 'X', code: 'x', values: ['a', 'b'], implemented: ['a'], default: 'a' }];
   check('RV: a declared but unimplemented value is refused', throws(() => resolveVariants({ X: 'b' }, table), /not implemented/));
-  check('rules code: std, single and combined codes in table order', rulesCode(resolveVariants({})) === 'std' && rulesCode(resolveVariants({ CURIO: '3' })) === 'cur-3'
-    && rulesCode(resolveVariants({ PANDA_TRUMPS: 'off', CURIO: '3' })) === 'pt-off+cur-3' && rulesCode(resolveVariants({ PANDA_TRUMPS: 'off' })) === 'pt-off' && createGame({ seed: 1, players: 3, rules: { CURIO: '3' } }).rulesCode === 'cur-3');
+  check('rules code: row-off for this game, then its switches, single and combined, in table order', rulesCode(resolveVariants({})) === 'row-off' && rulesCode(resolveVariants({ CURIO: '3' })) === 'row-off+cur-3'
+    && rulesCode(resolveVariants({ PANDA_TRUMPS: 'off', CURIO: '3' })) === 'row-off+pt-off+cur-3' && rulesCode(resolveVariants({ PANDA_TRUMPS: 'off' })) === 'row-off+pt-off' && createGame({ seed: 1, players: 3, rules: { CURIO: '3' } }).rulesCode === 'row-off+cur-3');
 }
 
 // ---------- describe ----------

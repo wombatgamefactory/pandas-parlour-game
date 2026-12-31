@@ -231,7 +231,7 @@ export async function createQa(tag = process.env.QA_TAG || '') {
     if (await legal.count()) {
       stats.plays++;
       if (!(await tryClick(legal.first()))) { stats.plays--; return 'retry'; }
-      if (page.__touch) await tryClick(page.locator('.hand .card.is-selected'), { timeout: 1500 });
+      if (page.__touch && !game().engine.PICKS) await tryClick(page.locator('.hand .card.is-selected'), { timeout: 1500 });
       return 'card';
     }
     await page.waitForTimeout(25);

@@ -49,7 +49,7 @@ export function boardFromState(state, humanSeats = []) {
     trump: state.trump,
     trumpCard: state.trumpCard,
     row: state.row ? copy(state.row) : null, // the panda's cards in a row: { suit, kept }
-    // The players' kept cards are face up only with the row; in the standard game the board has just their number (kept).
+    // The players' kept cards are face up only with the row; in the earlier game the board has just their number (kept).
     keptCards: state.piles.map((p, s) => (state.row ? [...(state.firstWins[s] ? [state.firstWins[s]] : []), ...p] : [])),
     suits: [...state.suits],
     firstWins: [...state.firstWins],

@@ -7,6 +7,7 @@
 //   node tests/bots.mjs --full     the full counts: 500 games per player count for every level, 300 strength games per cell
 //   --threads=N                    worker threads for the strength runs (default 4, at most 8)
 
+import './earlier-game.mjs';
 import {
   createGame, applyAction, viewFor, legalActionsFromView, getActionBlockReason, makeRng, deriveSeed,
   VARIANTS, rngPick, fullDeck,

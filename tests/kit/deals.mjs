@@ -13,6 +13,10 @@
 //   minDeals(n)      the fewest deals a whole game at n players may hold (the lower bounds of the browser suites)
 //   dealsOk(n, k)    k is an integer within the range
 //   dealsText(n)     '4', or '3 to 5', for check names
+//   clicks(k)        how many card clicks stand for k plays: k, or k x support.clicksPerPlay for a game whose play is several cards
+//                    picked one at a time (kit 2.5)
+//   minPlays(n)      the fewest card clicks a lone human makes in a whole game: support.minPlays(n), or half of their cards (kit 2.5)
+//   minCovers(n, h)  the fewest pass-and-play covers with h humans: support.minCovers(n, h), or (h - 1) a card (kit 2.5)
 //   dealsProblem(s)  why a support-like object's deal counts are wrong, or null (ui-node and options.mjs check it)
 
 import * as support from '../game-support.mjs';
@@ -30,6 +34,9 @@ export function rangeOf(s, n, rules) {
 export const dealsRange = (n, rules) => rangeOf(support, n, rules);
 export const minDeals = (n) => dealsRange(n)[0];
 export const dealsOk = (n, k, rules) => Number.isInteger(k) && k >= dealsRange(n, rules)[0] && k <= dealsRange(n, rules)[1];
+export const clicks = (k) => k * (support.clicksPerPlay || 1);
+export const minPlays = (n) => (typeof support.minPlays === 'function' ? support.minPlays(n) : (support.handSize(n) * minDeals(n)) / 2);
+export const minCovers = (n, humans) => (typeof support.minCovers === 'function' ? support.minCovers(n, humans) : (humans - 1) * support.handSize(n) * minDeals(n));
 export function dealsText(n) {
   const [a, b] = dealsRange(n);
   return a === b ? `${a}` : `${a} to ${b}`;

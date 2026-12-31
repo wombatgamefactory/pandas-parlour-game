@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs, runSim, runSimThreaded } from './sim.mjs';
 import { report, pairedReport, winnersOf } from './sim-report.mjs';
+import './earlier-game.mjs'; // its sums are kept cards and curios
 import { CONSTANTS } from '../src/engine/index.js';
 import { suite } from './lib.mjs';
 
@@ -46,7 +47,7 @@ for (const argv of [
 }
 check('different seeds differ', JSON.stringify(run(['--games=30', '--seed=1', '--seats=easy'])) !== JSON.stringify(run(['--games=30', '--seed=2', '--seats=easy'])));
 {
-  const a = parseArgs(['--players=4', '--seats=medium,easy,easy,easy', '--games=24', '--seed=5']);
+  const a = parseArgs(['--players=4', '--seats=medium,easy,easy,easy', '--games=24', '--seed=5', '--variant.PANDA_ROW=off']); // named: a worker thread does not see earlier-game.mjs
   const serial = JSON.stringify(runSim(a));
   for (const t of [3, 4]) {
     const threaded = JSON.stringify((await runSimThreaded({ ...a, threads: t })).games);

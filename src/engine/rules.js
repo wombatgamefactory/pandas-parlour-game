@@ -76,31 +76,31 @@ export const CONSTANTS = {
  */
 
 /**
- * The Playtest rules. The first two shape the standard game and are independent of each other; the third is a different
- * game (the panda's cards in a row, row.js) in which the first two do nothing. The panel on the setup page, the stats filter, the CSV columns and rules_code are all generated from this table.
+ * The Playtest rules. The first (V3) chooses between two games: the panda's cards in a row (row.js), which is the standard game
+ * since 31/12/2026, and the earlier one, where he plays from his counter. The other two shape only the earlier game. The panel on the setup page, the stats filter, the CSV columns and rules_code are all generated from this table.
  * @type {VariantDef[]}
  */
 export const VARIANTS = [
   {
+    id: 'V3', name: 'PANDA_ROW', code: 'row', values: ['on', 'off'], implemented: ['on', 'off'],
+    default: 'on', rule: 'RV3', label: 'His cards in a row',
+    valueLabels: { on: 'Yes: his whole hand is face up, played left to right', off: 'No: the earlier version, where he plays from his counter' },
+    description: 'The panda plays his face-up row from left to right, one card a trick. Off: the earlier version, with 48 cards and four of his face up at a time. The two switches below work only in that one.',
+    python: 'a separate script; tests/row.mjs replays hands it played',
+  },
+  {
     id: 'V1', name: 'PANDA_TRUMPS', code: 'pt', values: ['on', 'off'], implemented: ['on', 'off'],
-    default: 'on', rule: 'R4.4, RV1', label: 'The panda trumps',
+    default: 'on', rule: 'R4.4, RV1', label: 'Earlier version: the panda trumps',
     valueLabels: { on: 'Yes: with none of the led suit he plays his highest trump', off: 'No: with none of the led suit he always sits out' },
     description: 'With none of the led suit, the panda plays his highest trump. Off: he sits out instead (players may still trump).',
     python: 'ptrump=True / ptrump=False (V3N)',
   },
   {
     id: 'V2', name: 'CURIO', code: 'cur', values: ['2', '3'], implemented: ['2', '3'],
-    default: '2', rule: 'R7.1, RV2', label: 'A curio is worth',
+    default: '2', rule: 'R7.1, RV2', label: 'Earlier version: a curio is worth',
     valueLabels: { 2: '2 points', 3: '3 points' },
     description: 'Each curio (a card you take from the panda by beating him) scores this many points.',
     python: 'curio3=2 / curio3=3',
-  },
-  {
-    id: 'V3', name: 'PANDA_ROW', code: 'row', values: ['off', 'on'], implemented: ['off', 'on'],
-    default: 'off', rule: 'RV3', label: 'His cards in a row',
-    valueLabels: { off: 'No: he plays from his counter', on: 'Yes: his whole hand is face up, played left to right' },
-    description: 'A new version, with cards up to 15. The panda plays his face-up row from left to right, one card a trick. His suit is trumps, and every card has its points on it. The two switches above do nothing in it.',
-    python: 'a separate script; tests/row.mjs replays hands it played',
   },
 ];
 
@@ -141,14 +141,14 @@ export function resolveVariants(overrides = {}, table = VARIANTS) {
 /**
  * The short rules code for stats and analytics: 'std' when every switch is at its
  * default; otherwise the non-default values as `code-value` joined with '+', in table order, e.g.
- * 'pt-off+cur-3'. The panda's cards in a row are a game of their own, where the other switches do nothing, so its
- * code is always 'row-on'.
+ * 'row-off+pt-off+cur-3'. With the panda's cards in a row the other switches do nothing, so the code is always 'std'; the
+ * earlier game is 'row-off', with its own switches before it.
  * @param {object} rules  a resolved rules object
  * @param {number} [n]    player count (unused: kept for the shared signature)
  */
 // eslint-disable-next-line no-unused-vars
 export function rulesCode(rules, n) {
-  if (rules.PANDA_ROW === 'on') return 'row-on';
+  if (rules.PANDA_ROW === 'on') return 'std';
   const parts = [];
   for (const def of VARIANTS) {
     if (rules[def.name] !== def.default) parts.push(`${def.code}-${rules[def.name]}`);

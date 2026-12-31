@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { createQa, OBSERVER, playBrowserGame } from './qa-lib.mjs';
 import { runGameSuites } from '../browser-lib.mjs';
 import * as support from '../../game-support.mjs';
-import { dealsOk, dealsText, minDeals } from '../deals.mjs';
+import { clicks, dealsOk, dealsText, minCovers as fewestCovers, minDeals } from '../deals.mjs';
 import { G, COUNTS, MIN_N, MAX_N, MAIN_N, MID_N, WORD, SWITCH, VARIANTS, plain, rulesWordsFor, SOLO, ranked, waitForTurn, copiesOf } from '../page-kit.mjs';
 
 const TESTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -230,7 +230,8 @@ await scenario('Pass-and-play', async () => {
     // covers per trick, and at least handSize(n) tricks in each of at least minDeals(n) deals (dealsPerGame(n), or the low end of dealsRange(n)). (Only the first human of a trick can be the same seat as the last
     // human of the one before, when that seat leads again.) A cover missing before some decisions would fall below this; a seat that never got one could not act
     // at all. The bound holds because `begin` leaves "Play forced cards for me" off, so every card is a click.
-    const minCovers = (humans - 1) * support.handSize(n) * minDeals(n);
+    // A game whose turn is not one card a trick says for itself how many are due: support.minCovers(n, humans) (kit 2.5).
+    const minCovers = fewestCovers(n, humans);
     check(`${humans} humans in ${n}p: a cover before every human decision (at least ${minCovers}), never a leak`, s.covers >= minCovers && s.leaks === 0 && (await page.evaluate(() => window.__snaps.filter((x) => x.o.leak).length)) === 0, JSON.stringify(s));
     check(`${humans} humans in ${n}p: the report form never opened behind a cover`, (await page.evaluate(() => window.__snaps.filter((x) => x.o.bugFormBehindCover).length)) === 0);
     check(`${humans} humans in ${n}p: the observer never saw the page without a coherent screen`, (await page.evaluate(() => window.__snaps.every((x) => !x.o.bodyBad))));
@@ -315,7 +316,7 @@ await scenario('Bug reporter', async () => {
   await configure(page, { players: MID_N });
   await page.click('#start');
   await waitForTurn(page);
-  await playHuman(page, 20000, (s) => s.plays >= 3);
+  await playHuman(page, 20000, (s) => s.plays >= clicks(3));
   await page.keyboard.press('Control+Shift+B');
   await page.waitForSelector('#bug-form');
   await shot(page, 'bug-modal');
@@ -434,7 +435,7 @@ await scenario('Leaving a game, reload, Back, changing the setup, Play again, sp
   const page = await newPage();
   await begin(page, { players: MID_N }, 'seed=71&botdelay=0');
   await waitForTurn(page);
-  await playHuman(page, 20000, (s) => s.plays >= 3);
+  await playHuman(page, 20000, (s) => s.plays >= clicks(3));
   page.once('dialog', (d) => d.dismiss());
   await page.click('[data-action=quit]');
   check('Cancel keeps the game', (await page.locator('.hand').count()) === 1 && (await page.locator('#setup-form').count()) === 0);
@@ -528,10 +529,10 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
     };
     await hover('leading');
     const hs = newStats();
-    while (hs.plays < 4) await humanStep(hp, hs);
-    // (a one-seat game may ask for a decision of its own first: support.humanStep makes it)
+    while (hs.plays < clicks(4) && (await humanStep(hp, hs)) !== 'end');
+    // (a game may ask for a decision of its own first: support.humanStep makes it)
     for (let i = 0; i < 400 && !(await hp.locator('.hand .card.is-legal').count()); i++) {
-      if (!(SOLO && typeof support.humanStep === 'function' && await support.humanStep(hp, hs))) await hp.waitForTimeout(25);
+      if (!(typeof support.humanStep === 'function' && await support.humanStep(hp, hs))) await hp.waitForTimeout(25);
     }
     await hover('following');
     await hp.close();
@@ -547,9 +548,16 @@ await scenario('Checklist: disabled controls explain themselves; a hover never m
   await begin(page, { players: MAIN_N, types: Array.from({ length: MAIN_N }, (_, i) => (i === humanAt ? 'human' : 'easy')) }, 'seed=12&botdelay=250');
   if (!SOLO) await page.waitForSelector('.hand .card', { timeout: 20000 });
   await waitForTurn(page);
-  await page.evaluate(() => { window.__t = []; const t0 = performance.now(); new MutationObserver(() => window.__t.push(Math.round(performance.now() - t0))).observe(document.getElementById('app'), { childList: true, subtree: true }); });
+  await page.evaluate(() => { window.__t = []; window.__t0 = performance.now(); new MutationObserver(() => window.__t.push(Math.round(performance.now() - window.__t0))).observe(document.getElementById('app'), { childList: true, subtree: true }); });
   await tryClick(page.locator('.hand .card.is-legal').first());
   if (page.__touch) await tryClick(page.locator('.hand .card.is-selected'), { timeout: 1500 });
+  // kit 2.5: where a play is several clicks, finish it; the clock starts again at each step, so only what follows the last one is timed
+  for (let i = 0; clicks(1) > 1 && i < 12; i++) {
+    await page.waitForTimeout(120);
+    await page.evaluate(() => { window.__t = []; window.__t0 = performance.now(); });
+    if (await support.humanStep(page, newStats())) break;
+    await tryClick(page.locator('.hand .card.is-legal').first());
+  }
   await page.waitForFunction(() => !document.querySelector('.hand .card.is-legal'), null, { timeout: 5000 }).catch(() => {});
   await waitForTurn(page, '.hand .card.is-legal, #continue, .overlay');
   const times = await page.evaluate(() => window.__t);

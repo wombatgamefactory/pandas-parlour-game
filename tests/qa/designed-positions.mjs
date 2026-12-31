@@ -12,6 +12,7 @@
 //    position (its own tag), and then again slowly, with a screenshot at the moment the position is on the table.
 // Exit 1 if a position is not found, the page disagrees with the rules, or the page does not reach it.
 
+import '../earlier-game.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createController } from '../../src/kit/controller.js';

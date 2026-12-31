@@ -11,6 +11,7 @@
 // are not restocked.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 
+import './earlier-game.mjs';
 import { readFileSync } from 'node:fs';
 import { startGame, applyAction, describeEvent } from '../src/engine/index.js';
 import { suite, conservation, same } from './lib.mjs';

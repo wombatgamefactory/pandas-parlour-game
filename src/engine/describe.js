@@ -6,7 +6,7 @@
 // in a hand, in the stock or face down in a pile beyond what was played face up.
 
 import { SUIT_NAMES } from './rules.js';
-import { cardName, listCardNames } from './cards.js';
+import { cardName, cardValue, listCardNames } from './cards.js';
 
 export function seatName(seat, names) {
   if (seat === -1) return 'The panda';
@@ -70,7 +70,13 @@ export function describeEvent(ev, names) {
       return `${s} ${verb(s, 'wins')} trick ${ev.trickNo} with ${cardName(ev.card)}.`;
     }
     case 'trumps-set':
-      if (ev.row) return `${cardName(ev.card)} is ${ev.tied && ev.tied.length ? 'the first of the highest cards' : 'the highest card'} in the panda's row, so ${SUIT_NAMES[ev.suit]} are his suit, and trumps for this round.`;
+      if (ev.row) {
+        const end = `so ${SUIT_NAMES[ev.suit]} are his suit, and trumps for this round.`;
+        if (!ev.level.length) return `The panda has ${ev.count} ${SUIT_NAMES[ev.suit]} in his row, more than any other suit, ${end}`;
+        const same = [ev.suit, ...ev.level.map((x) => x.suit)].map((x) => `${ev.count} ${SUIT_NAMES[x]}`);
+        const tie = ev.level.some((x) => cardValue(x.card) === cardValue(ev.card));
+        return `The panda has ${same.slice(0, -1).join(', ')} and ${same[same.length - 1]}. ${cardName(ev.card)} is ${tie ? 'the first of the highest' : 'the highest'} of them, ${end}`;
+      }
       if (ev.tied && ev.tied.length) {
         return `${listCardNames([ev.card, ...ev.tied])} tie for the highest card on the counter. ${cardName(ev.card)} was turned first, so ${SUIT_NAMES[ev.suit]} are trumps for this round.`;
       }

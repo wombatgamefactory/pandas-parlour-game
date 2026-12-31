@@ -59,7 +59,7 @@ export function viewFor(state, seat) {
     trump: state.trump,
     trumpCard: state.trumpCard,
     row: state.row ? { suit: state.row.suit, kept: [...state.row.kept] } : null,
-    ...(state.row ? { piles: state.piles.map((p) => [...p]) } : {}), // face up with the row, hidden in the standard game
+    ...(state.row ? { keptCards: state.piles.map((p) => [...p]) } : {}), // the piles, which are face up with the row and hidden in the earlier game
     suits: [...state.suits],
     firstWins: [...state.firstWins],
     curios: state.curios.map((c) => [...c]),

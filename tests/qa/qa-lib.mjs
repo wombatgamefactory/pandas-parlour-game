@@ -526,7 +526,7 @@ function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = 
  * hoverEvery (hover a lead card to check the reply marker, 0 = never) }.
  */
 export async function playBrowserGame(page, BASE, config) {
-  const { players, types, rules = {}, seed, delay = 12, humanSeed = seed, hoverEvery = 2, forced = false, limitMs = 240000 } = config;
+  const { players, types, rules: asked = {}, seed, delay = 12, humanSeed = seed, hoverEvery = 2, forced = false, limitMs = 240000 } = config;
   const names = config.names || ['Charles', 'Loretta', 'Jean', 'Alan'].slice(0, players);
   const t0 = Date.now();
   await page.goto(`${BASE}?botdelay=${delay}&seed=${seed}`);
@@ -536,6 +536,7 @@ export async function playBrowserGame(page, BASE, config) {
     await page.selectOption(`select[name=type${i}]`, types[i]);
     await page.fill(`input[name=name${i}]`, names[i]);
   }
+  const rules = { PANDA_ROW: 'off', ...asked }; // this Oracle knows the earlier game, the panda at his counter
   const rulesNow = {};
   if (Object.keys(rules).length) {
     await page.evaluate(() => { document.getElementById('rules-panel').open = true; });

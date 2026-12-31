@@ -6,6 +6,7 @@
 // tests/kit/ui-node.mjs.
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure. Run: node tests/ui-game.mjs
 
+import './earlier-game.mjs';
 import fs from 'node:fs';
 import { suite, position, play, cards } from './lib.mjs';
 // Retired words, written in pieces so this file does not contain them: the tests assert they never reach the page.
@@ -461,7 +462,7 @@ function diffKeys(a, b) {
   check('step text: a curio names its value (3 under the switch), a first win names the suit, a rival\'s card goes to the back room as "not their suit"', !!curio && t2.some((l) => /takes the panda's .* as a curio: 3 points, whatever its suit/.test(l)) && t2.some((l) => /not .*'s suit/.test(l)) , t2.join(' | '));
   check('why text: the highest card of the led suit, or the highest trump, and the panda\'s card counts like any other', whyText('pen-10', 'pen', false, true) === 'Pen 10 is the highest Pen in the trick, and the panda\'s card counts like any other.' && whyText('pen-2', 'umbrella', true, false) === 'Pen 2 is the highest trump in the trick.' && /highest Watch /.test(whyText('watch-9', 'watch', false, false)));
   check('log lines: a first win names the suit as the player\'s own, the back room names its cards', /Pens are Charles's suit\./.test(describeUi({ type: 'suit-set', seat: 0, suit: 'pen', card: 'pen-2' }, names)) && /Pens are your suit: what you came in for\./.test(describeUi({ type: 'suit-set', seat: 0, suit: 'pen', card: 'pen-2' }, ['You', 'B'])) && /^Teapot 2 and Watch 5 go to the back room\.$/.test(describeUi({ type: 'back-room', cards: ['teapot-2', 'watch-5'], count: 2 }, names)));
-  check('playtest note: words for each switch, nothing when standard', variantNote({}) === '' && variantNote({ PANDA_TRUMPS: 'off' }) === 'the panda never trumps.' && variantNote({ CURIO: '3', PANDA_TRUMPS: 'off' }) === 'the panda never trumps; curios are worth 3.');
+  check('playtest note: words for each switch, nothing when standard', variantNote({ PANDA_ROW: 'on' }) === '' && variantNote({}) === 'the earlier version, with the panda at his counter.' && variantNote({ CURIO: '3', PANDA_TRUMPS: 'off' }) === 'the earlier version, with the panda at his counter; the panda never trumps; curios are worth 3.');
 }
 
 // ---------- the landing page's example is a real hand, replayed through the engine ----------

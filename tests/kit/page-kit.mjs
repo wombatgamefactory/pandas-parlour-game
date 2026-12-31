@@ -63,12 +63,12 @@ export async function ranked(page, n) {
 }
 
 /**
- * Waits for `selector` (a playable card unless told otherwise). A one-seat game may ask for a decision of its own first
- * (support.humanStep), with no bot to move the game on, so there the decisions are made while waiting.
+ * Waits for `selector` (a playable card unless told otherwise). A game may ask for a decision of its own first (support.humanStep: a
+ * pass, say) with no card to play, so those decisions are made while waiting (at one seat since kit 2.2, at any count since 2.5).
  */
 export async function waitForTurn(page, selector = '.hand .card.is-legal', timeout = 30000) {
   let made = 0; // returned: how many of the game's own decisions it took to get there
-  if (SOLO && typeof support.humanStep === 'function') {
+  if (typeof support.humanStep === 'function') {
     const deadline = Date.now() + timeout;
     const stats = { plays: 0, covers: 0, summaries: 0, gameSteps: 0 };
     while (Date.now() < deadline && !(await page.locator(selector).count())) {
@@ -256,7 +256,7 @@ export function pageKit({ browser, base, problems = [], shots = null, label = ''
       const target = card ? page.locator(`.hand .card[data-card="${card}"]`) : legal.first();
       stats.plays++;
       if (!(await tryPress(page, target))) { stats.plays--; return 'retry'; }
-      if (page.__touch) await tryPress(page, page.locator('.hand .card.is-selected'), { timeout: 1500 });
+      if (page.__touch && !game().engine.PICKS) await tryPress(page, page.locator('.hand .card.is-selected'), { timeout: 1500 });
       return 'card';
     }
     await page.waitForTimeout(30);

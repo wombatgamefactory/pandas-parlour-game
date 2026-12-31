@@ -511,7 +511,7 @@ if (!SOLO) {
 
 }
 {
-  const lone = createController({ seats: seatsFor(trioN, [0]), seed: 21 });
+  const lone = createController({ seats: seatsFor(trioN, [0]), seed: 21, autoPlayForced: false }); // a forced first card must not play itself: the full hand is counted below
   lone.runBots();
   const vmLone = makeVm({ ctl: lone, ui: UI0(), board: G.ui.boardFromState(lone.state, lone.humanSeats), log: [] });
   check('view-model: a lone human always has their hand on show (support.handSize cards), with a reason or a hint on every card when it is their turn', vmLone.hand !== null && vmLone.hand.length === support.handSize(trioN) && (!vmLone.myTurn || vmLone.hand.every((c) => vmLone.reasons.has(c))));

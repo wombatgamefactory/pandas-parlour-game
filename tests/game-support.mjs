@@ -20,7 +20,7 @@ export const conservation = gameConservation;
 
 /**
  * Game-specific invariants checked after every action of the smoke games: a problem sentence, or null.
- * The counter never holds more than its size (4 cards, or his row of 12), the stock never grows within a round, no total is negative in the standard game.
+ * The counter never holds more than its size (4 cards, or his row of 12), the stock never grows within a round, no total is negative in the earlier game.
  * `previous` is a copy of the state before the action (null at the start of a game).
  */
 export function invariants(state, events, previous) {
@@ -42,14 +42,17 @@ export { sameBoard } from '../src/ui/board.js';
 export const VM_IS_PUBLIC = false;
 
 /** Cards dealt to each seat at n players (12 with the panda's cards in a row), and deals (rounds) in a whole game. */
-export const handSize = (n, rules = {}) => (rules && rules.PANDA_ROW === 'on' ? CONSTANTS.ROW.HAND_SIZE : CONSTANTS.HAND_SIZE)[n];
+export const handSize = (n, rules = {}) => (rules && rules.PANDA_ROW === 'off' ? CONSTANTS.HAND_SIZE : CONSTANTS.ROW.HAND_SIZE)[n];
 export const dealsPerGame = (n) => CONSTANTS.ROUNDS_PER_GAME[n];
 
 /** The smoke harness: games per run, a livelock cap, and named combinations of switches beyond "all non-default". */
 export const SMOKE = { games: 1000, maxActions: 2000, combos: [] };
 
+/** For the suites of the earlier game (the panda at his counter): the standard rules are the row, so they ask for it by name. */
+export const COUNTER = { PANDA_ROW: 'off' };
+
 /** One Playtest switch the controller, stats and QA tests flip to prove the rules code. */
-export const SWITCH = { name: 'PANDA_TRUMPS', value: 'off' };
+export const SWITCH = { name: 'PANDA_ROW', value: 'off' };
 
 /** What the log says when the lone human acts (the controller test names "You"). */
 export const YOU_PATTERN = /^You (win|lead|play)/;

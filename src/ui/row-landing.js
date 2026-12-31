@@ -1,4 +1,4 @@
-// row-landing.js - the setup choice and the How to play for the panda's cards in a row (the PANDA_ROW switch).
+// row-landing.js - the setup choice (which panda) and the How to play for the panda's cards in a row, the standard game (PANDA_ROW on).
 
 import { DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS, cardName } from '../engine/index.js';
 import { RULEBOOK_URL } from '../game-config.js';
@@ -10,25 +10,21 @@ export function pandaChoiceHtml(setup) {
   const on = setup.rules.PANDA_ROW === 'on';
   const opt = (value, title, text) => `<label class="which__opt"><input type="radio" name="which-panda" value="${value}"${(value === 'on') === on ? ' checked' : ''}><span><b>${title}</b><small>${text}</small></span></label>`;
   return `<fieldset class="which" id="which-panda"><legend>Which panda?</legend>
-          ${opt('off', 'At his counter', 'The standard game: four cards face up, and he answers every lead from them.')}
           ${opt('on', 'Cards in a row <i class="which__new">new</i>', 'His whole hand is face up and he plays it left to right. Some cards are worth 5, some cost you 5.')}
+          ${opt('off', 'At his counter', 'The earlier version, the one in the rule book: four of his cards face up, and he answers every lead from them.')}
         </fieldset>`;
 }
 
-/** Keeps the choice and the Playtest switch the same, whichever of the two was changed, and hides the switches it turns off. */
+/** Keeps the choice and the Playtest switch the same, whichever of the two was changed. */
 export function syncPandaChoice(form) {
   const select = form.elements['rule-PANDA_ROW'];
   const radios = [...form.querySelectorAll('input[name="which-panda"]')];
   const picked = radios.find((r) => r.checked);
   if (!select || !picked) return;
-  const before = form.dataset.panda || 'off';
+  const before = form.dataset.panda || 'on';
   if (select.value !== before) radios.forEach((r) => { r.checked = r.value === select.value; });
   else if (picked.value !== before) select.value = picked.value;
   form.dataset.panda = select.value;
-  for (const name of ['PANDA_TRUMPS', 'CURIO']) {
-    const row = form.querySelector(`.rule[data-rule="${name}"]`);
-    if (row) row.hidden = select.value === 'on';
-  }
 }
 
 /** The example: the first three tricks of a three-player round, and the scores if it stopped there. tests/row.mjs checks it against the engine. */
@@ -49,7 +45,7 @@ export const ROW_EXAMPLE = {
 function exampleHtml() {
   const play = (who, card, tag, kind) => `<li class="tplay${kind === 'wins' ? ' is-winner' : ''}"><span class="tplay__card">${cardImg(card, { alt: cardName(card) + ptsSr(card) })}${ptsHtml(card)}</span><span class="tplay__who">${esc(who)}</span><span class="tplay__tags">${tag ? `<i class="mark mark--${kind}">${esc(tag)}</i>` : ''}</span></li>`;
   return `<figure class="how__example" aria-label="Example: the first three tricks of a three-player round">
-      <figcaption>Three players. The highest card in the panda's row is the Teapot 15, so ${esc(SUIT_NAMES[ROW_EXAMPLE.trump])} are his suit, and trumps.</figcaption>
+      <figcaption>Three players. The panda has more ${esc(SUIT_NAMES[ROW_EXAMPLE.trump])} in his row than any other suit, so they are his suit, and trumps.</figcaption>
       ${ROW_EXAMPLE.tricks.map((t, i) => {
     const cells = t.plays.map(([who, c], k) => play(who, c, t.winner === who ? 'wins' : k === 0 ? 'leads' : '', t.winner === who ? 'wins' : 'led'));
     cells.splice(1, 0, play('The panda', t.panda, t.winner === 'panda' ? 'wins' : '', 'wins'));
@@ -66,18 +62,18 @@ export function rowHowToPlayHtml() {
   const suits = DISPLAY_SUIT_ORDER.map((k) => `<li>${badgeImg(k, 'how__badge')}<span>${esc(SUIT_NAMES[k])} <small>the ${esc(SUIT_ANIMALS[k])}</small></span></li>`).join('');
   return `<div class="how">
     <p class="how__lead"><b>The panda's whole hand is face up.</b> He plays it from left to right, one card a trick, so you can see what is coming. Some of it you want. Some of it you want somebody else to have.</p>
-    <p class="how__note">This is a new version, still being tested. The rule book describes the standard game.</p>
+    <p class="how__note">This is a new version, still being tested. The rule book describes the earlier one, with the panda at his counter.</p>
     <h3 class="how__h">A round, in six steps</h3>
     <ol class="how__steps">
       <li><h3>The cards</h3><p>${RANKS * 4} cards in four suits, numbered 1 to ${RANKS}. Every card has its points on it: each <b>${PLUS} is worth +${BIG}</b>, each <b>${MINUS} is worth −${BIG}</b> and every other card is worth 1.</p>
         <ul class="how__suits" aria-label="The suits">${suits}</ul></li>
-      <li><h3>The deal</h3><p>Deal ${hs[3]} cards to each player, and ${hs[3]} face up in a row for the panda. Any left over are set aside, unseen. The highest card in his row names <b>his suit</b> (the one furthest left, if they tie), and his suit is trumps for the round. The player on the dealer's left leads.</p></li>
+      <li><h3>The deal</h3><p>Deal ${hs[3]} cards to each player, and ${hs[3]} face up in a row for the panda. Any left over are set aside, unseen. The suit he has most of is <b>his suit</b>, and his suit is trumps for the round. If two suits are level, it is the one with the highest card (then the one furthest left). The player on the dealer's left leads.</p></li>
       <li><h3>A trick</h3><p>The leader plays any card. The panda plays second: always the card at the left end of his row, whatever was led. Everyone else <b>follows the led suit if they can</b>. With none of it you may play anything. The highest trump wins, or with no trumps the highest card of the led suit. The panda's card counts like any other.</p></li>
       <li><h3>Winning a trick</h3><p>The suit of the first card you win with is <b>your suit</b> for the round. From every trick you win, keep the cards of your suit face up in front of you, the panda's card too. The rest go to the back room and score for nobody. You lead next.</p></li>
       <li><h3>If the panda wins</h3><p>He does the same: he keeps the cards of his suit, the trumps, and the rest go to the back room. The player with the best card leads next.</p></li>
       <li><h3>Scoring</h3><p>Add up the points on your cards. <b>If you won no tricks at all, you score double the panda's total.</b> If several players won none, they share it evenly (ignore fractions). His total can be below zero, and so can yours. A game is 4 rounds at 2 players, 3 at 3, 4 at 4. The highest total wins; a tie is a shared win.</p></li>
     </ol>
     ${exampleHtml()}
-    <p class="how__link"><a href="${RULEBOOK_URL}" target="_blank" rel="noopener" data-action="rulebook">Read the full rule book (PDF)</a> <small>(standard rules)</small></p>
+    <p class="how__link"><a href="${RULEBOOK_URL}" target="_blank" rel="noopener" data-action="rulebook">Read the full rule book (PDF)</a> <small>(the earlier version)</small></p>
   </div>`;
 }

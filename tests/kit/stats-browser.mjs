@@ -29,7 +29,7 @@ import { createStatsStore, createRecorder, storeKey } from '../../src/kit/stats-
 import { createController } from '../../src/kit/controller.js';
 import { statsHtml } from '../../src/kit/stats-view.js';
 import { pageKit, G, COUNTS, MIN_N, MAIN_N, MID_N, SWITCH, VARIANTS, WORD, rulesWith, switchCode, SOLO } from './page-kit.mjs';
-import { dealsOk, dealsText, minDeals } from './deals.mjs';
+import { clicks, dealsOk, dealsText, minDeals } from './deals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TESTS = path.join(ROOT, 'tests');
@@ -254,7 +254,7 @@ if (part('bug')) {
   const page = await newPage();
   await start(page, { players: N1, types: types(N1, 'human', 'easy'), seed: 41 });
   check('bug: button on body, on the game screen', (await page.locator('body > #bug-button').count()) === 1);
-  const played = await playSome(page, 5);
+  const played = await playSome(page, clicks(5));
   check('bug: human played some decisions', played >= 5, String(played));
   check('bug: button still there after re-renders', (await page.locator('body > #bug-button').count()) === 1);
   check('bug: button visible while a hand is on show', await page.isVisible('#bug-button'));

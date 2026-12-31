@@ -46,6 +46,7 @@ import { resolveVariants, rulesCode, deriveParams } from './rules.js';
 import { makeRng, rngInt, shuffle } from './rng.js';
 import { fullDeck, sortCards } from './cards.js';
 import { trumpFromCounter } from './legality.js';
+import { rowSuit } from './row.js';
 
 const filled = (n, f) => Array.from({ length: n }, f);
 
@@ -124,7 +125,8 @@ export function dealRound(state, events) {
   state.hands = hands.map((h) => sortCards(h));
   state.counter = counter;
   state.stock = stock;
-  const named = trumpFromCounter(counter); // step 5: the highest card on the counter names trumps for the round
+  // step 5: the highest card on the counter names trumps for the round; with the row, they are the suit he has most of
+  const named = params.row ? { ...rowSuit(counter), tied: [] } : trumpFromCounter(counter);
   state.trump = named ? named.suit : null;
   state.trumpCard = named ? named.card : null;
   state.row = params.row ? { suit: state.trump, kept: [] } : null; // the row: trumps are the panda's own suit
@@ -146,7 +148,7 @@ export function dealRound(state, events) {
       handSize: k, counter: [...state.counter], stockCount: state.stock.length, ...(state.row ? { row: true } : {}),
     });
     // suit: trumps for the round; card: the card on the counter that named them; tied: the other cards on the counter of its number
-    if (named) events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, tied: [...named.tied], ...(state.row ? { row: true } : {}) });
+    if (named) events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, tied: [...named.tied], ...(state.row ? { row: true, count: named.count, level: named.level } : {}) });
   }
 }
 

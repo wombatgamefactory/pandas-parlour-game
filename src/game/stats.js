@@ -33,11 +33,25 @@ function knownCodes() {
   for (const v of VARIANTS) combos = combos.flatMap((c) => v.values.map((val) => [...c, [v, val]]));
   return new Set(combos.map((c) => {
     const parts = c.filter(([v, val]) => val !== v.default).map(([v, val]) => `${v.code}-${val}`);
-    if (c.some(([v, val]) => v.name === 'PANDA_ROW' && val === 'on')) return 'row-on'; // a game of its own (rulesCode)
+    if (c.some(([v, val]) => v.name === 'PANDA_ROW' && val === 'on')) return 'std'; // its other switches do nothing (rulesCode)
     return parts.length ? parts.join('+') : 'std';
   }));
 }
 const CODES = knownCodes();
+/**
+ * Results saved before 31/12/2026, when the earlier game was the standard one, get today's names as they are read: 'std' and its
+ * switches become 'row-off...', and 'row-on' becomes 'std'. A round of the row always has the panda's score, one of the earlier
+ * game never has. Nothing else in the record changes, and a record already named is left alone.
+ */
+const OLD_NAMES = ['std', 'pt-off', 'cur-3', 'pt-off+cur-3', 'row-on'];
+function renameOld(g) {
+  if (!OLD_NAMES.includes(g.rules_code)) return;
+  const row = g.round_log.length > 0 && g.round_log.every((r) => r && r.panda_score !== undefined);
+  if (row) g.rules_code = 'std';
+  else if (g.rules_code !== 'row-on') g.rules_code = g.rules_code === 'std' ? 'row-off' : `row-off+${g.rules_code}`;
+  if (g.rules && typeof g.rules === 'object') g.rules = { ...g.rules, PANDA_ROW: row ? 'on' : 'off' };
+}
+
 CODES.add('walk-on'); // a version tried in December 2026 and taken out: results saved under it stay on the stats screen
 
 /** The <p> and <ul> of the panda's section over s.all (the kit supplies the <h3> and the line breaks around it). */
@@ -96,10 +110,10 @@ export const stats = {
    * A record that carries `trumps_set` was played under the first rules (trumps set by the panda's first win): its
    * figures do not compare with the game as it is now (trumps fixed at the deal), so it is dropped too.
    */
-  isRecord: (g) => g.v === 1 && Array.isArray(g.round_log) && Array.isArray(g.round_scores)
+  isRecord: (g) => g.v === 1 && Array.isArray(g.round_log) && Array.isArray(g.round_scores) && (renameOld(g), true)
     && CODES.has(g.rules_code) && Number.isInteger(g.rounds) && Number.isInteger(g.tricks) && g.trumps_set === undefined,
 
-  tiebreak: { rule: 'The tiebreak is the most curios over the game; if that is level too, the win is shared.', decided: 'Curios decided it' },
+  tiebreak: { rule: 'A tie is a shared win. In the earlier version the most curios over the game decide it first.', decided: 'Curios decided it' },
 
   /** What one record adds to the summary's sums. */
   sums: (g) => ({
@@ -124,5 +138,5 @@ export const stats = {
 
   section: { title: 'The panda and the shop', html: (s, h) => pandaSection(s, h) },
 
-  rulesNote: 'pt-off: the panda never trumps. cur-3: a curio is worth 3. row-on: the panda\'s cards in a row, a different game, so its scores do not compare with the others. walk-on: the walking panda, an earlier version that is no longer in the game.',
+  rulesNote: 'Standard rules: the panda\'s cards in a row. row-off: the earlier version, with the panda at his counter, so its scores do not compare. pt-off: the panda never trumps. cur-3: a curio is worth 3. walk-on: the walking panda, a version that is no longer in the game.',
 };

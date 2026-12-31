@@ -73,7 +73,7 @@ export function rowShopHtml(vm, pandaAvatar) {
       <span class="shop__double">Win no tricks and you score double this: <b>${total(CONSTANTS.ROW.TIMES * sc.panda)}</b>${sc.sharers > 1 ? `, shared if several win none` : ''}</span>
     </div>
     <div class="shop__piles">
-      <figure class="pile pile--trump${trump ? ' is-set' : ''}${fx.trumps ? ' fx-pop' : ''}" data-trump="${trump ? esc(trump) : 'none'}"><div class="pile__card pile__card--trump">${trumpFace}</div><figcaption><b>Trumps</b><span id="trumpnote">${trump ? esc(SUIT_NAMES[trump]) : 'his highest card decides'}</span></figcaption></figure>
+      <figure class="pile pile--trump${trump ? ' is-set' : ''}${fx.trumps ? ' fx-pop' : ''}" data-trump="${trump ? esc(trump) : 'none'}"><div class="pile__card pile__card--trump">${trumpFace}</div><figcaption><b>Trumps</b><span id="trumpnote">${trump ? esc(SUIT_NAMES[trump]) : 'the suit he has most of'}</span></figcaption></figure>
       ${b.stockCount ? pile('stock', b.stockCount, 'Set aside', 'stockcount', 'data-stock') : ''}
       ${pile('back', b.backRoomCount, 'Back room', 'backcount', 'data-backroom')}
     </div>

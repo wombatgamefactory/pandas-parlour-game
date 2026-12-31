@@ -104,8 +104,9 @@ export function howToPlayHtml(rules = DEFAULT_RULES) {
   const trumpLine = r.PANDA_TRUMPS === 'on'
     ? 'if he has none, his highest trump; if he has neither, nothing: he sits out this trick'
     : 'if he has none, nothing: he sits out this trick (he never plays a trump)';
-  const nonStd = rulesCode(r) !== 'std' ? `<p class="how__note">Playtest rules are on (${esc(variantNote(r).replace(/\.$/, ''))}): the steps below follow them. The rule book describes the standard game.</p>` : '';
-  const caption = rulesCode(r) !== 'std' ? ' <small>(standard rules)</small>' : '';
+  const switched = rulesCode(r) !== 'row-off';
+  const nonStd = switched ? `<p class="how__note">Playtest rules are on (${esc(variantNote(r).replace(/\.$/, ''))}): the steps below follow them. The rule book describes the game without them.</p>` : '<p class="how__note">This is the earlier version, the one in the rule book.</p>';
+  const caption = switched ? ' <small>(without the Playtest rules)</small>' : '';
   return `<div class="how">
     <p class="how__lead">A trick-taking game with one extra player: the panda. He plays into every trick by a fixed rule, from cards that are always face up, so <b>you can see what he will play before you lead</b>. Beat him and you take his card: a curio, worth ${cv} points. His highest card at the start of a round makes its suit trumps.</p>
     ${nonStd}
@@ -141,7 +142,7 @@ export function galleryHtml() {
       <h2 id="gallery-title">The cards</h2>
       <div class="gallery__groups">
         ${group(suitCards.map(([c]) => cardImg(c, { cls: 'gallery__img', alt: cardName(c) })).join(''), `<b>Four suits, four animals.</b> ${names.slice(0, 3).join(', ')} and ${names[3]}.`)}
-        ${group(DISPLAY_SUIT_ORDER.map((k) => trumpCardImg(k, 'gallery__img')).join(''), '<b>Four Trump cards,</b> one for each suit. Each round, the one beside the counter shows the trump suit.')}
+        ${group(DISPLAY_SUIT_ORDER.map((k) => trumpCardImg(k, 'gallery__img')).join(''), '<b>Four Trump cards,</b> one for each suit. Each round, one of them shows the trump suit.')}
         ${group(cardBackImg('gallery__img'), '<b>The card back:</b> the panda in his shop.')}
       </div>
     </section>`;

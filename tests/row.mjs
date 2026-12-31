@@ -1,10 +1,10 @@
-// row.mjs - the panda's cards in a row (PANDA_ROW): the deal, his play, keeping and scoring, what is hidden, and a replay of
+// row.mjs - the panda's cards in a row, the standard game (PANDA_ROW): the deal, his play, keeping and scoring, what is hidden, and a replay of
 // hands played by an independent Python version of the same rules.
 
 import fs from 'node:fs';
 import {
   startGame, createGame, applyAction, getValidActions, trickWinner, viewFor, determinise, makeRng, cardSuit, cardValue, rulesCode,
-  DEFAULT_RULES, CONSTANTS, cardPoints, noTrickPoints, rowScores, fullDeck, rngNext, trumpFromCounter, gameResult,
+  DEFAULT_RULES, CONSTANTS, SUITS, cardPoints, noTrickPoints, rowScores, rowSuit, fullDeck, rngNext, gameResult,
 } from '../src/engine/index.js';
 import { getBot } from '../src/bots/index.js';
 import { pruneEquivalent } from '../src/bots/hard.js';
@@ -12,7 +12,7 @@ import { boardFromState, buildFrames, sameBoard } from '../src/ui/board.js';
 import { previewCard } from '../src/ui/preview.js';
 import { previewText, describeUi, trickSentence, stepText, tiebreakText } from '../src/ui/text.js';
 import { ROW_EXAMPLE } from '../src/ui/row-landing.js';
-import { suite, same, conservation } from './lib.mjs';
+import { suite, same, conservation, cards } from './lib.mjs';
 
 const { check, done } = suite('row');
 const ROW = { PANDA_ROW: 'on' };
@@ -26,19 +26,25 @@ for (const n of [2, 3, 4]) {
     all.length === 60 && new Set(all).size === 60 && all.filter((c) => cardValue(c) === 15).length === 4
     && st.hands.every((h) => h.length === HAND) && st.counter.length === HAND && st.stock.length === 24 - (n - 2) * 12);
 }
-check('the highest card in his row names his suit, the one furthest left if they tie, and his suit is trumps', (() => {
-  for (let s = 0; s < 60; s++) {
+check('his suit is the one he has most of, then the one with the highest card, then the one furthest left, and it is trumps', (() => {
+  const suitOf = (x) => rowSuit(cards(x)).suit;
+  if (suitOf('T1 T2 T3 W15 W14 P9') !== 'teapot' || suitOf('T1 T9 W3 W8 P15') !== 'teapot' || suitOf('T1 T9 W3 W10 P15') !== 'watch') return false;
+  if (rowSuit(cards('W1 T9 P2 W9 T3 P4')).suit !== 'teapot' || !same(rowSuit(cards('W1 T9 P2 W9 T3 P4')).level.map((x) => x.suit), ['watch', 'pen'])) return false; // two 9s: the Teapot is further left
+  for (let s = 0; s < 80; s++) {
     const st = createGame({ seed: s, players: 3, rules: ROW });
-    const top = Math.max(...st.counter.map(cardValue));
-    if (st.row.suit !== st.trump || st.trump !== cardSuit(st.counter.find((c) => cardValue(c) === top)) || trumpFromCounter(st.counter).suit !== st.trump) return false;
+    const count = (x) => st.counter.filter((c) => cardSuit(c) === x).length;
+    const most = Math.max(...SUITS.map(count));
+    const level = SUITS.filter((x) => count(x) === most);
+    const top = Math.max(...st.counter.filter((c) => level.includes(cardSuit(c))).map(cardValue));
+    if (st.row.suit !== st.trump || st.trump !== cardSuit(st.counter.find((c) => level.includes(cardSuit(c)) && cardValue(c) === top))) return false;
   }
   return true;
 })());
-check('the standard game is dealt exactly as before for the same seed', (() => {
-  const a = createGame({ seed: 9, players: 3 });
-  return a.row === null && a.counter.length === CONSTANTS.COUNTER_SIZE && a.hands[0].length === 12 && !a.hands.flat().some((c) => cardValue(c) > 12);
+check('it is the standard game; the earlier one is dealt exactly as before for the same seed', (() => {
+  const a = createGame({ seed: 9, players: 3, rules: { PANDA_ROW: 'off' } });
+  return createGame({ seed: 9, players: 3 }).row !== null && a.row === null && a.counter.length === CONSTANTS.COUNTER_SIZE && a.hands[0].length === 12 && !a.hands.flat().some((c) => cardValue(c) > 12);
 })());
-check('its rules code is row-on, whatever the other switches say', rulesCode({ ...DEFAULT_RULES, ...ROW }) === 'row-on' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'on' }) === 'row-on');
+check('rules codes: std whatever the other switches say; the earlier game is row-off, then its own switches', rulesCode(DEFAULT_RULES) === 'std' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'on' }) === 'std' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off' }) === 'row-off' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'off' }) === 'row-off+pt-off+cur-3');
 
 // ---------- points ----------
 check('points: each 14 is +5, each 2 is -5, every other card 1', fullDeck(15).every((c) => cardPoints(c) === ({ 14: 5, 2: -5 }[cardValue(c)] || 1)));

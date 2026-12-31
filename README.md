@@ -8,6 +8,21 @@ A trick-taking card game for 2 to 4 players, played in the browser. The shop is 
 
 ## How a game goes
 
+The deck is 60 cards in four suits (Teapots, Umbrellas, Watches and Pens), numbered 1 to 15.
+
+- Every card has its points on it: each 14 is worth +5, each 2 is worth -5 and every other card 1.
+- Everyone is dealt 12 cards, and the panda has 12 face up in a row. Any left over are set aside, unseen. The suit he has most of is his suit (if two are level, the one with the highest card, then the one furthest left), and his suit is trumps for the round.
+- The panda plays second in every trick: always the card at the left end of his row, whatever was led. Players follow suit if they can, and the highest trump or else the highest card of the led suit takes the whole trick.
+- The suit of the first card you win with is your suit. You keep the cards of it from every trick you win, face up; the rest score for nobody. The panda keeps the cards of his suit in the same way when he wins, and then the player with the best card leads.
+- At the end of a round, add up the points on your cards. **A player who won no tricks scores double the panda's total**, shared evenly if several won none (fractions are ignored).
+- A game is 4 rounds at 2 players, 3 at 3 and 4 at 4. The highest total wins; a tie is a shared win.
+
+This version is new and still being tested.
+
+### The earlier version
+
+"At his counter" on the setup screen is the game the printed rule book describes.
+
 - The deck is 48 cards in four suits (Teapots, Umbrellas, Watches and Pens), numbered 1 to 12, and four Trump cards, one for each suit. Each round, every player is dealt a hand (14 cards at 2 players, 12 at 3, 10 at 4), four cards are turned face up in a row as **the counter**, and the rest, face down, is the panda's **stock**.
 - **The highest card on the counter names trumps.** Its suit is trumps for the whole round, and that suit's Trump card goes beside the counter. If cards tie for highest, the one turned first decides. Trumps never change during a round.
 - **The panda is not a player.** He plays second in every trick, by a fixed rule, from cards that are always face up: his highest card of the led suit; if he has none, his highest trump; if he has neither, he sits out. So you can see what he will play before you lead.
@@ -18,23 +33,12 @@ A trick-taking card game for 2 to 4 players, played in the browser. The shop is 
 - At the end of a round, each card in your pile (your face-up card too) scores 1 and each curio scores 2. **Nothing is ever subtracted.** Cards left on the counter, in the stock or in the back room score for nobody, and a player with no win has no suit and scores 0.
 - A game is 4 rounds at 2 players, 3 at 3 and 4 at 4. The highest total wins; a tie goes to the most curios over the game, and if that is level too the win is shared.
 
-### Cards in a row (a new version, being tested)
-
-"Which panda?" on the setup screen offers a second game. It uses 60 cards: the same four suits, numbered 1 to 15.
-
-- Every card has its points on it: each 14 is worth +5, each 2 is worth -5 and every other card 1.
-- Everyone is dealt 12 cards, and the panda has 12 face up in a row. Any left over are set aside, unseen. The highest card in his row names his suit (the one furthest left, if they tie), and his suit is trumps for the round.
-- The panda plays second in every trick: always the card at the left end of his row, whatever was led. Players follow suit if they can, and the highest trump or else the highest card of the led suit takes the whole trick.
-- The suit of the first card you win with is your suit. You keep the cards of it from every trick you win, face up; the rest score for nobody. The panda keeps the cards of his suit in the same way when he wins, and then the player with the best card leads.
-- At the end of a round, add up the points on your cards. **A player who won no tricks scores double the panda's total**, shared evenly if several won none (fractions are ignored).
-- The number of rounds is as in the standard game. A tie is a shared win.
-
 The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v8.pdf), and the page has a short how-to-play with a worked example.
 
 ## What is in the game
 
 - 2 to 4 seats. Each seat can be a human or an Easy, Medium or Hard bot. Set every seat to a bot to watch a game.
-- Before you lead, hover (or tap) a card in your hand to see which card on the counter the panda will answer it with, and who would be ahead.
+- Hover (or tap) a card in your hand to see who would win the trick with it, and what it would be worth to them.
 - Pass and play: with two or more humans on one device, a cover hides each hand between turns.
 - For learners, you play every card yourself, even when only one is legal. Tick "Play forced cards for me" on the setup screen to have those played automatically.
 - A local stats screen with CSV and JSON export. Results stay in your browser.
@@ -42,13 +46,13 @@ The printed rule book is in [`rules/`](rules/pandas-parlour-rule-book-v8.pdf), a
 
 ### Playtest switches
 
-Two open questions, and the cards in a row above, are offered as switches in the "Playtest rules" panel on the setup screen. Each game records which rules it used, and the stats screen splits results by rules.
+The choice of version, and two open questions about the earlier one, are switches in the "Playtest rules" panel on the setup screen. Each game records which rules it used, and the stats screen splits results by rules.
 
 | Switch | Standard | Other value |
 |---|---|---|
-| The panda trumps | On: with no card of the led suit, he plays his highest trump | Off: he never plays a trump, and sits out instead |
-| A curio is worth | 2 points | 3 points |
-| His cards in a row | Off: he plays from his counter | On: his whole hand is face up and he plays it left to right (the other two switches do nothing) |
+| His cards in a row | On: his whole hand is face up and he plays it left to right | Off: the earlier version, where he plays from his counter |
+| Earlier version: the panda trumps | On: with no card of the led suit, he plays his highest trump | Off: he never plays a trump, and sits out instead |
+| Earlier version: a curio is worth | 2 points | 3 points |
 
 ### Privacy
 
@@ -103,10 +107,10 @@ npm run sweep:plant   # proves the sweep catches each kind of leak, by planting 
 `tests/sim.mjs` plays bots against each other with no page at all, for balance work:
 
 ```sh
-node tests/sim.mjs --players=4 --seats=medium,hard,easy,medium --games=2000 --seed=1 --out=tests/tmp/std.json
-node tests/sim.mjs --players=4 --seats=medium,hard,easy,medium --games=2000 --seed=1 --variant.CURIO=3 --out=tests/tmp/curio-3.json
-node tests/sim-report.mjs tests/tmp/std.json                  # a summary of one run
-node tests/sim-report.mjs --vs=tests/tmp/std.json tests/tmp/curio-3.json   # paired differences, same seeds
+node tests/sim.mjs --players=4 --seats=medium,hard,easy,medium --games=2000 --seed=1 --variant.PANDA_ROW=off --out=tests/tmp/earlier.json
+node tests/sim.mjs --players=4 --seats=medium,hard,easy,medium --games=2000 --seed=1 --variant.PANDA_ROW=off --variant.CURIO=3 --out=tests/tmp/curio-3.json
+node tests/sim-report.mjs tests/tmp/earlier.json                  # a summary of one run
+node tests/sim-report.mjs --vs=tests/tmp/earlier.json tests/tmp/curio-3.json   # paired differences, same seeds
 ```
 
 By default the seats rotate between games so that a bot's result is not a seat effect, and the output is identical for any `--threads` value. Large runs use many cores: keep `--threads` to 8 or fewer. The header of `tests/sim.mjs` lists every option.

@@ -30,6 +30,7 @@ const DEFAULTS = {
     CARD_PHASES: ['play'],
     cloneState: (state) => JSON.parse(JSON.stringify(state)),
     FREE_PLAY: false, // kit 2.4: true = every card in hand may always be played and there is always a second choice
+    PICKS: false, // kit 2.5: true = a card click only picks the card (it can be put back), so a touch needs no first tap to preview it
     cardAction: null, // kit 2.1: null = a card click sends { type: 'play', card }
   },
   deal: { logKind: 'hand', endPhase: null, continueAction: null },

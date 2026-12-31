@@ -12,6 +12,7 @@
 // z = (win rate - 1/n) / sqrt((1/n)(1 - 1/n) / games): how many standard errors the strong bot is above a fair seat.
 // A heavy run: keep it to at most 8 threads, and run one at a time.
 
+import './earlier-game.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createGame, applyAction, viewFor, makeRng, deriveSeed, resolveVariants } from '../src/engine/index.js';

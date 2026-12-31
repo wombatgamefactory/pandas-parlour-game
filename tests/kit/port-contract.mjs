@@ -118,7 +118,7 @@ const SPEC = {
   names: [['storeKey', T.str, true], ['archiveKey', T.str, true], ['exportPrefix', T.str, true], ['reportIdPrefix', T.str, true], ['analyticsName', T.str, true]],
   engine: [['startGame', T.fn, true], ['applyAction', T.fn, true], ['getValidActions', T.fn, true], ['getPlayBlockReason', T.fn, true], ['getActionBlockReason', T.fn, true],
     ['viewFor', T.fn, true], ['legalActionsFromView', T.fn, true], ['describeEvent', T.fn, true],
-    ['VARIANTS', T.rows, false], ['DEFAULT_RULES', T.obj, false], ['rulesCode', T.fn, false], ['resolveVariants', T.fn, false], ['CARD_PHASES', T.strs, false], ['FREE_PLAY', T.bool, false], ['cloneState', T.fn, false], ['cardAction', T.fn, false]],
+    ['VARIANTS', T.rows, false], ['DEFAULT_RULES', T.obj, false], ['rulesCode', T.fn, false], ['resolveVariants', T.fn, false], ['CARD_PHASES', T.strs, false], ['FREE_PLAY', T.bool, false], ['PICKS', T.bool, false], ['cloneState', T.fn, false], ['cardAction', T.fn, false]],
   deal: [['word', T.wordEnum, true], ['counter', T.counterEnum, true], ['log', T.logEnum, true], ['events', T.events, true],
     ['logKind', T.str, false], ['endPhase', T.str, false], ['continueAction', T.action, false]],
   bots: [['getBot', T.fn, true], ['botLevels', T.fn, true], ['hardTimeBudgetMs', T.posNum, false]],

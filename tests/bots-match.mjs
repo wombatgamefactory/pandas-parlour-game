@@ -15,6 +15,7 @@
 // `node tests/bots-match.mjs --dir=<folder>` replays another fixture folder (the larger run).
 // Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 
+import './earlier-game.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

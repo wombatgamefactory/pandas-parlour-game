@@ -1,7 +1,7 @@
-// cards.js - card ids, the deck, sorting and display names (R1.1, R1.4).
+// cards.js - card ids, the deck, sorting and display names.
 //
 // A card id is a string `<suit>-<rank>`: 'umbrella-1' ... 'teapot-12'. Suits in engine order
-// (umbrella, watch, pen, teapot). The deck is ranks 1..12 in four suits: 48 cards (R1.1); the row version has 1..15.
+// (umbrella, watch, pen, teapot). The deck is ranks 1..15 in four suits: 60 cards.
 // Face assets: manifest id `card-<suit>-<rank>` (cardFace()); missing art falls back to a text chip.
 
 import { SUITS, SUIT_ORDER, SUIT_SINGULAR, CONSTANTS } from './rules.js';
@@ -19,8 +19,8 @@ export function makeCard(suit, rank) {
   return `${suit}-${rank}`;
 }
 
-/** True if `card` is a well-formed id of a card of the deck (ranks 1..RANK_MAX), or of `ranks` ranks per suit. */
-export function isCard(card, ranks = CONSTANTS.RANK_MAX) {
+/** True if `card` is a well-formed id of a card of the deck (ranks 1..RANKS), or of `ranks` ranks per suit. */
+export function isCard(card, ranks = CONSTANTS.RANKS) {
   if (typeof card !== 'string' || !/^[a-z]+-\d{1,2}$/.test(card)) return false;
   const s = cardSuit(card);
   const k = cardValue(card);
@@ -29,8 +29,8 @@ export function isCard(card, ranks = CONSTANTS.RANK_MAX) {
 
 const DECKS = new Map();
 
-/** The deck (default: CONSTANTS.DECK_RANKS = 12 ranks, 48 cards), suit order then rank. A fresh array. */
-export function fullDeck(ranks = CONSTANTS.DECK_RANKS) {
+/** The deck (default: CONSTANTS.RANKS = 15 ranks, 60 cards), suit order then rank. A fresh array. */
+export function fullDeck(ranks = CONSTANTS.RANKS) {
   let d = DECKS.get(ranks);
   if (!d) {
     d = [];

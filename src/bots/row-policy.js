@@ -1,9 +1,9 @@
-// row-policy.js - Medium's decision with the panda's cards in a row (PANDA_ROW), as a pure function of plain data.
+// row-policy.js - Medium's decision, as a pure function of plain data.
 //
-// ctx is base-policy.js's, plus `row` ({ suit, kept }) and `suits` (every seat's). Deterministic and honest: it reads its own
-// hand, the panda's row and the cards on the table. Hard's rollouts call it for every seat.
+// ctx is { seat, hand, counter (the panda's row), trump, trick, row: { suit, kept } (the panda's), suits (every seat's) }.
+// Deterministic and honest: it reads its own hand, the panda's row and the cards on the table. Hard's rollouts call it for every seat.
 //
-//   What a trick is worth to somebody = the points on its cards of their suit. With no suit yet, the winning card sets it.
+//   What a trick is worth to somebody = the points on its cards that count for them (their suit, and every card below zero). With no suit yet, the winning card sets it.
 //   LEAD    Work out what the lead would win with the panda's next card in it. Lead high at a trick worth having, low at one
 //           that is not.
 //   FOLLOW  Win a trick worth having: last to play, with the cheapest card that does it, otherwise with the best. Else lose it,
@@ -33,7 +33,7 @@ export function rowChoose(ctx) {
   const strength = hand.reduce((a, c) => a + cardValue(c) + (isTrump(c) ? 6 : 0), 0) / hand.length;
   const none = mine === null && strength < NONE_BELOW && sumPoints(row.kept) >= 0;
   /** The points `cards` bring whoever wins them with `won`, whose suit is `suit` (null: not set yet). */
-  const worth = (cards, suit, won) => { const s = suit || cardSuit(won); return sumPoints(cards.filter((c) => countsFor(ctx.params, s, c))); };
+  const worth = (cards, suit, won) => { const s = suit || cardSuit(won); return sumPoints(cards.filter((c) => countsFor(s, c))); };
 
   if (!t || t.plays.length === 0) {
     const his = ctx.counter[0];
@@ -57,7 +57,7 @@ export function rowChoose(ctx) {
   const loses = legal.filter((c) => !wins.includes(c));
   const last = t.plays.length === t.seats.length - 1;
   const theirSuit = holder === -1 ? row.suit : suits[holder];
-  const toThem = (c) => (countsFor(ctx.params, theirSuit || cardSuit(top), c) ? cardPoints(c) : 0);
+  const toThem = (c) => (countsFor(theirSuit || cardSuit(top), c) ? cardPoints(c) : 0);
 
   if (none) {
     if (!loses.length) return least(legal, cardValue);
@@ -69,6 +69,6 @@ export function rowChoose(ctx) {
     if (!loses.length || worth([...down, c], mine, c) > 0) return c;
   }
   // The panda's points go to a rival who has won nothing, so what he gets matters as much as what a player gets.
-  const spare = (c) => (mine !== null && countsFor(ctx.params, mine, c) ? cardPoints(c) : 0); // a good card of my own suit is worth holding on to
+  const spare = (c) => (mine !== null && countsFor(mine, c) ? cardPoints(c) : 0); // a good card of my own suit is worth holding on to
   return least(loses, (c) => 20 * (toThem(c) + 0.5 * spare(c)) + cardValue(c) + (isTrump(c) ? 10 : 0));
 }

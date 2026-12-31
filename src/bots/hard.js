@@ -3,26 +3,26 @@
 // The reference simulator's search bot is the model (one step of policy improvement over the Medium policy),
 // written fresh here around the engine. At each real decision:
 //   1. Candidates: every legal card, then the equivalent ones dropped (of two cards of one suit with no
-//      unseen card, card on the counter or card in the trick between their ranks, only the lower is kept). One candidate left
+//      unseen card, card in the panda's row or card in the trick between their ranks, only the lower is kept). One candidate left
 //      means no search.
 //   2. Worlds: HARD_WORLDS (fewer when there are many candidates, see samplesFor) complete games consistent
 //      with what this seat can see, from the engine's determinise(): the unseen cards are dealt to the other
 //      hands (their current sizes, never a card of a suit a seat has shown it lacks) and the rest become the
 //      stock in a random order. The stock's real order and the other hands are never read: the view has neither.
 //   3. For EACH candidate in EACH world: play it, then finish the round with Medium for every seat (this one
-//      included) through the real engine (applyAction), so every rule and every Playtest switch is honoured.
-//      The panda is engine-driven, so his reply, his trumps, the restock and the curios are all played out.
+//      included) through the real engine (applyAction), so every rule is honoured.
+//      The panda is engine-driven, so his cards and his score are played out too.
 //   4. Value of a rollout = my round score minus the MEAN of the other seats' round scores (the reference's
 //      own measure; at two players that is the one rival). An action's value is its mean over the worlds. The
 //      same worlds are used for every candidate (common random numbers), so candidates are compared paired.
-//      The game total and the curio tiebreak are not looked at (as in the reference).
+//      The game total is not looked at (as in the reference).
 //   5. A small prior (HARD_MEDIUM_PRIOR margin points) goes to the card Medium would play, so sampling noise
 //      does not talk Hard out of a good habit; ties between equal values go to the lower card (no randomness).
 //
 // It reads only its view. It draws from the rng it is given (so a game is reproducible from a seed) and
 // never reads a clock: the cost of a decision is bounded by a fixed budget of rollouts, not by time.
 
-import { applyAction, determinise, legalActionsFromView, cloneState, unknownCards, feedsPanda, cardPoints, cardSuit, cardValue, cardInt, SUITS } from '../engine/index.js';
+import { applyAction, determinise, legalActionsFromView, cloneState, unknownCards, cardPoints, cardSuit, cardValue, cardInt, SUITS } from '../engine/index.js';
 import { mediumActionFromState, chooseMediumFromView } from './medium.js';
 
 // ---- tuning constants ------------------------------------------------------------------------------------
@@ -33,7 +33,7 @@ export const HARD_MIN_WORLDS = 12;
 /**
  * Cap on rollouts per decision (worlds x candidates): the decision's cost, in place of a time budget. Each
  * rollout plays the rest of one round. Kept so a decision stays well under a second in Node at the longest
- * table (2 players, 14-card hands: the longest round; 4 players with 10 is the widest); see the timings in the QA report.
+ * table (4 players, 12 cards each).
  */
 export const HARD_MAX_ROLLOUTS = 480;
 /** Margin points added to the value of the card Medium would play (a prior that damps sampling noise). */
@@ -88,7 +88,7 @@ const sameAction = (a, b) => a.type === b.type && a.card === b.card;
 
 /**
  * Drops cards that play identically: of two cards of one suit, the higher is dropped when no unseen card,
- * card on the counter or card in the trick has a rank between them (so no card could ever fall between). Keeps the
+ * card in the panda's row or card in the trick has a rank between them (so no card could ever fall between). Keeps the
  * lowest of each chain. Input and output are lists of actions.
  */
 export function pruneEquivalent(view, legal) {
@@ -107,7 +107,7 @@ export function pruneEquivalent(view, legal) {
       const lo = cardValue(prev.card); const hi = cardValue(a.card);
       let between = false;
       for (const r of block[SUITS.indexOf(cardSuit(a.card))]) if (r > lo && r < hi) { between = true; break; }
-      if (!between && !(view.row && cardPoints(prev.card) !== cardPoints(a.card))) continue; // with the row, cards differ in points
+      if (!between && cardPoints(prev.card) === cardPoints(a.card)) continue; // cards that differ in points are never the same
     }
     out.push(a);
     prev = a;
@@ -120,23 +120,18 @@ export function pruneEquivalent(view, legal) {
  * @param {object} view
  * @param {{s:number}} rng
  * @param {{ samples?:number|null, prior?:number, policy?:(state:object)=>object, priorAction?:(view:object)=>object,
- *           neverFeed?:boolean }} [opts]
+ *         }} [opts]
  *   samples: worlds (null = the budget, samplesFor, from worlds and maxRollouts); objective: see HARD_OBJECTIVE; policy: the rollout policy (state -> action), default Medium;
- *   priorAction: the choice that gets the prior; neverFeed: at a lead, drop every card the panda's reply would
- *   beat, unless every card is like that (the simulator-only never-feed archetype).
+ *   priorAction: the choice that gets the prior.
  * @returns {{ action:object, scores:number[], candidates:object[] }}  scores[i] belongs to candidates[i]
  */
 export function searchAction(view, rng, {
-  samples = null, prior = HARD_MEDIUM_PRIOR, policy = mediumActionFromState, priorAction = chooseMediumFromView, neverFeed = false,
+  samples = null, prior = HARD_MEDIUM_PRIOR, policy = mediumActionFromState, priorAction = chooseMediumFromView,
   objective = HARD_OBJECTIVE, worlds = HARD_WORLDS, maxRollouts = HARD_MAX_ROLLOUTS,
 } = {}) {
   const legal = legalActionsFromView(view);
   if (legal.length === 1) return { action: legal[0], scores: [0], candidates: legal };
-  let cands = pruneEquivalent(view, legal);
-  if (neverFeed && (!view.trick || view.trick.plays.length === 0)) {
-    const safe = cands.filter((a) => !feedsPanda(view, a.card));
-    if (safe.length) cands = safe;
-  }
+  const cands = pruneEquivalent(view, legal);
   if (cands.length === 1) return { action: cands[0], scores: [0], candidates: cands };
   const me = view.seat;
   const nWorlds = samples === null ? samplesFor(cands.length, worlds, maxRollouts) : samples;

@@ -5,12 +5,6 @@
 // bot's view, view.js) both call it and cannot disagree. applyAction refuses through
 // getActionBlockReason, which asks the same function.
 //
-// ONE implementation of the panda's rule: pandaReply() (R4.4, R4.5, RV1). The engine, the bots and the
-// UI's preview all call it, so nobody re-derives his rule.
-//
-// ONE implementation of "which suit is trumps": trumpFromCounter() (R3.1 step 5), called once a round at
-// the deal.
-//
 // Actions (the acting seat is always state.toAct; actions carry no seat):
 //   { type: 'play', card }    a card to the trick (the only decision in the game, R5.9)
 
@@ -34,50 +28,6 @@ export function legalCards(hand, ledSuit) {
 }
 
 /**
- * The card on the counter that names trumps at the deal (R3.1 step 5): the highest card on the counter; of two or
- * more cards of that number, the one turned first (earliest in the array: furthest left on a table).
- * @param {string[]} counter  the counter in the order the cards were turned
- * @returns {{ card:string, suit:string, tied:string[] }|null}  tied: the OTHER cards on the counter of the same
- *   number, in the order turned. Null for an empty counter.
- */
-export function trumpFromCounter(counter) {
-  let best = null;
-  for (const c of counter) if (best === null || cardValue(c) > cardValue(best)) best = c;
-  if (best === null) return null;
-  return { card: best, suit: cardSuit(best), tied: counter.filter((c) => c !== best && cardValue(c) === cardValue(best)) };
-}
-
-/**
- * The panda's reply to a lead of `ledSuit` (R4.4): his highest card of that suit on the counter; otherwise,
- * if he may trump (PANDA_TRUMPS on), his highest trump; otherwise null (he sits out). An empty counter
- * always gives null (R4.5).
- * @param {string[]} counter
- * @param {string} ledSuit
- * @param {string|null} trump       the trump suit of the round
- * @param {boolean} pandaTrumps     params.pandaTrumps (RV1)
- * @returns {string|null}
- */
-export function pandaReply(counter, ledSuit, trump, pandaTrumps = true) {
-  let best = null;
-  for (const c of counter) if (cardSuit(c) === ledSuit && (best === null || cardValue(c) > cardValue(best))) best = c;
-  if (best !== null) return best;
-  if (trump !== null && trump !== undefined && pandaTrumps) {
-    for (const c of counter) if (cardSuit(c) === trump && (best === null || cardValue(c) > cardValue(best))) best = c;
-  }
-  return best;
-}
-
-/**
- * The panda's reply to a lead of `ledSuit`, read from a state OR a view (counter, trump, params).
- * Between tricks this is what he would play to a lead of that suit; during a trick it is what he would
- * play against the counter as it is NOW (after he has played, use trick.panda instead).
- */
-export function pandaReplyFor(stateOrView, ledSuit) {
-  if (stateOrView.row) return stateOrView.counter[0] || null; // the row: the card at the left end, whatever is led
-  return pandaReply(stateOrView.counter, ledSuit, stateOrView.trump, stateOrView.params.pandaTrumps);
-}
-
-/**
  * The strength of a card in a trick (R5.5): a trump 32 + rank, the led suit 16 + rank, any other -1.
  * The highest key wins; all cards are different, so there are no ties.
  */
@@ -86,13 +36,6 @@ export function cardKey(card, ledSuit, trump) {
   if (trump !== null && trump !== undefined && s === trump) return 32 + cardValue(card);
   if (s === ledSuit) return 16 + cardValue(card);
   return -1;
-}
-
-/** True when the panda's reply to a lead of `card` would beat it (public before the lead). */
-export function feedsPanda(stateOrView, card) {
-  const reply = pandaReplyFor(stateOrView, cardSuit(card));
-  if (reply === null) return false;
-  return cardKey(reply, cardSuit(card), stateOrView.trump) > cardKey(card, cardSuit(card), stateOrView.trump);
 }
 
 /**

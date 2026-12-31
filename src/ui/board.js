@@ -1,41 +1,32 @@
 // board.js - the presentation model: what the table looks like, and how it changes event by event.
 //
-// One call of applyAction can play the lead, the panda's reply, forced follows, win the last trick, end
-// the round, deal the next one and even end the game. So the screen cannot simply draw `state` after each
-// action: it would jump over the panda's play and the last trick of every round. Instead the UI keeps a
-// small "board" (everything that is drawn) and walks the returned events over it, one frame per beat.
+// One call of applyAction can play the lead, the panda's card, forced follows, win the last trick, end the round, deal the next
+// one and even end the game. So the screen cannot simply draw `state` after each action: it would jump over the panda's play and
+// the last trick of every round. Instead the UI keeps a small "board" (everything that is drawn) and walks the returned events
+// over it, one frame per beat.
 //
 //   boardFromState(state, humanSeats)    the board for a live state
 //   reduceBoard(board, event, ctx)       the board after one engine event (a fresh copy)
 //   buildFrames(board, events, ctx)      the frames to show, in order, for one action's events
 //
-// No rules live here: every number comes from an event. tests/ui-node.mjs replays thousands of actions
-// and requires that walking the events over the board before an action gives exactly
-// boardFromState(state after the action). Pure and DOM-free: runs in Node.
+// No rules live here: every number comes from an event. The tests replay thousands of actions and require that walking the events
+// over the board before an action gives exactly boardFromState(state after the action). Pure and DOM-free: runs in Node.
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
 
 /** Fields that only exist while a frame is on screen (excluded from the live-board equality test). */
 export const TRANSIENT = ['fx', 'last', 'banner', 'steps'];
 
-function trickFrom(t) {
-  return {
-    n: t.n, leader: t.leader, seats: [...t.seats], ledSuit: t.ledSuit,
-    plays: t.plays.map((p) => ({ seat: p.seat, card: p.card })),
-    panda: t.panda, pandaSatOut: t.pandaSatOut,
-    winner: null, winningCard: null, byPanda: false, byTrump: false, done: false,
-  };
-}
+const OPEN = { winner: null, winningCard: null, byPanda: false, byTrump: false, done: false };
 
 /**
  * @param {object} state        the live engine state
  * @param {number[]} humanSeats seats whose hand the UI may need to show (others get null)
  */
 export function boardFromState(state, humanSeats = []) {
+  const t = state.trick;
   return {
     n: state.n,
-    rules: copy(state.rules),
-    curioValue: state.params.curioValue,
     roundsPerGame: state.params.roundsPerGame,
     roundNo: state.roundNo,
     handSize: state.handSize,
@@ -44,21 +35,15 @@ export function boardFromState(state, humanSeats = []) {
     toAct: state.toAct,
     trickNo: state.trickNo, // completed tricks this round
     handCounts: state.hands.map((h) => h.length),
-    counter: [...state.counter],
-    stockCount: state.stock.length,
+    counter: [...state.counter], // the panda's row: the cards he has not played yet
+    stockCount: state.stock.length, // the cards set aside
     trump: state.trump,
-    trumpCard: state.trumpCard,
-    row: state.row ? copy(state.row) : null, // the panda's cards in a row: { suit, kept }
-    // The players' kept cards are face up only with the row; in the earlier game the board has just their number (kept).
-    keptCards: state.piles.map((p, s) => (state.row ? [...(state.firstWins[s] ? [state.firstWins[s]] : []), ...p] : [])),
+    row: copy(state.row), // the panda's suit and the cards he keeps: { suit, kept }
     suits: [...state.suits],
-    firstWins: [...state.firstWins],
-    curios: state.curios.map((c) => [...c]),
-    kept: state.piles.map((p, s) => p.length + (state.firstWins[s] ? 1 : 0)),
+    keptCards: state.piles.map((p, s) => [...(state.firstWins[s] ? [state.firstWins[s]] : []), ...p]), // the players' kept cards, face up
     backRoomCount: state.backRoom.length,
     totals: [...state.totals],
-    curioTotals: [...state.curioTotals],
-    trick: state.trick ? trickFrom(state.trick) : null,
+    trick: t ? { n: t.n, leader: t.leader, seats: [...t.seats], ledSuit: t.ledSuit, plays: copy(t.plays), panda: t.panda, ...OPEN } : null,
     hands: state.hands.map((h, s) => (humanSeats.includes(s) ? [...h] : null)),
     fx: null,
     last: null,
@@ -68,8 +53,7 @@ export function boardFromState(state, humanSeats = []) {
 }
 
 /**
- * The board after one engine event. `ctx`:
- *   liveHands(seat)   the live state's hand for a human seat (used when a round is dealt)
+ * The board after one engine event. `ctx.liveHands(seat)` is the live state's hand for a human seat (used when a round is dealt).
  */
 export function reduceBoard(board, ev, ctx = {}) {
   const b = copy(board);
@@ -77,43 +61,26 @@ export function reduceBoard(board, ev, ctx = {}) {
   b.banner = null;
   if (!Array.isArray(b.steps)) b.steps = [];
   const n = b.n;
+  const each = (f) => Array.from({ length: n }, f);
   switch (ev.type) {
-    case 'game-start':
-      return b;
     case 'round-start':
-      b.roundNo = ev.roundNo;
-      b.dealer = ev.dealer;
-      b.handSize = ev.handSize;
-      b.phase = 'play';
-      b.toAct = ev.leader;
-      b.trickNo = 0;
-      b.handCounts = Array.from({ length: n }, () => ev.handSize);
-      b.counter = [...ev.counter];
-      b.stockCount = ev.stockCount;
-      b.trump = null;
-      b.trumpCard = null;
-      b.row = ev.row ? { suit: null, kept: [] } : null;
-      b.keptCards = Array.from({ length: n }, () => []);
-      b.suits = Array.from({ length: n }, () => null);
-      b.firstWins = Array.from({ length: n }, () => null);
-      b.curios = Array.from({ length: n }, () => []);
-      b.kept = Array.from({ length: n }, () => 0);
-      b.backRoomCount = 0;
-      b.trick = null;
-      b.last = null;
-      b.steps = [];
-      b.hands = b.hands.map((h, s) => (h === null ? null : (ctx.liveHands ? [...ctx.liveHands(s)] : [])));
-      b.fx = { dealt: true };
+      return {
+        ...b, roundNo: ev.roundNo, dealer: ev.dealer, handSize: ev.handSize, phase: 'play', toAct: ev.leader, trickNo: 0,
+        handCounts: each(() => ev.handSize), counter: [...ev.counter], stockCount: ev.stockCount, trump: null, row: { suit: null, kept: [] },
+        suits: each(() => null), keptCards: each(() => []), backRoomCount: 0, trick: null, last: null, steps: [],
+        hands: b.hands.map((h, s) => (h === null ? null : (ctx.liveHands ? [...ctx.liveHands(s)] : []))), fx: { dealt: true },
+      };
+    case 'trumps-set': // straight after the deal: the panda's suit, which is trumps
+      b.trump = ev.suit;
+      b.row.suit = ev.suit;
+      b.fx = { trumps: ev.suit, trumpsEvent: copy(ev) };
       return b;
     case 'card-played': {
       if (ev.asLeader) {
-        b.trick = {
-          n: ev.trickNo, leader: ev.seat, seats: Array.from({ length: n }, (_, k) => (ev.seat + k) % n), ledSuit: ev.ledSuit, plays: [],
-          panda: null, pandaSatOut: false, winner: null, winningCard: null, byPanda: false, byTrump: false, done: false,
-        };
+        b.trick = { n: ev.trickNo, leader: ev.seat, seats: each((_, k) => (ev.seat + k) % n), ledSuit: ev.ledSuit, plays: [], panda: null, ...OPEN };
+        b.steps = [];
       }
       const t = b.trick;
-      if (ev.asLeader) { b.last = null; b.steps = []; }
       t.plays.push({ seat: ev.seat, card: ev.card });
       b.handCounts[ev.seat]--;
       if (b.hands[ev.seat]) b.hands[ev.seat] = b.hands[ev.seat].filter((c) => c !== ev.card);
@@ -127,72 +94,31 @@ export function reduceBoard(board, ev, ctx = {}) {
       b.counter = [...ev.counter];
       b.fx = { panda: ev.card };
       return b;
-    case 'panda-sits-out':
-      b.trick.pandaSatOut = true;
-      b.fx = { pandaSatOut: true };
-      return b;
     case 'trick-won': {
-      const decided = copy(b.trick);
-      Object.assign(decided, { winner: ev.winner, winningCard: ev.card, byPanda: ev.byPanda, byTrump: ev.byTrump, done: true });
-      decided.nextLeader = ev.nextLeader;
-      b.last = { trick: decided, event: copy(ev) };
-      b.steps = [];
-      b.fx = { won: ev.winner };
-      b.trick = null;
-      b.trickNo = ev.trickNo;
-      b.toAct = ev.nextLeader;
-      return b;
+      const decided = { ...b.trick, winner: ev.winner, winningCard: ev.card, byPanda: ev.byPanda, byTrump: ev.byTrump, done: true, nextLeader: ev.nextLeader };
+      return { ...b, last: { trick: decided, event: copy(ev) }, steps: [], fx: { won: ev.winner }, trick: null, trickNo: ev.trickNo, toAct: ev.nextLeader };
     }
-    case 'trumps-set': // straight after the deal: the round's Trump card goes down beside the counter
-      b.trump = ev.suit;
-      b.trumpCard = ev.card;
-      if (b.row) b.row.suit = ev.suit; // the row: trumps are the panda's own suit
-      b.fx = { trumps: ev.suit, trumpsEvent: copy(ev) };
-      return b;
     case 'suit-set':
-      if (ev.row) b.keptCards[ev.seat].push(ev.card);
       b.suits[ev.seat] = ev.suit;
-      b.firstWins[ev.seat] = ev.card;
+      b.keptCards[ev.seat].push(ev.card);
       b.fx = { suitSet: ev.seat };
       b.steps.push(copy(ev));
       return b;
-    case 'kept':
-      if (ev.row) { const own = ev.seat === -1 ? b.row.kept : b.keptCards[ev.seat]; own.push(...ev.cards.filter((c) => !own.includes(c))); }
-      if (ev.seat !== -1) b.kept[ev.seat] = ev.keptCount;
+    case 'kept': {
+      const own = ev.seat === -1 ? b.row.kept : b.keptCards[ev.seat];
+      own.push(...ev.cards.filter((c) => !own.includes(c)));
       b.fx = { kept: ev.seat, keptN: ev.cards.length };
       b.steps.push(copy(ev));
       return b;
-    case 'curio-taken':
-      b.curios[ev.seat].push(ev.card);
-      b.fx = { curio: ev.seat };
-      b.steps.push(copy(ev));
-      return b;
+    }
     case 'back-room':
       b.backRoomCount = ev.count;
       b.fx = { backRoom: ev.cards.length };
-      b.steps.push(copy(ev));
-      return b;
-    case 'restock':
-      b.counter = [...ev.counter];
-      b.stockCount = ev.stockCount;
-      b.fx = { restock: ev.card };
-      b.steps.push(copy(ev));
-      return b;
-    case 'no-restock':
-      b.steps.push(copy(ev));
       return b;
     case 'round-end':
-      b.totals = [...ev.totals];
-      b.curioTotals = [...ev.curioTotals];
-      b.roundNo = ev.roundNo + 1;
-      b.trick = null;
-      b.toAct = null;
-      b.fx = { roundEnded: true };
-      return b;
+      return { ...b, totals: [...ev.totals], roundNo: ev.roundNo + 1, trick: null, toAct: null, fx: { roundEnded: true } };
     case 'game-end':
-      b.phase = 'over';
-      b.toAct = null;
-      return b;
+      return { ...b, phase: 'over', toAct: null };
     default:
       return b;
   }
@@ -200,12 +126,12 @@ export function reduceBoard(board, ev, ctx = {}) {
 
 /** Compares two boards ignoring transient display fields. */
 export function sameBoard(a, b) {
-  const strip = (x) => { const c = copy(x); for (const k of TRANSIENT) delete c[k]; return JSON.stringify(c); };
+  const strip = (x) => JSON.stringify(Object.keys(x).filter((k) => !TRANSIENT.includes(k)).sort().map((k) => [k, x[k]]));
   return strip(a) === strip(b);
 }
 
-/** Events that get a beat of their own with a log line (one beat per consequence, R5.7). */
-const BEATS = { 'panda-plays': 900, 'panda-sits-out': 700, 'trumps-set': 1500, 'suit-set': 800, kept: 600, 'curio-taken': 800, 'back-room': 600, restock: 700, 'no-restock': 450 };
+/** Events that get a beat of their own with a log line: how long each stays, in ms. */
+const BEATS = { 'panda-plays': 900, 'trumps-set': 1800, 'suit-set': 800, kept: 900, 'back-room': 250 };
 
 /**
  * Frames for the events of ONE action, starting from `board` (what is on screen now).
@@ -225,7 +151,7 @@ export function buildFrames(board, events, ctx) {
         push(reduceBoard(b, ev, ctx), { kind: 'deal', hold: 450, log: ctx.describe(ev, ctx.names), logKind: 'round' });
         break;
       case 'card-played':
-        // The lead is a beat of its own (the panda answers it next); a follower's card is shown by the next beat.
+        // The lead is a beat of its own (the panda plays next); a follower's card is shown by the next beat.
         push(reduceBoard(b, ev, ctx), { kind: 'card', hold: ev.auto ? 450 : (ev.asLeader ? 520 : 0) });
         break;
       case 'trick-won': {
@@ -238,20 +164,15 @@ export function buildFrames(board, events, ctx) {
         push(nb, { kind: 'resolve', hold: 500, log: ctx.trickText(nb.last.trick, ev, ctx.names), logKind: 'trick' });
         break;
       }
-      case 'round-end': {
-        const modal = { kind: 'round', roundNo: ev.roundNo, event: copy(ev) };
-        push(copy(b), { kind: 'round-end', hold: Infinity, modal });
+      case 'round-end':
+        push(copy(b), { kind: 'round-end', hold: Infinity, modal: { kind: 'round', roundNo: ev.roundNo, event: copy(ev) } });
         push(reduceBoard(b, ev, ctx), { kind: 'plain', hold: 0 });
         break;
-      }
       case 'game-end':
         push(reduceBoard(b, ev, ctx), { kind: 'over', hold: 0, log: ctx.describe(ev, ctx.names), logKind: 'round' });
         break;
       default:
-        if (BEATS[ev.type] !== undefined) {
-          const line = ctx.describe(ev, ctx.names);
-          push(reduceBoard(b, ev, ctx), { kind: ev.type, hold: line ? BEATS[ev.type] : 0, ...(line ? { log: line, logKind: 'info' } : {}) });
-        }
+        if (BEATS[ev.type] !== undefined) push(reduceBoard(b, ev, ctx), { kind: ev.type, hold: BEATS[ev.type], log: ctx.describe(ev, ctx.names), logKind: 'info' });
         break;
     }
   });

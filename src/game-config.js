@@ -9,8 +9,8 @@ export const GAME_SLUG = 'pandas-parlour';
 export const GAME_TAGLINE = 'Your first win decides what you score.';
 /** Where the finished game is published (trailing slash). */
 export const PUBLISH_URL = 'https://www.wombatgamefactory.com/pandas-parlour-game/';
-/** The rule book the landing page and the How to play dialog link to (a file under rules/). */
-export const RULEBOOK_URL = 'rules/pandas-parlour-rule-book-v8.pdf';
+/** The rule book the page links to (a file under rules/). None at present: the printed one describes an earlier version of the game. */
+export const RULEBOOK_URL = '';
 /** Footer line under the setup form. */
 export const FOOTER_VERSION = '© 2026 Dean Morris. All rights reserved. · Prototype';
 

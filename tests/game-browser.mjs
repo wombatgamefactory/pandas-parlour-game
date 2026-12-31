@@ -1,9 +1,9 @@
-// row-browser.mjs - the panda's cards in a row (PANDA_ROW) on the real page: the choice on the setup page, and whole games played
+// game-browser.mjs - the game on the real page: the setup page, and whole games played
 // by clicking, on a desktop and on a touch phone. At every human turn the page is read on its own (no engine): his row and the
 // card he plays next, the points on every card, everybody's score so far, the would-win marks, and who the hint says would win
 // the trick and what it is worth to them.
 // Needs Playwright; prints SKIPPED without it, or exits 1 with --require. Screenshots go to a folder under the system temp folder.
-// Run: node tests/row-browser.mjs [--require] [--part=choice,edge,desk2,desk3,desk4,fives3,tablet2,phone3,phone4]
+// Run: node tests/game-browser.mjs [--require] [--part=setup,edge,desk2,desk3,desk4,tablet2,phone3,phone4]
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,10 +13,10 @@ import { suite } from './lib.mjs';
 import { requireChromium, serveRepo, partFilter } from './kit/browser-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SHOTS = fs.mkdtempSync(path.join(os.tmpdir(), 'card-game-row-shots-'));
-const { check, done } = suite('row-browser');
+const SHOTS = fs.mkdtempSync(path.join(os.tmpdir(), 'card-game-shots-'));
+const { check, done } = suite('game-browser');
 const part = partFilter();
-const chromium = await requireChromium('row-browser');
+const chromium = await requireChromium('game-browser');
 const { base, close } = await serveRepo(ROOT);
 const browser = await chromium.launch();
 
@@ -32,48 +32,26 @@ async function open(size, touch, query = 'seed=17&botdelay=5') {
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-if (part('choice')) {
+if (part('setup')) {
   const page = await open({ width: 1280, height: 900 }, false);
-  const read = () => page.evaluate(() => ({
-    radio: document.querySelector('input[name="which-panda"]:checked').value, select: document.getElementById('rule-PANDA_ROW').value,
-    how: document.getElementById('how-body').textContent,
-    summary: document.getElementById('rules-summary').textContent,
-  }));
-  const a = await read();
-  check('choice: the page opens on the cards in a row', a.radio === 'on' && a.select === 'on' && /whole hand is face up/.test(a.how) && a.summary === 'standard', JSON.stringify({ ...a, how: a.how.slice(0, 60) }));
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(SHOTS, 'setup.png'), fullPage: true });
-  await page.check('input[name="which-panda"][value="off"]');
-  const b = await read();
-  check('choice: At his counter sets the switch and rewrites How to play', b.select === 'off' && /worth 2 points/.test(b.how) && /This is the earlier version/.test(b.how) && /earlier version/.test(b.summary), JSON.stringify({ ...b, how: b.how.slice(0, 60) }));
-  await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
-  await page.click('[data-action=reset-rules]');
-  const c = await read();
-  check('choice: Standard rules puts both back', c.radio === 'on' && c.select === 'on' && /whole hand is face up/.test(c.how), JSON.stringify({ ...c, how: '' }));
-  await page.selectOption('#rule-PANDA_ROW', 'off');
-  check('choice: the Playtest switch moves the choice too', (await read()).radio === 'off');
-  await page.check('input[name="which-panda"][value="on"]');
-  await page.selectOption('#rule-CURIO', '3');
-  const d = await read();
-  check('choice: changing a switch of the earlier version chooses that version, and says so', d.radio === 'off' && d.select === 'off' && /worth 3 points/.test(d.how) && /earlier version.*curios are worth 3/.test(d.summary), d.summary);
-  await page.check('input[name="which-panda"][value="on"]');
-  const e = await read();
-  check('choice: going back to the row puts that switch back', e.select === 'on' && e.summary === 'standard' && (await page.inputValue('#rule-CURIO')) === '2' && /whole hand is face up/.test(e.how), e.summary);
-  check('choice: no sideways scroll, no errors', (await overflow(page)) <= 0 && page.problems.length === 0, page.problems.join('; '));
+  const s = await page.evaluate(() => ({ text: document.body.textContent, choices: document.querySelectorAll('[name="which-panda"], .rule, #rules-panel, a[data-action=rulebook]').length, broken: [...document.images].filter((i) => i.complete && i.naturalWidth === 0).length }));
+  check('setup: one game, with no choice of version, no Playtest panel and no rule book link', s.choices === 0 && !/Playtest|earlier version/.test(s.text));
+  check('setup: How to play shows the special cards; no broken picture, no sideways scroll, no errors', /The 14: \+5/.test(s.text) && s.broken === 0 && (await overflow(page)) <= 0 && page.problems.length === 0, page.problems.join('; '));
   await page.context().close();
 }
 
 const val = (c) => Number(c.split('-')[1]);
 const suitOf = (c) => c.split('-')[0];
-const points = (c) => ({ 14: 5, 2: -5 }[val(c)] || 1);
+const points = (c) => ({ 14: 5, 8: 3, 2: -5 }[val(c)] || 1);
 const sum = (cards) => cards.reduce((a, c) => a + points(c), 0);
 const num = (x) => Number(String(x).replace('−', '-').replace('+', ''));
 
-async function playGame(name, n, size, touch, fives = false) {
+async function playGame(name, n, size, touch) {
   const page = await open(size, touch);
   await page.check(`input[name=players][value="${n}"]`, { force: true });
   for (let i = 1; i < n; i++) await page.selectOption(`select[name=type${i}]`, i === 1 ? 'medium' : 'easy');
-  await page.check('input[name="which-panda"][value="on"]');
-  if (fives) { await page.evaluate(() => { document.getElementById('rules-panel').open = true; }); await page.selectOption('#rule-FIVES', 'all'); }
   await page.click('#start');
   // Every height a part of the table ever has, read after every change to the page: one each, or the page jumps.
   await page.evaluate(() => {
@@ -145,7 +123,7 @@ async function playGame(name, n, size, touch, fives = false) {
     const none = Object.keys(s.none).length;
     const panda = sum(s.kept['-1'].cards);
     if (Object.keys(s.kept).length + none !== n + 1) bad.push('a score is missing');
-    for (const [seat, k] of Object.entries(s.kept)) if (num(k.points) !== sum(k.cards) || k.cards.some((c) => suitOf(c) !== s.suits[seat] && !(fives && points(c) !== 1))) bad.push(`seat ${seat} shows ${k.points} for ${k.cards} (${s.suits[seat]})`);
+    for (const [seat, k] of Object.entries(s.kept)) if (num(k.points) !== sum(k.cards) || k.cards.some((c) => suitOf(c) !== s.suits[seat] && val(c) !== 2)) bad.push(`seat ${seat} shows ${k.points} for ${k.cards} (${s.suits[seat]})`);
     for (const x of Object.values(s.none)) if (num(x) !== Math.trunc((2 * panda) / none) + 0) bad.push(`no tricks shows ${x}, the panda has ${panda}, ${none} share`);
     if (!s.plays.length) t.leads++;
     // The rule, written again here from the page: who would be winning if this card were played, and what it is worth to them.
@@ -156,7 +134,7 @@ async function playGame(name, n, size, touch, fives = false) {
       const power = (c) => (suitOf(c) === s.trump ? 100 + val(c) : suitOf(c) === led ? val(c) : 0);
       const top = list.reduce((a, x) => (power(x.card) > power(a.card) ? x : a));
       const suit = s.suits[top.seat] || suitOf(top.card);
-      return { seat: top.seat, worth: sum(list.map((x) => x.card).filter((c) => suitOf(c) === suit || (fives && points(c) !== 1))) };
+      return { seat: top.seat, worth: sum(list.map((x) => x.card).filter((c) => suitOf(c) === suit || val(c) === 2)) };
     };
     for (const l of s.legal) { t.marks++; if ((outcome(l.card).seat === 0) !== l.win) bad.push(`mark on ${l.card} (his ${s.his || s.row[0]}, trump ${s.trump})`); }
     const pick = s.legal[t.turns % s.legal.length].card;
@@ -190,7 +168,6 @@ async function playGame(name, n, size, touch, fives = false) {
 if (part('edge')) {
   // A pointer resting on the bottom edge of a card: the lifted card must stay lifted, not drop and rise on every frame.
   const page = await open({ width: 1280, height: 900 }, false);
-  await page.check('input[name="which-panda"][value="on"]');
   await page.click('#start');
   const card = page.locator('.hand .card.is-legal').first();
   await card.waitFor({ timeout: 60000 });
@@ -203,11 +180,11 @@ if (part('edge')) {
   await page.context().close();
 }
 const runs = [];
-for (const [name, n, size, touch, fives] of [
+for (const [name, n, size, touch] of [
   ['desk2', 2, { width: 1440, height: 900 }, false], ['desk3', 3, { width: 1280, height: 900 }, false], ['desk4', 4, { width: 1024, height: 768 }, false],
-  ['fives3', 3, { width: 1280, height: 900 }, false, true], ['tablet2', 2, { width: 820, height: 1100 }, true],
+  ['tablet2', 2, { width: 820, height: 1100 }, true],
   ['phone3', 3, { width: 390, height: 844 }, true], ['phone4', 4, { width: 360, height: 740 }, true],
-]) if (part(name)) runs.push(playGame(name, n, size, touch, fives));
+]) if (part(name)) runs.push(playGame(name, n, size, touch));
 await Promise.all(runs);
 await browser.close();
 close();

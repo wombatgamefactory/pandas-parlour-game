@@ -3,34 +3,31 @@
 // anything under src/. The kit's tests read these exports; an optional export that is null means
 // "this game has none".
 
-import fs from 'node:fs';
 import { CONSTANTS } from '../src/engine/index.js';
-import { RULEBOOK_URL } from '../src/game-config.js';
 import { conservation as gameConservation } from './lib.mjs';
 
 /** Node suites of this game's own, run after the kit's (names under tests/). A missing file is skipped with a note. */
-export const NODE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'stats-game.mjs', 'ui-game.mjs', 'row.mjs', 'row-bots.mjs'];
+export const NODE_SUITES = ['rules.mjs', 'bots.mjs', 'stats-game.mjs', 'ui-game.mjs'];
 /** This game's own browser files, run by the kit's browser suite of the same family when it has finished. */
-export const GAME_BROWSER_SUITES = { ui: ['ui-game-browser.mjs', 'row-browser.mjs'], stats: ['stats-game-browser.mjs'], qa: ['qa/qa-game.mjs'] };
+export const GAME_BROWSER_SUITES = { ui: ['game-browser.mjs'], stats: ['stats-game-browser.mjs'], qa: ['qa/qa-game.mjs'] };
 /** The subset that needs only the engine and bots (run-all --engine). */
-export const ENGINE_SUITES = ['rules.mjs', 'worked-example.mjs', 'conformance.mjs', 'bots.mjs', 'sim-check.mjs', 'row.mjs', 'row-bots.mjs'];
+export const ENGINE_SUITES = ['rules.mjs', 'bots.mjs'];
 
 /** Every card must be in exactly one of the nine places of the rules: returns { ok, problem }. */
 export const conservation = gameConservation;
 
 /**
  * Game-specific invariants checked after every action of the smoke games: a problem sentence, or null.
- * The counter never holds more than its size (4 cards, or his row of 12), the stock never grows within a round, no total is negative in the earlier game.
+ * The panda has a card for every trick still to come, and the cards set aside never change within a round.
  * `previous` is a copy of the state before the action (null at the start of a game).
  */
 export function invariants(state, events, previous) {
-  if (state.counter.length > state.params.counterSize) return `counter above ${state.params.counterSize}`;
-  if (previous && previous.roundNo === state.roundNo && state.stock.length > previous.stock.length) return 'the stock grew';
-  if (!state.row && state.totals.some((t) => t < 0)) return `a negative total ${JSON.stringify(state.totals)}`;
+  if (state.phase === 'play' && state.counter.length !== state.handSize - state.trickNo - (state.trick ? 1 : 0)) return `${state.counter.length} cards in his row before trick ${state.trickNo + 1}`;
+  if (previous && previous.roundNo === state.roundNo && state.stock.length !== previous.stock.length) return 'the cards set aside changed';
   return null;
 }
 
-/** Cards that the viewer at `seat` must never see in any markup, report or log it may read: other hands and the stock. */
+/** Cards that the viewer at `seat` must never see in any markup, report or log it may read: other hands and the cards set aside. */
 export function hiddenCards(state, seat) {
   return [...state.hands.flatMap((h, s) => (s === seat ? [] : h)), ...state.stock];
 }
@@ -41,23 +38,20 @@ export { sameBoard } from '../src/ui/board.js';
 /** True when the view-model carries only public information. It holds the shown seat's own hand, so false. */
 export const VM_IS_PUBLIC = false;
 
-/** Cards dealt to each seat at n players (12 with the panda's cards in a row), and deals (rounds) in a whole game. */
-export const handSize = (n, rules = {}) => (rules && rules.PANDA_ROW === 'off' ? CONSTANTS.HAND_SIZE : CONSTANTS.ROW.HAND_SIZE)[n];
+/** Cards dealt to each seat at n players, and deals (rounds) in a whole game. */
+export const handSize = (n) => CONSTANTS.HAND_SIZE[n];
 export const dealsPerGame = (n) => CONSTANTS.ROUNDS_PER_GAME[n];
 
-/** The smoke harness: games per run, a livelock cap, and named combinations of switches beyond "all non-default". */
+/** The smoke harness: games per run, a livelock cap, and named combinations of switches (this game has none). */
 export const SMOKE = { games: 1000, maxActions: 2000, combos: [] };
 
-/** For the suites of the earlier game (the panda at his counter): the standard rules are the row, so they ask for it by name. */
-export const COUNTER = { PANDA_ROW: 'off' };
-
-/** One Playtest switch the controller, stats and QA tests flip to prove the rules code. */
-export const SWITCH = { name: 'PANDA_ROW', value: 'off' };
+/** One Playtest switch the shared tests flip: this game has none. */
+export const SWITCH = null;
 
 /** What the log says when the lone human acts (the controller test names "You"). */
 export const YOU_PATTERN = /^You (win|lead|play)/;
 
-/** A card id that is never a legal play: the decks are numbered 1 to 12 and 1 to 15. */
+/** A card id that is never a legal play: the deck is numbered 1 to 15. */
 export const NEVER_LEGAL = 'pen-16';
 
 /** A human decision other than "play a card" or Continue: this game has none. */
@@ -117,8 +111,7 @@ export const SWEEP = {
     ...[j('Ad', 'a'), j('B', 'en'), j('Co', 'ra'), j('D', 'ev')].map((w) => ({ name: `old example name "${w}"`, rule: 'personal-name', ...append('README.md', `${w} leads.`) })),
     { name: 'another personal name', rule: 'personal-name', ...append('README.md', j('Thanks to Ju', 'an for the idea.')) },
     { name: 'control: the four example players stay allowed', control: true, ...append('README.md', 'Charles leads, Loretta follows, then Jean and Alan.') },
-    { name: 'the rule book copied under another name', rule: 'size', make: () => ({ file: 'rules/copy-of-rules.pdf', data: fs.readFileSync(new URL(`../${RULEBOOK_URL}`, import.meta.url)) }) },
-    { name: 'a leak inside a fixture file', rule: 'email', file: 'tests/fixtures/worked-example-v3.json', apply: (t) => t.replace('{', j('{"note":"a.person', '@gmail', '.com",')) },
+    { name: 'a leak inside a fixture file', rule: 'email', file: 'tests/fixtures/python-hands.json', apply: (t) => t.replace('[{', j('[{"note":"a.person', '@gmail', '.com",')) },
     { name: 'a leak inside the QA script', rule: 'local-path', ...append('tests/qa/qa-game.mjs', j('// C:', '\\Users\\someone\\x')) },
   ],
 };

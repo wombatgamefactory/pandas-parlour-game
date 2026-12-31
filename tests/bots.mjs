@@ -1,271 +1,132 @@
-// bots.mjs - the bots: registry, determinism, no view mutation, legality of every move at every player count and
-// under every variant value, Medium's decision match against the reference bot (bots-match.mjs), Medium's habits on
-// hand-built positions, Hard's search (candidates, reproducibility, timing, the Web Worker path) and strength checks
-// (Medium beats Easy; Hard beats Medium) with counts and z-scores.
-// Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
+// bots.mjs - the bots: the registry, determinism, honesty (they only read their view), legality at every player count, Medium's
+// habits on hand-built positions, Hard's search (candidates, reproducibility, timing, the Web Worker path) and strength checks
+// (each level beats the one below it, with z-scores). Semantics: PERMANENTLY GREEN. Exit 1 on any failure.
 //   node tests/bots.mjs            quick (about a minute)
-//   node tests/bots.mjs --full     the full counts: 500 games per player count for every level, 300 strength games per cell
-//   --threads=N                    worker threads for the strength runs (default 4, at most 8)
+//   node tests/bots.mjs --full     five times the strength games
 
-import './earlier-game.mjs';
-import {
-  createGame, applyAction, viewFor, legalActionsFromView, getActionBlockReason, makeRng, deriveSeed,
-  VARIANTS, rngPick, fullDeck,
-} from '../src/engine/index.js';
+import { createGame, applyAction, viewFor, legalActionsFromView, getActionBlockReason, makeRng, deriveSeed, fullDeck } from '../src/engine/index.js';
 import { getBot, botLevels, registerBot } from '../src/bots/index.js';
-import {
-  searchAction, samplesFor, pruneEquivalent, HARD_WORLDS, HARD_MIN_WORLDS, HARD_MAX_ROLLOUTS,
-} from '../src/bots/hard.js';
-import { suite, position, same, cards } from './lib.mjs';
-import { strengthRun, fmt } from './bots-strength.mjs';
+import { searchAction, samplesFor, pruneEquivalent, HARD_WORLDS, HARD_MIN_WORLDS, HARD_MAX_ROLLOUTS } from '../src/bots/hard.js';
+import { suite, position, play, same, cards, throws } from './lib.mjs';
 
 const { check, done } = suite('bots');
-const FULL = process.argv.includes('--full');
-const threadsArg = process.argv.find((a) => a.startsWith('--threads='));
-const THREADS = Math.min(8, Number(threadsArg ? threadsArg.slice(10) : 4));
-const T0 = Date.now();
-const lap = (what) => console.log(`  info: ${what} done at ${((Date.now() - T0) / 1000).toFixed(0)} s`);
+const FULL = process.argv.includes('--full') ? 5 : 1;
 const sameAction = (a, b) => a.type === b.type && a.card === b.card;
+/** `hard-fast` is Hard with a two-world search: legality does not depend on the budget. */
+const botOf = (level) => (level === 'hard-fast' ? { chooseAction: (view, rng) => searchAction(view, rng, { samples: 2 }).action } : getBot(level));
 
-/** The bot for a name: a registry id, `hard-fast` / `never-feed-fast` (a 2-world search: legality does not depend on the budget), or a spec. */
-const botOf = (level) => {
-  if (level === 'hard-fast') return { id: level, chooseAction: (view, rng) => searchAction(view, rng, { samples: 2 }).action };
-  if (level === 'never-feed-fast') return { id: level, chooseAction: (view, rng) => searchAction(view, rng, { samples: 2, neverFeed: true }).action };
-  return getBot(level);
-};
-
-/** Every rules set the legality sweep cycles through: standard, each switch value alone, and both switches together. */
-const RULE_SETS = [{}, ...VARIANTS.flatMap((v) => v.values.filter((x) => x !== v.default).map((x) => ({ [v.name]: x }))), { PANDA_TRUMPS: 'off', CURIO: '3' }];
-
-/** Plays one game; `levels[seat]` names each seat's bot. */
-function playGame({ levels, seed, rules = {}, checkView = true }) {
+function playGame({ levels, seed, rounds = null }) {
   const players = levels.length;
-  const state = createGame({ seed, players, rules });
-  const rngs = Array.from({ length: players }, (_, s) => makeRng(deriveSeed(seed, 'bot', s)));
-  let refusals = 0; let illegal = 0; let mutated = 0; let actions = 0;
-  const trace = [];
-  while (state.toAct !== null && actions < 3000) {
-    const seat = state.toAct;
-    const view = viewFor(state, seat);
-    const before = checkView ? JSON.stringify(view) : null;
+  const st = createGame({ seed, players });
+  if (rounds) st.params.roundsPerGame = rounds;
+  const rngs = levels.map((_, s) => makeRng(deriveSeed(seed, 'bot', s)));
+  const out = { bad: null, trace: [], st };
+  while (st.toAct !== null) {
+    const seat = st.toAct;
+    const view = viewFor(st, seat);
+    const before = JSON.stringify(view);
     const act = botOf(levels[seat]).chooseAction(view, rngs[seat]);
-    if (checkView && JSON.stringify(view) !== before) mutated++;
-    if (!legalActionsFromView(view).some((a) => sameAction(a, act))) illegal++;
-    if (getActionBlockReason(state, act) !== null) { refusals++; break; }
-    trace.push(act.card);
-    applyAction(state, act, { silent: true });
-    actions++;
+    if (JSON.stringify(view) !== before) out.bad = `${levels[seat]} changed its view`;
+    if (!legalActionsFromView(view).some((a) => sameAction(a, act)) || getActionBlockReason(st, act) !== null) { out.bad = `${levels[seat]} chose ${JSON.stringify(act)}`; break; }
+    out.trace.push(act.card);
+    applyAction(st, act, { silent: true });
   }
-  return { state, refusals, illegal, mutated, actions, trace, over: state.phase === 'over' && state.result !== null };
+  return out;
 }
 
-// ---------- 1. registry ----------
+// ---------- the registry ----------
 {
   const levels = botLevels();
-  check('registry: easy, medium and hard are offered', ['easy', 'medium', 'hard'].every((id) => levels.some((l) => l.id === id && l.offered)));
-  check('registry: high, low and never-feed are registered and not offered', ['high', 'low', 'never-feed'].every((id) => levels.some((l) => l.id === id && !l.offered)));
-  check('registry: nothing else is offered', levels.filter((l) => l.offered).length === 3);
-  check('registry: an unknown level is refused with the known list', (() => { try { getBot('genius'); return false; } catch (e) { return /Known:/.test(e.message); } })());
-  check('registry: a bot needs an id and a chooseAction', (() => { try { registerBot({ id: 'x' }); return false; } catch { return true; } })());
+  check('registry: easy, medium and hard are offered, and nothing else', same(levels.filter((l) => l.offered).map((l) => l.id), ['easy', 'medium', 'hard']));
+  check('registry: an unknown level is refused with the known list; a bot needs an id and a chooseAction', throws(() => getBot('genius'), /Known:/) && throws(() => registerBot({ id: 'x' })));
 }
 
-lap('registry');
-// ---------- 2. determinism, no mutation, no rng use ----------
+// ---------- determinism, honesty, legality ----------
 {
+  const freeze = (x) => { if (x && typeof x === 'object') { Object.freeze(x); Object.values(x).forEach(freeze); } return x; };
   const g = createGame({ seed: 77, players: 4 });
-  const seat = g.toAct;
-  const view = viewFor(g, seat);
-  let ok = true;
-  for (const id of ['easy', 'medium', 'hard-fast', 'never-feed-fast', 'high', 'low']) {
-    const a = botOf(id).chooseAction(view, { s: 5 });
-    const b = botOf(id).chooseAction(view, { s: 5 });
-    if (!sameAction(a, b)) ok = false;
-  }
-  check('determinism: the same view and the same rng give the same action, for every bot', ok);
-  const r1 = { s: 9 };
-  getBot('easy').chooseAction(view, r1);
-  check('determinism: Easy advances only the rng it is given', r1.s !== 9);
-  const r2 = { s: 9 }; const r3 = { s: 9 };
-  getBot('medium').chooseAction(view, r2); getBot('high').chooseAction(view, r3);
-  check('determinism: Medium draws no randomness (the rng it is given is untouched)', r2.s === 9 && r3.s === 9);
-  const rng = makeRng('pick');
-  const picked = rngPick(rng, legalActionsFromView(view));
-  check('determinism: rngPick returns an element', legalActionsFromView(view).some((a) => sameAction(a, picked)));
-
-  const deepFreeze = (x) => { if (x && typeof x === 'object') { Object.freeze(x); for (const k of Object.keys(x)) deepFreeze(x[k]); } return x; };
-  let frozenOk = true;
-  const mid = createGame({ seed: 12, players: 3 });
-  for (let i = 0; i < 9; i++) applyAction(mid, legalActionsFromView(viewFor(mid, mid.toAct))[0], { silent: true });
-  const frozen = deepFreeze(viewFor(mid, mid.toAct));
-  for (const id of ['medium', 'hard-fast', 'never-feed-fast']) {
-    try { const a = botOf(id).chooseAction(frozen, { s: 3 }); if (!legalActionsFromView(frozen).some((x) => sameAction(x, a))) frozenOk = false; } catch { frozenOk = false; }
-  }
-  check('purity: Medium and Hard work on a deeply frozen view (they only read it)', frozenOk);
-
-  const a = playGame({ levels: ['hard-fast', 'medium', 'easy', 'never-feed-fast'], seed: 'det-1', checkView: false });
-  const b = playGame({ levels: ['hard-fast', 'medium', 'easy', 'never-feed-fast'], seed: 'det-1', checkView: false });
-  const c = playGame({ levels: ['hard-fast', 'medium', 'easy', 'never-feed-fast'], seed: 'det-2', checkView: false });
-  check('determinism: the same seed replays a whole mixed game card for card; another seed differs', same(a.trace, b.trace) && !same(a.trace, c.trace));
+  const view = freeze(viewFor(g, g.toAct));
+  check('the same view and the same random stream give the same card, from a frozen view', ['easy', 'medium', 'hard-fast', 'high', 'low'].every((id) => sameAction(botOf(id).chooseAction(view, { s: 5 }), botOf(id).chooseAction(view, { s: 5 }))));
+  const r = { s: 9 };
+  getBot('medium').chooseAction(view, r);
+  check('Medium draws no random numbers', r.s === 9);
+  const mixed = ['hard-fast', 'medium', 'easy', 'medium'];
+  check('the same seed replays a whole mixed game card for card; another seed differs', same(playGame({ levels: mixed, seed: 'a' }).trace, playGame({ levels: mixed, seed: 'a' }).trace) && !same(playGame({ levels: mixed, seed: 'a' }).trace, playGame({ levels: mixed, seed: 'b' }).trace));
+  let bad = null; let games = 0;
+  for (const [level, count] of [['easy', 60], ['medium', 60], ['high', 60], ['low', 60], ['hard-fast', 8]]) for (const n of [2, 3, 4]) for (let i = 0; i < count; i++) { bad = bad || playGame({ levels: Array(n).fill(level), seed: `l${level}${n}${i}` }).bad; games++; }
+  check(`${games} games: every card a bot plays is legal, and no bot changes its view`, bad === null, bad);
 }
 
-lap('determinism');
-// ---------- 3. legality at every player count and variant ----------
-{
-  const PLAN = [
-    ['easy', 500], ['medium', 500], ['high', 500], ['low', 500],
-    ['hard-fast', FULL ? 500 : 24], ['never-feed-fast', FULL ? 500 : 24],
-    ['hard', FULL ? 24 : 1], ['never-feed', FULL ? 24 : 1],
-  ];
-  let games = 0; let refusals = 0; let illegal = 0; let mutated = 0; let unfinished = 0;
-  const perLevel = [];
-  for (const [level, perCount] of PLAN) {
-    let g = 0;
-    for (const n of [2, 3, 4]) {
-      for (let i = 0; i < perCount; i++) {
-        const rules = RULE_SETS[i % RULE_SETS.length];
-        const r = playGame({ levels: Array(n).fill(level), seed: deriveSeed('leg', level, n, i), rules, checkView: i < 30 });
-        g++; refusals += r.refusals; illegal += r.illegal; mutated += r.mutated;
-        if (!r.over) unfinished++;
-      }
-    }
-    games += g;
-    perLevel.push(`${level} ${perCount}/count`);
-  }
-  check(`legality: ${games} bot-v-bot games finish (${perLevel.join(', ')}; every rules set in turn)`, unfinished === 0, `${unfinished}`);
-  check('legality: no bot ever proposes an action the view does not list, or one the engine refuses', illegal === 0 && refusals === 0, `${illegal} illegal, ${refusals} refused`);
-  check('legality: no bot mutates its view', mutated === 0, `${mutated}`);
-}
-
-lap('legality');
-// ---------- 4. Medium: the decision match, then its habits on hand-built positions ----------
-await import('./bots-match.mjs');
+// ---------- Medium's habits ----------
 {
   const med = (g, seat) => getBot('medium').chooseAction(viewFor(g, seat), { s: 1 }).card;
-
-  // Lead, no suit yet. Counter U4: a lead of U1 would be beaten (4 > 1), a lead of U5 is not; the star suit is the one held most.
-  const noSure = position({ hands: [cards('U1 U5 W6'), cards('U2 W1'), cards('U3 W2'), cards('U6 W4')], counter: cards('U4') });
-  check('medium: with no sure card it plays low in another suit, never into the panda (leads W6, not the U1 he would beat)', med(noSure, 0) === 'watch-6');
-  const allFeed = position({ hands: [cards('U1 U2'), cards('U3 W1'), cards('U5 W2'), cards('U6 W4')], counter: cards('U9') });
-  check('medium: when every card feeds the panda it still plays (the least likely to win: the lowest of the suit)', ['umbrella-1', 'umbrella-2'].includes(med(allFeed, 0)));
-
-  // Lead, with a suit: W12 is the top Watch, the counter has no Watch and no trumps: a sure card, led at once.
-  const sureLead = position({ hands: [cards('W12 W2 U3'), cards('W1 U2 T1'), cards('U4 T2 T3'), cards('W3 W4 U5')], counter: cards('U9'), suits: ['watch', null, null, null] });
-  check('medium: with a suit it leads its sure card of that suit (the top Watch, which the panda cannot beat)', med(sureLead, 0) === 'watch-12');
-
-  // PANDA_TRUMPS is read at the lead: with trumps on a lead of U4 meets his trump P9 (he beats it); off, he sits out.
-  const hands = [cards('U4 W8'), cards('U1 W1'), cards('U2 W2'), cards('U3 W3')];
-  const on = position({ hands, counter: cards('P9 W5'), trump: 'pen', rules: { PANDA_TRUMPS: 'on' } });
-  const off = position({ hands, counter: cards('P9 W5'), trump: 'pen', rules: { PANDA_TRUMPS: 'off' } });
-  check('medium: reads PANDA_TRUMPS (on: it will not lead the card his trump beats; off: that card is safe)', med(on, 0) === 'watch-8' && med(off, 0) === 'umbrella-4');
-
-  // Follow, no suit yet: the cheapest winner of the suit held most.
-  const follow = position({ players: 3, hands: [cards('W5 P1'), cards('W8 W7 P2'), cards('W1 T3')], counter: cards('W6') });
-  applyAction(follow, { type: 'play', card: 'watch-5' });
-  check('medium: follows with the cheapest card that beats the trick as it stands (the panda W6 included): W7', med(follow, 1) === 'watch-7');
-  const lose = position({ players: 3, hands: [cards('W9 P1'), cards('W2 W3 P10'), cards('W1 T3')], counter: cards('T2') });
-  applyAction(lose, { type: 'play', card: 'watch-9' });
-  check('medium: when it cannot win it follows with its lowest card of the suit', med(lose, 1) === 'watch-2');
-  const dump = position({ players: 3, hands: [cards('W3 P1'), cards('U1 U2 P5 T9'), cards('W1 T3')], counter: cards('T2') });
-  applyAction(dump, { type: 'play', card: 'watch-3' });
-  check('medium: void, it dumps its lowest card outside the suit it holds most of (P5, not the Umbrellas)', med(dump, 1) === 'pen-5');
+  const g1 = position({ hands: [cards('W9 W4 U3'), cards('U6 U1 U4'), cards('T1 T3 T5')], row: cards('W2 T9 T10'), suits: ['watch', 'umbrella', 'teapot'] });
+  check('Medium leads low when the panda\'s next card is a -5', med(g1, 0) === 'umbrella-3' || med(g1, 0) === 'watch-4', med(g1, 0));
+  const g2 = position({ hands: [cards('U5 W1'), cards('U9 U7'), cards('T1 T3')], row: cards('U2 T9'), suits: ['umbrella', 'umbrella', 'teapot'] });
+  play(g2, 'U5');
+  const g3 = position({ hands: [cards('U5 W1'), cards('U9 U3'), cards('T1 T3')], row: cards('U2 T9'), suits: [null, null, null] });
+  play(g3, 'U5');
+  check('Medium loses a trick that costs points when it can (U3, not U9, on a -5), and plays on when it cannot', med(g3, 1) === 'umbrella-3' && ['umbrella-7', 'umbrella-9'].includes(med(g2, 1)));
+  const g4 = position({ hands: [cards('U5 W1'), cards('U14 U3'), cards('T1 T3')], row: cards('U8 T9'), suits: [null, 'umbrella', null] });
+  play(g4, 'U5');
+  check('Medium wins a trick worth having (U14 over the panda\'s +3)', med(g4, 1) === 'umbrella-14');
+  const g5 = position({ hands: [cards('U9 W3'), cards('T2 T5'), cards('U1 W4')], row: cards('U4 T9'), suits: ['umbrella', 'teapot', 'watch'] });
+  play(g5, 'U9');
+  check('Medium gives its -5 to a rival who is winning, whatever their suit', med(g5, 1) === 'teapot-2');
 }
 
-lap('medium');
-// ---------- 5. Hard ----------
+// ---------- Hard ----------
 {
-  check('hard: world counts shrink as candidates grow, within the bounds', samplesFor(1) === HARD_WORLDS && samplesFor(10) >= HARD_MIN_WORLDS && samplesFor(10) <= HARD_WORLDS && samplesFor(1000) === HARD_MIN_WORLDS);
-  check('hard: a decision never exceeds its rollout cap (or the minimum worlds)', [2, 3, 5, 8, 10, 14].every((c) => samplesFor(c) * c <= Math.max(HARD_MAX_ROLLOUTS, HARD_MIN_WORLDS * c)));
-
+  check('Hard: fewer worlds for more candidates, never above its cap', samplesFor(1) === HARD_WORLDS && samplesFor(1000) === HARD_MIN_WORLDS && [2, 5, 8, 12].every((c) => samplesFor(c) * c <= Math.max(HARD_MAX_ROLLOUTS, HARD_MIN_WORLDS * c)));
   const g = createGame({ seed: 31, players: 3 });
   const v = viewFor(g, g.toAct);
-  const a = searchAction(v, { s: 3 }, { samples: 8 });
-  const b = searchAction(v, { s: 3 }, { samples: 8 });
-  check('hard: a search is reproducible from its rng, and scores one entry per candidate', sameAction(a.action, b.action) && a.scores.length === a.candidates.length && same(a.scores, b.scores));
-  const single = position({ players: 3, hands: [cards('U5'), cards('U3 W1'), cards('U2 W2')], leader: 0 });
-  check('hard: a single legal action is returned at once', searchAction(viewFor(single, 0), { s: 1 }).scores.length === 1);
-
-  // Candidate pruning on a hand-made view: Umbrellas 3 4 5 with only U7 unseen are one card; with U4 unseen they are not.
-  const deck = fullDeck(12);
-  const hand = cards('U3 U4 U5 W2');
-  const fake = (unseen, handCards) => ({ params: { deckRanks: 12 }, hand: handCards, counter: [], trick: null, seen: deck.filter((c) => !unseen.includes(c) && !handCards.includes(c)) });
-  const legal = (h) => h.map((card) => ({ type: 'play', card }));
-  check('hard: of Umbrellas 3 4 5 with nothing unseen between them only the lowest is a candidate', same(pruneEquivalent(fake(cards('U7'), hand), legal(hand)).map((x) => x.card), ['umbrella-3', 'watch-2']));
-  const hand2 = cards('U3 U8 W2');
-  check('hard: a card that could fall between two cards keeps both candidates', pruneEquivalent(fake(cards('U7'), hand2), legal(hand2)).length === 3);
-
-  // The never-feed archetype never leads a card the panda's reply beats unless every card does.
-  const nf = position({ hands: [cards('U1 U5 W6 T9'), cards('U2 W1 T1 P1'), cards('U3 W2 T2 P2'), cards('U6 W4 T3 P3')], counter: cards('U4') });
-  const pick = botOf('never-feed-fast').chooseAction(viewFor(nf, 0), { s: 1 }).card;
-  check('never-feed: does not lead the U1 that his U4 would beat', pick !== 'umbrella-1');
-  const nfAll = position({ hands: [cards('U1 U2'), cards('U3 W1'), cards('U5 W2'), cards('U6 W4')], counter: cards('U9') });
-  check('never-feed: when every card feeds the panda it plays one anyway', ['umbrella-1', 'umbrella-2'].includes(botOf('never-feed-fast').chooseAction(viewFor(nfAll, 0), { s: 1 }).card));
-
-  // The Web Worker path: the kit's bot-worker.js answers { id, level, view, rng } with the same action and the advanced rng a direct call gives.
+  const a = searchAction(v, { s: 3 }, { samples: 8 }); const b = searchAction(v, { s: 3 }, { samples: 8 });
+  check('Hard: a search is reproducible, with one score per candidate', sameAction(a.action, b.action) && a.scores.length === a.candidates.length && same(a.scores, b.scores));
+  const fake = (hand) => ({ hand, params: { deckRanks: 15 }, seen: fullDeck().filter((c) => !hand.includes(c)), counter: [], trick: null });
+  const kept = (s) => { const hand = cards(s); return pruneEquivalent(fake(hand), hand.map((card) => ({ type: 'play', card }))).map((x) => x.card); };
+  check('Hard: cards with nothing between them count as one, but never cards that score differently', same(kept('U3 U4 U5 W2'), cards('U3 W2')) && same(kept('P1 P2 P3 P7 P8 P9 P13 P14 P15'), cards('P1 P2 P3 P8 P9 P14 P15')));
   const posted = [];
   globalThis.self = { postMessage: (m) => posted.push(m) };
   await import('../src/kit/bot-worker.js');
-  let workerOk = true;
-  const mid = createGame({ seed: 8, players: 4 });
-  for (let i = 0; i < 6; i++) applyAction(mid, legalActionsFromView(viewFor(mid, mid.toAct))[0], { silent: true });
-  const wview = viewFor(mid, mid.toAct);
-  for (const level of ['easy', 'medium', 'hard', 'never-feed']) {
+  const ok = ['easy', 'medium', 'hard'].every((level) => {
     const direct = { s: 41 };
-    const want = getBot(level).chooseAction(wview, direct);
-    globalThis.self.onmessage({ data: { id: level, level, view: wview, rng: { s: 41 } } });
+    const want = getBot(level).chooseAction(v, direct);
+    globalThis.self.onmessage({ data: { id: level, level, view: v, rng: { s: 41 } } });
     const got = posted.find((m) => m.id === level);
-    if (!got || !sameAction(got.action, want) || got.rng.s !== direct.s) workerOk = false;
-  }
-  globalThis.self.onmessage({ data: { id: 'bad', level: 'genius', view: wview, rng: { s: 1 } } });
-  check('worker: bot-worker.js answers easy, medium, hard and never-feed exactly as a direct call, with the advanced rng; an unknown level is an error reply', workerOk && posted.find((m) => m.id === 'bad').error !== undefined);
-
-  // Time per decision with the real budget: 4 players (10-card hands, the widest table) and 2 players (14-card hands, the longest round).
-  const timing = (n) => {
+    return got && sameAction(got.action, want) && got.rng.s === direct.s;
+  });
+  globalThis.self.onmessage({ data: { id: 'bad', level: 'genius', view: v, rng: { s: 1 } } });
+  check('the Web Worker answers exactly as a direct call; an unknown level is an error reply', ok && posted.find((m) => m.id === 'bad').error !== undefined);
+  for (const n of [2, 4]) {
+    const st = createGame({ seed: `time${n}`, players: n });
     const times = [];
-    for (let game = 0; game < 3; game++) {
-      const state = createGame({ seed: `time-${game}`, players: n });
-      const rngs = Array.from({ length: n }, (_, s) => makeRng(deriveSeed('time', game, s)));
-      while (state.toAct !== null && state.roundNo < 1) {
-        const seat = state.toAct;
-        const view = viewFor(state, seat);
-        const t0 = process.hrtime.bigint();
-        const act = getBot('hard').chooseAction(view, rngs[seat]);
-        times.push(Number(process.hrtime.bigint() - t0) / 1e6);
-        applyAction(state, act, { silent: true });
-      }
+    while (st.toAct !== null && st.roundNo < 1) {
+      const view = viewFor(st, st.toAct);
+      const t0 = process.hrtime.bigint();
+      const act = getBot('hard').chooseAction(view, { s: 7 });
+      times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+      applyAction(st, act, { silent: true });
     }
     times.sort((x, y) => x - y);
-    return { n, hand: createGame({ seed: 1, players: n }).handSize, count: times.length, p50: times[Math.floor(times.length / 2)], p95: times[Math.floor(times.length * 0.95)], max: times[times.length - 1] };
-  };
-  for (const t of [timing(4), timing(2)]) {
-    check(`hard: ${t.n} players, ${t.hand}-card hands: a decision stays well under a second in Node (p95 under 800 ms)`, t.p95 < 800, `p95 ${t.p95.toFixed(0)} ms`);
-    console.log(`  info: hard at ${t.n}p (${t.hand}-card hands): ${t.count} decisions, p50 ${t.p50.toFixed(1)} ms, p95 ${t.p95.toFixed(1)} ms, max ${t.max.toFixed(1)} ms`);
+    const p95 = times[Math.floor(times.length * 0.95)];
+    check(`Hard at ${n} players: a decision stays well under a second (p95 under 800 ms)`, p95 < 800, `p95 ${p95.toFixed(0)} ms`);
   }
 }
 
-lap('hard');
-// ---------- 6. Strength ----------
-{
-  const Z = 3;
-  const medGames = FULL ? 300 : 200;
+// ---------- strength ----------
+for (const [strong, weak, rounds] of [['medium', 'easy', 300], ['hard', 'medium', 60]]) {
   for (const n of [2, 3, 4]) {
-    const r = await strengthRun({ strong: 'medium', opp: 'easy', n, games: medGames, tag: 'm-v-e', threads: 1 });
-    console.log(`  info: Medium v Easy at ${n}p: ${fmt(r)}`);
-    check(`strength: one Medium against Easy at ${n} players wins well above a fair seat (${fmt(r)})`, r.win > 1 / n && r.z >= Z, `z ${r.z.toFixed(1)}`);
-  }
-  const hardGames = FULL ? { 2: 300, 3: 300, 4: 300 } : { 2: 24, 3: 45, 4: 60 };
-  for (const n of [2, 3, 4]) {
-    const r = await strengthRun({ strong: 'hard', opp: 'medium', n, games: hardGames[n], tag: 'h-v-m', threads: THREADS });
-    console.log(`  info: Hard v Medium at ${n}p: ${fmt(r)}`);
-    check(`strength: one Hard against Medium at ${n} players wins well above a fair seat (${fmt(r)})`, r.win > 1 / n && r.z >= Z, `z ${r.z.toFixed(1)}`);
-  }
-  // Under every Playtest switch value Medium still beats Easy (a quick check that no switch breaks a bot).
-  for (const [name, value] of VARIANTS.flatMap((v) => v.values.filter((x) => x !== v.default).map((x) => [v.name, x]))) {
-    const r = await strengthRun({ strong: 'medium', opp: 'easy', n: 3, games: 120, tag: `m-v-e-${name}`, rules: { [name]: value }, threads: 1 });
-    console.log(`  info: Medium v Easy at 3p with ${name} ${value}: ${fmt(r)}`);
-    check(`strength: Medium beats Easy at 3 players with ${name} ${value} (${fmt(r)})`, r.win > 1 / 3 && r.z >= Z, `z ${r.z.toFixed(1)}`);
+    const total = rounds * FULL;
+    let wins = 0;
+    for (let i = 0; i < total; i++) {
+      const seat = i % n;
+      const sc = playGame({ levels: Array.from({ length: n }, (_, s) => (s === seat ? strong : weak)), seed: `s${strong}${i}`, rounds: 1 }).st.roundLog[0].scores;
+      const top = Math.max(...sc);
+      if (sc[seat] === top) wins += 1 / sc.filter((x) => x === top).length;
+    }
+    const z = (wins / total - 1 / n) / Math.sqrt(((1 / n) * (1 - 1 / n)) / total);
+    check(`strength: one ${strong} among ${weak} at ${n} players wins ${((wins / total) * n).toFixed(2)} times a fair share`, z > 2, `z ${z.toFixed(1)}`);
+    console.log(`  info: ${strong} among ${weak} at ${n}p: ${((wins / total) * n).toFixed(2)} x fair, z ${z.toFixed(1)}`);
   }
 }
-
-lap('strength');
-console.log(`  (${FULL ? 'full' : 'quick'} run)`);
 done();

@@ -9,7 +9,7 @@
     "dev": "npx http-server -p 8080 -c-1",
     "test": "node tests/kit/run-all.mjs",
     "test:engine": "node tests/kit/run-all.mjs --engine",
-    "sim": "node tests/sim.mjs",
+    "sim": "node tests/bots.mjs --full",
     "test:ui": "node tests/kit/ui-browser.mjs --require",
     "test:browser": "node tests/kit/ui-browser.mjs --require && node tests/kit/stats-browser.mjs --require",
     "qa": "node tests/kit/qa/qa-run.mjs",

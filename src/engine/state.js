@@ -17,35 +17,29 @@
 //   toAct        the seat to play a card; null when the game is over. Never the panda.
 //   leader       the leader of the current (or next) trick
 //   hands        [seat][cards], kept sorted in engine order (HIDDEN except the viewer's own)
-//   counter      the panda's face-up cards, in the order they arrived (R4.2; public)
-//   row          the panda's cards in a row (RV3, row.js): { suit, kept: [cards] }, his suit and the cards he keeps, else null;
-//                public. The counter is then his row, left to right, the stock is the cards set aside, and piles are face up
-//   stock        the panda's face-down draw pile, index 0 = the top card (HIDDEN order; size public)
-//   trump        the trump suit of the round, fixed at the deal (R3.1 step 5, R4.6; public)
-//   trumpCard    the card on the counter that named trumps at the deal: the highest, the first turned of equals
-//                (R3.1 step 5; public). A record only: the card itself is on the counter or wherever play took it.
-//   suits        [seat] each seat's suit (from its first winning card) or null (R6.1; public)
-//   firstWins    [seat] the first winning card, face up, or null (R6.1; public)
-//   piles        [seat][cards] the other kept cards, face down (R6.2; contents HIDDEN, count public)
-//   curios       [seat][cards] the panda's cards taken, face up (R6.3; public)
-//   backRoom     the shared face-down pile of cards nobody keeps (R4.6, R4.7, R6.2; contents HIDDEN,
-//                count public)
+//   counter      the panda's row: the face-up cards he has not played yet, left to right (public)
+//   row          { suit, kept: [cards] }: the panda's suit and the cards he keeps (public)
+//   stock        the cards set aside at the deal (HIDDEN; size public)
+//   trump        the trump suit of the round, the panda's suit, fixed at the deal (public)
+//   trumpCard    his highest card of that suit at the deal (public; a record only)
+//   suits        [seat] each seat's suit (from its first winning card) or null (public)
+//   firstWins    [seat] the first winning card, or null (public)
+//   piles        [seat][cards] the other cards they keep, face up (public)
+//   backRoom     the cards nobody keeps (contents HIDDEN, count public)
 //   trickNo      tricks completed this round
 //   trick        null between tricks; else the trick in play:
 //                { n, leader, seats, ledSuit, plays: [{ seat, card }], panda: card|null,
-//                  pandaSatOut: boolean, trumpAtStart: suit|null }
+//                  trumpAtStart: suit }
 //                (the panda's card is set in the same applyAction as the lead, R4.3)
 //   tricks       this round's completed trick records (actions.js), the public log (R10.3)
 //   roundLog     one record per finished round (actions.js endRound)
 //   totals       points by seat over finished rounds
-//   curioTotals  curios by seat over finished rounds (the tiebreak, R8.2)
 //   measures     per-game counters (emptyMeasures; spec N1)
 //   result       the game result once over (scoring.js gameResult), else null
 
 import { resolveVariants, rulesCode, deriveParams } from './rules.js';
 import { makeRng, rngInt, shuffle } from './rng.js';
 import { fullDeck, sortCards } from './cards.js';
-import { trumpFromCounter } from './legality.js';
 import { rowSuit } from './row.js';
 
 const filled = (n, f) => Array.from({ length: n }, f);
@@ -57,22 +51,12 @@ export function emptyMeasures(n) {
     tricks: 0, // completed tricks
     leaderWins: 0, // tricks won by their leader (a player)
     pandaTricks: 0, // tricks the panda won
-    pandaTrumpWins: 0, // tricks the panda won with a trump (no card of the led suit)
-    pandaSitOuts: 0, // tricks in which the panda played no card
+    pandaTrumpWins: 0, // ... with a trump when another suit was led
     playerTrumpWins: 0, // tricks a player won with a trump when another suit was led
-    trumpTieRounds: 0, // rounds in which two or more cards on the counter tied for highest at the deal
-    feedingLeads: 0, // leads the panda's reply beat (a higher card of the led suit, or a trump)
-    feedingLeadsPandaWon: 0, // ... of which the panda then won the trick
-    curios: 0, // curios taken
-    restocks: 0, // cards turned from the stock
-    restocksDenied: 0, // the panda played, it was not the last trick, and the stock was empty
-    stockOutRounds: 0, // rounds in which the stock ran out
-    counterEmptyRounds: 0, // rounds in which the counter was empty at some lead
     zeroScoreSeatRounds: 0, // seat-rounds that scored 0
     sharedSuitRounds: 0, // rounds in which two or more seats had the same suit
-    noSuitSeatRounds: 0, // seat-rounds in which a seat won no trick
+    noTrickSeatRounds: 0, // seat-rounds in which a seat won no trick
     tricksWon: filled(n, () => 0), // by seat, over the game
-    curiosBy: filled(n, () => 0),
     leadsBy: filled(n, () => 0),
   };
 }
@@ -96,11 +80,9 @@ function checkDeal(deal, state) {
 }
 
 /**
- * Deals round `state.roundNo` (R2.4, R2.6, R3): sets the dealer and first leader, gathers everything,
- * shuffles the deck, deals `handSize` to each seat, turns the next COUNTER_SIZE face up as the
- * counter and leaves the rest face down as the stock (top = first), then finds trumps: the suit of the
- * highest card on the counter (step 5). One shuffle per round and nothing else random (R3.4). Pushes a
- * 'round-start' and then a 'trumps-set' event when `events` is an array.
+ * Deals round `state.roundNo`: sets the dealer and first leader, gathers everything, shuffles the deck, deals `handSize` to each
+ * seat, turns as many face up in a row for the panda and sets the rest aside, then finds his suit, which is trumps. One shuffle
+ * per round and nothing else random. Pushes a 'round-start' and then a 'trumps-set' event when `events` is an array.
  */
 export function dealRound(state, events) {
   const { n, params } = state;
@@ -125,16 +107,13 @@ export function dealRound(state, events) {
   state.hands = hands.map((h) => sortCards(h));
   state.counter = counter;
   state.stock = stock;
-  // step 5: the highest card on the counter names trumps for the round; with the row, they are the suit he has most of
-  const named = params.row ? { ...rowSuit(counter), tied: [] } : trumpFromCounter(counter);
-  state.trump = named ? named.suit : null;
-  state.trumpCard = named ? named.card : null;
-  state.row = params.row ? { suit: state.trump, kept: [] } : null; // the row: trumps are the panda's own suit
-  if (named && named.tied.length) state.measures.trumpTieRounds++;
+  const named = rowSuit(counter);
+  state.trump = named.suit;
+  state.trumpCard = named.card;
+  state.row = { suit: named.suit, kept: [] };
   state.suits = filled(n, () => null);
   state.firstWins = filled(n, () => null);
   state.piles = filled(n, () => []);
-  state.curios = filled(n, () => []);
   state.backRoom = [];
   state.trick = null;
   state.tricks = [];
@@ -145,10 +124,10 @@ export function dealRound(state, events) {
   if (events) {
     events.push({
       type: 'round-start', roundNo: r, roundsPerGame: params.roundsPerGame, dealer: state.dealer, leader: state.leader,
-      handSize: k, counter: [...state.counter], stockCount: state.stock.length, ...(state.row ? { row: true } : {}),
+      handSize: k, counter: [...state.counter], stockCount: state.stock.length,
     });
-    // suit: trumps for the round; card: the card on the counter that named them; tied: the other cards on the counter of its number
-    if (named) events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, tied: [...named.tied], ...(state.row ? { row: true, count: named.count, level: named.level } : {}) });
+    // suit: trumps for the round, the panda's suit; card: his highest of it; count: how many he has; level: the suits he has as many of
+    events.push({ type: 'trumps-set', roundNo: r, suit: named.suit, card: named.card, count: named.count, level: named.level });
   }
 }
 
@@ -205,14 +184,12 @@ export function startGame(opts = {}) {
     suits: filled(n, () => null),
     firstWins: filled(n, () => null),
     piles: filled(n, () => []),
-    curios: filled(n, () => []),
     backRoom: [],
     trickNo: 0,
     trick: null,
     tricks: [],
     roundLog: [],
     totals: filled(n, () => 0),
-    curioTotals: filled(n, () => 0),
     measures: emptyMeasures(n),
     result: null,
   };

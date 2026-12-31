@@ -13,7 +13,7 @@
 // this file import each other and a value read at module load could hit the temporal dead zone).
 // The art ids: keep BUILT_IN in step with assets/manifest.json (the kit's ui-node checks it).
 
-import { CONSTANTS, SUITS, SUIT_ICONS, SUIT_NAMES, cardFace, cardSuit, cardValue, cardName, fullDeck } from '../engine/index.js';
+import { SUITS, SUIT_ICONS, SUIT_NAMES, cardFace, cardSuit, cardValue, cardName, fullDeck } from '../engine/index.js';
 import { esc, img } from '../kit/assets.js';
 
 export { esc, loadManifest, useManifest, assetUrl, builtInIds, chip, img, installImageFallback, resetAssets } from '../kit/assets.js';
@@ -26,13 +26,10 @@ const BUILT_IN = {
   'hero-wide': 'hero-wide-web.webp', // landing hero, wide (700 px and up)
   favicon: 'favicon.png',
   'table-texture': 'table-texture.webp',
-  'trump-banner': 'trump-banner.webp',
-  'curio-marker': 'curio-marker.webp',
-  'stock-icon': 'stock-icon.webp',
 };
-for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`icon-${s}`] = `icon-${s}.webp`; BUILT_IN[`card-trump-${s}`] = `cards/card-trump-${s}.webp`; }
+for (const s of SUITS) { BUILT_IN[`badge-${s}`] = `badge-${s}.webp`; BUILT_IN[`card-trump-${s}`] = `cards/card-trump-${s}.webp`; }
 for (let s = 1; s <= 5; s++) BUILT_IN[`avatar-${s}`] = `avatar-${s}.webp`;
-for (const c of fullDeck(CONSTANTS.ROW.RANKS)) BUILT_IN[cardFace(c)] = `cards/${cardFace(c)}.webp`; // the 48 cards, and the 13s to 15s of the row
+for (const c of fullDeck()) BUILT_IN[cardFace(c)] = `cards/${cardFace(c)}.webp`; // all 60 cards
 
 /** The id -> file table, as a fresh object. The port's art.builtIn returns it; the kit's assets.js reads it from there. */
 export function builtInTable() {
@@ -58,17 +55,12 @@ export function cardBackImg(cls = '') {
   return img('card-back', { cls: `cardimg ${cls}`.trim(), alt: '', label: 'Card back', w: 300, h: 429, fallback: `<span class="asset-chip cardimg cardchip cardchip--back ${esc(cls)}" role="img" aria-label="Card back"></span>` });
 }
 
-/** The suit icon (a tinted glyph with a light halo: reads on dark and light), with the drawn shape as its fallback. */
-export function iconImg(kind, cls = '') {
-  return img(`icon-${kind}`, { cls: `suit-icon ${cls}`.trim(), alt: '', label: kind, w: 64, h: 64, fallback: `<span class="suit-icon suit-icon--${esc(kind)} ${esc(cls)}" aria-hidden="true">${suitGlyph(kind)}</span>` });
-}
-
-/** A face-down pile of `layers` card backs (the stock, the back room); each layer is offset by CSS (--i). */
+/** A face-down pile of `layers` card backs (the cards set aside, the back room); each layer is offset by CSS (--i). */
 export function pileImg(layers, cls = '') {
   return Array.from({ length: layers }, (_, i) => `<span class="pilelayer" style="--i:${layers - 1 - i}">${cardBackImg(cls)}</span>`).join('');
 }
 
-/** One of the four Trump cards: the card of `suit`, which lies beside the counter while that suit is trumps. */
+/** One of the four Trump cards: the card of `suit`, on show while that suit is trumps. */
 export function trumpCardImg(suit, cls = '') {
   const label = `Trump card: ${SUIT_NAMES[suit]}`;
   return img(`card-trump-${suit}`, {

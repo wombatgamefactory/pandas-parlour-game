@@ -7,14 +7,14 @@
 //     except caches that do not change its answers.
 //   - `offered: false` keeps a bot out of the UI's seat menus (simulator archetypes).
 //
-// Levels: 'easy' (random.js), 'medium' (medium.js, the game's heuristic, in base-policy.js), 'hard' (hard.js,
+// Levels: 'easy' (random.js), 'medium' (medium.js, the game's heuristic, in row-policy.js), 'hard' (hard.js,
 // determinised Monte Carlo with Medium rollouts) and the simulator-only archetypes (archetypes.js,
-// offered: false; import them with getBot(id) or list them with botLevels()): 'high', 'low', 'never-feed'.
+// offered: false; import them with getBot(id) or list them with botLevels()): 'high', 'low'.
 
 import { randomBot } from './random.js';
 import { mediumBot } from './medium.js';
 import { hardBot } from './hard.js';
-import { highBot, lowBot, neverFeedBot } from './archetypes.js';
+import { highBot, lowBot } from './archetypes.js';
 
 const REGISTRY = new Map();
 
@@ -41,4 +41,3 @@ registerBot(mediumBot);
 registerBot(hardBot);
 registerBot(highBot);
 registerBot(lowBot);
-registerBot(neverFeedBot);

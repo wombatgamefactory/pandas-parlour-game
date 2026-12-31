@@ -1,11 +1,9 @@
 // view.js - what one seat may know (R10), and the helpers a search bot builds worlds from.
 //
-// viewFor(state, seat) is the ONLY thing a bot receives (R10.5). It holds the seat's own hand and
-// everything public: every seat's card count, the counter, the stock's SIZE, the trump suit and the
-// card on the counter that named it, every seat's suit, first winning card and curios, the counts of each pile and
-// of the back room, the current trick (the panda's card included), this round's completed tricks (the
-// public log, R10.3), the finished rounds, the totals. Never: another seat's hand, the stock's order, a
-// pile's or the back room's contents (other than what the log shows, R10.3).
+// viewFor(state, seat) is the ONLY thing a bot receives. It holds the seat's own hand and everything public: every seat's card
+// count, the panda's row, his suit (trumps) and the cards he keeps, the number of cards set aside, every seat's suit and kept
+// cards, the count of the back room, the current trick, this round's completed tricks (the public log), the finished rounds, the
+// totals. Never: another seat's hand, or which cards were set aside.
 //
 //   viewFor(state, seat)                the view
 //   legalActionsFromView(view)          the seat's legal actions, from the view alone
@@ -26,7 +24,6 @@ function copyTrick(t) {
   const c = { ...t, seats: [...t.seats], plays: t.plays.map((p) => ({ seat: p.seat, card: p.card })) };
   if (t.kept) c.kept = [...t.kept];
   if (t.toBackRoom) c.toBackRoom = [...t.toBackRoom];
-  if (t.counterAfter) c.counterAfter = [...t.counterAfter];
   return c;
 }
 
@@ -58,11 +55,10 @@ export function viewFor(state, seat) {
     stockCount: state.stock.length,
     trump: state.trump,
     trumpCard: state.trumpCard,
-    row: state.row ? { suit: state.row.suit, kept: [...state.row.kept] } : null,
-    ...(state.row ? { keptCards: state.piles.map((p) => [...p]) } : {}), // the piles, which are face up with the row and hidden in the earlier game
+    row: { suit: state.row.suit, kept: [...state.row.kept] },
+    keptCards: state.piles.map((p) => [...p]), // the piles are face up
     suits: [...state.suits],
     firstWins: [...state.firstWins],
-    curios: state.curios.map((c) => [...c]),
     pileCounts: state.piles.map((p) => p.length),
     kept: state.piles.map((p, s) => p.length + (state.firstWins[s] ? 1 : 0)),
     backRoomCount: state.backRoom.length,
@@ -78,7 +74,6 @@ export function viewFor(state, seat) {
     tricks: state.tricks.map(copyTrick),
     roundLog: state.roundLog.map(copyRoundRecord),
     totals: [...state.totals],
-    curioTotals: [...state.curioTotals],
     measures: copyMeasures(state.measures),
     result: state.result ? clone(state.result) : null,
   };
@@ -93,12 +88,7 @@ export function legalActionsFromView(view) {
   return legalActionsFor(view.phase, view.hand, view.trick);
 }
 
-/**
- * Every card that has been face up this round (R10.5 `seen`): the counter now, and every card played
- * in this round's tricks (players' and the panda's, the current trick included). A card on the counter
- * at the deal or restocked is either still on the counter or was played by the panda, so this is the
- * whole set. Sorted in engine order. Works on a state too.
- */
+/** Every card that has been face up this round: the panda's row now, and every card played. Sorted. Works on a state too. */
 export function seenCards(v) {
   const seen = new Set(v.counter);
   const add = (t) => { for (const p of t.plays) seen.add(p.card); if (t.panda) seen.add(t.panda); };
@@ -186,7 +176,7 @@ export function determinise(view, rng) {
   const piles = Array.from({ length: n }, () => []);
   const backRoom = [];
   for (const t of tricks) {
-    if (t.keptBy !== null && t.keptBy !== undefined && t.keptBy >= 0) for (const c of t.kept) if (c !== view.firstWins[t.keptBy]) piles[t.keptBy].push(c);
+    if (t.keptBy >= 0) for (const c of t.kept) if (c !== view.firstWins[t.keptBy]) piles[t.keptBy].push(c);
     backRoom.push(...t.toBackRoom);
   }
   return {
@@ -212,18 +202,16 @@ export function determinise(view, rng) {
     stock,
     trump: view.trump,
     trumpCard: view.trumpCard,
-    row: view.row ? { suit: view.row.suit, kept: [...view.row.kept] } : null,
+    row: { suit: view.row.suit, kept: [...view.row.kept] },
     suits: [...view.suits],
     firstWins: [...view.firstWins],
     piles,
-    curios: view.curios.map((c) => [...c]),
     backRoom,
     trickNo: view.trickNo,
     trick: view.trick ? copyTrick(view.trick) : null,
     tricks,
     roundLog: view.roundLog.map((h) => ({ ...h, tricks: [] })),
     totals: [...view.totals],
-    curioTotals: [...view.curioTotals],
     measures: clone(view.measures),
     result: view.result ? clone(view.result) : null,
   };

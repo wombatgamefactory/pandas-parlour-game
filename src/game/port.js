@@ -17,11 +17,9 @@ import { builtInTable } from '../ui/assets.js';
 import { boardFromState, buildFrames } from '../ui/board.js';
 import { tableHtml, handBoxHtml, sideHtml, dealEndPanel, rankTotalHtml, scorePadHtml, avatar } from '../ui/components.js';
 import { previewCard } from '../ui/preview.js';
-import { trickSentence, describeUi, previewText, tiebreakText, roundEndText, variantNote } from '../ui/text.js';
+import { trickSentence, describeUi, previewText, tiebreakText, roundEndText } from '../ui/text.js';
 import { vmExtra } from '../ui/vm-extra.js';
-import { markReply } from '../ui/reply-marker.js';
 import { heroHtml, subLine, strip, howToPlayHtml, galleryHtml } from '../ui/landing.js';
-import { pandaChoiceHtml, syncPandaChoice } from '../ui/row-landing.js';
 import { stats } from './stats.js';
 
 export const identity = {
@@ -85,14 +83,13 @@ export const art = {
 export { stats };
 
 export const analytics = {
-  params: ['curios', 'panda_tricks'],
+  params: ['panda_tricks'],
   /** Extra game_end parameters, from the engine's measures. */
   gameEnd({ state: st }) {
     const m = st && st.measures;
     if (!m) return {};
     return {
       trump_trick_pct: m.tricks ? Math.round((100 * (m.pandaTrumpWins + m.playerTrumpWins)) / m.tricks) : undefined,
-      curios: m.curios,
       panda_tricks: m.pandaTricks,
     };
   },
@@ -106,9 +103,7 @@ export const bugReport = {
       case 'trick-won': return { kind: 'trick-won', roundNo: ev.roundNo, trickNo: ev.trickNo, seat: ev.winner, seatType: seatType(ev.winner), card: ev.card };
       case 'round-end': return { kind: 'round-end', roundNo: ev.roundNo, scores: ev.scores, totals: ev.totals };
       case 'panda-plays': return { kind: 'panda-plays', roundNo: ev.roundNo, trickNo: ev.trickNo, card: ev.card };
-      case 'panda-sits-out': return { kind: 'panda-sits-out', roundNo: ev.roundNo, trickNo: ev.trickNo };
       case 'trumps-set': return { kind: 'trumps-set', roundNo: ev.roundNo, suit: ev.suit, card: ev.card };
-      case 'curio-taken': return { kind: 'curio', roundNo: ev.roundNo, trickNo: ev.trickNo, seat: ev.seat, card: ev.card };
       default: return null;
     }
   },
@@ -133,9 +128,7 @@ export const ui = {
   dealEndLog: (event, names) => roundEndText(event, names),
   scorePadHtml: (vm) => scorePadHtml(vm),
   avatarHtml: (seat, cls) => avatar(seat, cls),
-  rulesText: (rules) => variantNote(rules),
-  vmExtra: (vm, ctx) => vmExtra(vm, ctx), // the public slice of the state, the sorted hand, the panda's replies
-  onPreview: (hint, root, ctx) => markReply(hint, root, ctx), // the panda's-reply marker on the counter
+  vmExtra: (vm, ctx) => vmExtra(vm, ctx), // the public slice of the state, the sorted hand
 };
 
 // The setup page's slots and How to play (on the page and in the dialog).
@@ -143,9 +136,6 @@ export const setup = {
   heroHtml: () => heroHtml(),
   subLine: () => subLine(),
   strip: () => strip(),
-  howToPlayHtml: (rules) => howToPlayHtml(rules),
-  extraFieldsHtml: (s) => pandaChoiceHtml(s), // which panda: the PANDA_ROW switch, in plain view
-  readExtras: () => ({}), // nothing of its own: the choice is stored as the switch
-  syncExtras: (form) => syncPandaChoice(form),
+  howToPlayHtml: () => howToPlayHtml(),
   extraSectionsHtml: () => galleryHtml(), // the gallery of card faces
 };

@@ -45,7 +45,7 @@ check('it is the standard game; the earlier one is dealt exactly as before for t
   const a = createGame({ seed: 9, players: 3, rules: { PANDA_ROW: 'off' } });
   return createGame({ seed: 9, players: 3 }).row !== null && a.row === null && a.counter.length === CONSTANTS.COUNTER_SIZE && a.hands[0].length === 12 && !a.hands.flat().some((c) => cardValue(c) > 12);
 })());
-check('rules codes: std whatever the other switches say; the earlier game is row-off, then its own switches', rulesCode(DEFAULT_RULES) === 'std' && rulesCode({ ...DEFAULT_RULES, PANDA_TRUMPS: 'off', CURIO: '3' }) === 'std' && rulesCode({ ...DEFAULT_RULES, FIVES: 'all' }) === 'fives-all' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off', FIVES: 'all' }) === 'row-off' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off' }) === 'row-off' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'off' }) === 'row-off+pt-off+cur-3');
+check('rules codes: std; a switch of the earlier game chooses that game; the earlier game is row-off, then its own switches', rulesCode(DEFAULT_RULES) === 'std' && rulesCode({ ...DEFAULT_RULES, PANDA_TRUMPS: 'off', CURIO: '3' }) === 'row-off+pt-off+cur-3' && createGame({ seed: 1, players: 3, rules: { CURIO: '3' } }).row === null && rulesCode({ ...DEFAULT_RULES, FIVES: 'all' }) === 'fives-all' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off', FIVES: 'all' }) === 'row-off' && rulesCode({ ...DEFAULT_RULES, PANDA_ROW: 'off' }) === 'row-off' && rulesCode({ PANDA_TRUMPS: 'off', CURIO: '3', PANDA_ROW: 'off' }) === 'row-off+pt-off+cur-3');
 
 // ---------- points ----------
 check('points: each 14 is +5, each 2 is -5, every other card 1', fullDeck(15).every((c) => cardPoints(c) === ({ 14: 5, 2: -5 }[cardValue(c)] || 1)));

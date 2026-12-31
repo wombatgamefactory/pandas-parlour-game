@@ -129,8 +129,8 @@ await scenario('The standard game: How to play, no table note, count, end screen
 await scenario('Stats screen, split by rules code', async () => {
   const page = await newPage();
   await open(page);
-  // the form keeps its choices from one game to the next, so every game names both switches
-  const sets = [{ PANDA_TRUMPS: 'on', CURIO: '2' }, { PANDA_TRUMPS: 'off', CURIO: '2' }, { PANDA_TRUMPS: 'on', CURIO: '3' }];
+  // the form keeps its choices from one game to the next, so every game names the version and both switches
+  const sets = [{ PANDA_ROW: 'on' }, { ...EARLIER, PANDA_TRUMPS: 'off', CURIO: '2' }, { ...EARLIER, PANDA_TRUMPS: 'on', CURIO: '3' }];
   for (let i = 0; i < 3; i++) {
     await configure(page, { players: 3, types: ['easy', 'easy', 'medium'], rules: sets[i] });
     await page.click('#start');
@@ -141,14 +141,14 @@ await scenario('Stats screen, split by rules code', async () => {
   await page.waitForSelector('.dialog .st');
   check('three games listed', /^\s*3\s+games played/.test(await page.textContent('.dialog .st__lead')));
   const rows = await page.$$eval('.st__table tbody th', (t) => t.map((x) => x.textContent.trim()));
-  check('the by-rules table lists the three rules played', ['Standard rules', 'pt-off', 'cur-3'].every((c) => rows.includes(c)), rows.join('|'));
+  check('the by-rules table lists the three rules played', ['Standard rules', 'row-off+pt-off', 'row-off+cur-3'].every((c) => rows.includes(c)), rows.join('|'));
   const stored = await storedGames(page, STORE);
-  check('the stored codes are std, pt-off and cur-3', JSON.stringify(stored.map((g) => g.rules_code).sort()) === JSON.stringify(['cur-3', 'pt-off', 'std']), JSON.stringify(stored.map((g) => g.rules_code)));
+  check('the stored codes are std, row-off+pt-off and row-off+cur-3', JSON.stringify(stored.map((g) => g.rules_code).sort()) === JSON.stringify(['row-off+cur-3', 'row-off+pt-off', 'std']), JSON.stringify(stored.map((g) => g.rules_code)));
   const [csvDl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=export-csv]')]);
   const csvText = fs.readFileSync(await csvDl.path(), 'utf8');
   const lines = csvText.trim().split('\n');
   check('CSV: LF only, a row per game, every row the same field count', lines.length === 4 && !csvText.includes('\r') && lines.every((r) => r.split(',').length === lines[0].split(',').length), `${lines.length} lines`);
-  await page.selectOption('[data-action=stats-filter]', 'cur-3').catch(() => {});
+  await page.selectOption('[data-action=stats-filter]', 'row-off+cur-3').catch(() => {});
   check('the rules filter narrows to one game', /^\s*1\s+game/.test(await page.textContent('.dialog .st__lead')) || /1 game/.test(await page.textContent('.dialog .st__lead')), await page.textContent('.dialog .st__lead'));
   await page.keyboard.press('Escape');
   await page.close();
@@ -166,7 +166,7 @@ await scenario('Changing the setup mid-game: a new game at the new player count'
   await page.check('input[name=players][value="2"]');
   await page.click('#start');
   await page.waitForSelector('.hand .card.is-legal');
-  check('changed to 2 players: a new game with 14 cards each and exactly two seat panels', (await page.locator('.hand .card').count()) === HAND[2] && (await page.locator('article.seat').count()) === 2);
+  check('changed to 2 players: a new game with 12 cards each and exactly two seat panels', (await page.locator('.hand .card').count()) === HAND[2] && (await page.locator('article.seat').count()) === 2);
   await page.close();
 });
 
@@ -184,7 +184,24 @@ await scenario('Rules dialog: the six steps and the rule book link', async () =>
   }
 });
 
-await scenario('Responsive sweep: the hand cards, the reply tags and the report button against the table', async () => {
+await scenario('The earlier game: the reply tags above the counter do not sit on its heading', async () => {
+  for (const w of qa.WIDTHS.filter((x) => x >= 1024)) {
+    for (const n of [2, 3, 4]) {
+      const page = await newPage(w, 844);
+      await begin(page, { players: n, types: ['human', 'medium', 'easy', 'easy'], rules: EARLIER }, 'seed=9&botdelay=0');
+      await page.waitForSelector('.hand .card.is-legal');
+      const clash = await page.evaluate(() => {
+        const h = document.querySelector('.shop__title'); if (!h) return -1;
+        const hr = h.getBoundingClientRect();
+        return [...document.querySelectorAll('.counter__for i, .counter__for img, .counter__for')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !(r.right <= hr.left || r.left >= hr.right || r.bottom <= hr.top || r.top >= hr.bottom); }).length;
+      });
+      check(`${w}px ${n}p: the ANSWERS tags do not overlap the "The counter" heading, and nothing scrolls sideways`, clash === 0 && (await overflow(page)) <= 0, `${clash}`);
+      await page.close();
+    }
+  }
+});
+
+await scenario('Responsive sweep: the hand cards and the report button against the table', async () => {
   for (const w of qa.WIDTHS) {
     for (const n of [2, 3, 4]) {
       const page = await newPage(w, 844, w < 700 ? { hasTouch: true, isMobile: true } : {});
@@ -193,15 +210,6 @@ await scenario('Responsive sweep: the hand cards, the reply tags and the report 
       const first = await page.$$eval('.hand .card', (cs) => cs.map((c) => c.getBoundingClientRect().width));
       check(`${w}px ${n}p (${HAND[n]} cards): first screen fits and hand cards are at least 36 px wide`, (await overflow(page)) <= 0 && first.length === HAND[n] && Math.min(...first) >= 36, `min ${Math.min(...first).toFixed(0)} of ${first.length}`);
       if (n === 2 && (w === 390 || w === 1440)) await shot(page, `start-${n}p-${w}`, { fullPage: true });
-      // the reply tags above the counter must not sit on the counter's heading
-      if (w >= 1024) {
-        const clash = await page.evaluate(() => {
-          const h = document.querySelector('.shop__title'); if (!h) return -1;
-          const hr = h.getBoundingClientRect();
-          return [...document.querySelectorAll('.counter__for i, .counter__for img, .counter__for')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !(r.right <= hr.left || r.left >= hr.right || r.bottom <= hr.top || r.top >= hr.bottom); }).length;
-        });
-        check(`${w}px ${n}p: the ANSWERS tags do not overlap the "The counter" heading`, clash === 0, `${clash}`);
-      }
       // the floating bug button against the table, at the top and the bottom of the page
       for (const where of ['top', 'bottom']) {
         await page.evaluate((p) => window.scrollTo(0, p === 'top' ? 0 : document.documentElement.scrollHeight), where);
@@ -248,17 +256,23 @@ await scenario('Independent check of a few games (the long run is independent-ch
 });
 
 await scenario('Accessibility: suits are named in words wherever they matter', async () => {
-  const page = await newPage(1280, 900);
-  await begin(page, { players: 4 }, 'seed=2&botdelay=0');
-  await page.waitForSelector('.hand .card.is-legal');
-  const suits = await page.evaluate(() => ({
-    hand: [...document.querySelectorAll('.hand .card')].every((c) => /(Teapot|Umbrella|Watch|Pen) \d+/.test(c.getAttribute('aria-label') || '')),
-    counter: [...document.querySelectorAll('.counter__card img')].every((i) => /(Teapot|Umbrella|Watch|Pen) \d+/.test(i.alt)),
-    chips: [...document.querySelectorAll('.schip--suit:not(.schip--none)')].every((c) => /(Teapots|Umbrellas|Watches|Pens)/.test(c.textContent)),
-    trumpline: /Trumps:/.test(document.querySelector('.status__line').textContent),
-  }));
-  check('suits are named in words wherever they matter (hand, counter, suit chips, trump line)', suits.hand && suits.counter && suits.chips && suits.trumpline, JSON.stringify(suits));
-  await page.close();
+  for (const [label, rules] of [['the standard game', {}], ['the earlier game', EARLIER]]) {
+    const page = await newPage(1280, 900);
+    await begin(page, { players: 4, rules }, 'seed=2&botdelay=0');
+    await page.waitForSelector('.hand .card.is-legal');
+    const suits = await page.evaluate(() => {
+      const named = /(Teapot|Umbrella|Watch|Pen) \d+/;
+      const his = [...document.querySelectorAll('.counter__card img')].map((i) => i.alt).concat([...document.querySelectorAll('#prow [data-row]')].map((e) => e.getAttribute('aria-label')));
+      return {
+        hand: [...document.querySelectorAll('.hand .card')].every((c) => named.test(c.getAttribute('aria-label') || '')),
+        his: his.length > 0 && his.every((x) => named.test(x)),
+        chips: [...document.querySelectorAll('.schip--suit:not(.schip--none)')].every((c) => /(Teapots|Umbrellas|Watches|Pens)/.test(c.textContent)),
+        trumps: /Trumps/.test(document.querySelector('.pile--trump').textContent) && /(Teapots|Umbrellas|Watches|Pens)/.test(document.querySelector('#trumpnote').textContent),
+      };
+    });
+    check(`${label}: suits are named in words wherever they matter (hand, the panda's cards, suit chips, trumps)`, Object.values(suits).every(Boolean), JSON.stringify(suits));
+    await page.close();
+  }
 });
 
 await scenario('Console and server log', async () => {

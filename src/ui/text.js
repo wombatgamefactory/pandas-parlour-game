@@ -5,7 +5,7 @@
 // `names` is the per-seat label array from the controller ('Charles', 'Loretta', 'Easy bot 3' ...). A seat
 // called "You" gets second-person verbs. Seat -1 is the panda.
 
-import { DEFAULT_RULES, SUIT_NAMES, SUIT_SINGULAR, cardSuit, cardName, listCardNames, legalActionsFromView, pandaReplyFor, describeEvent, cardPoints, sumPoints } from '../engine/index.js';
+import { DEFAULT_RULES, settleVersion, SUIT_NAMES, SUIT_SINGULAR, cardSuit, cardName, listCardNames, legalActionsFromView, pandaReplyFor, describeEvent, cardPoints, sumPoints } from '../engine/index.js';
 import { signed, total } from './row-view.js';
 
 const isYou = (name) => name === 'You';
@@ -256,7 +256,7 @@ function keptRow(ev, names) {
 
 /** The Playtest switches that are not at standard, in words: "the panda never trumps; curios are worth 3." */
 export function variantNote(rules) {
-  const r = { ...DEFAULT_RULES, ...rules };
+  const r = settleVersion({ ...DEFAULT_RULES, ...rules });
   if (r.PANDA_ROW === 'on') return r.FIVES === 'all' ? 'the +5s and −5s count for whoever wins them.' : '';
   const parts = ['the earlier version, with the panda at his counter'];
   if (r.PANDA_TRUMPS === 'off') parts.push('the panda never trumps');

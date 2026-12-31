@@ -186,6 +186,7 @@ if (part('human')) {
   else {
     const s = await playHuman(page);
     s.plays += pre.plays; s.illegalTried += pre.illegalTried; s.tooltipMatches += pre.tooltipMatches;
+    s.summaries += pre.summaries; // the waiting loop above presses a Continue that appears between its look and humanStep's
     // (the first card was clicked above and is not in the count: at one seat, with one deal, the count is one short of a hand)
     check(`${n}p: human plays and the game ends`, s.plays >= support.handSize(n) - (SOLO ? 1 : 0) && (await page.locator('.end--game').count()) === 1, JSON.stringify(s));
     check(`${n}p: every ${WORD} end showed its Continue (${minDeals(n) - 1} at least)`, s.summaries >= minDeals(n) - 1, `${s.summaries}`);

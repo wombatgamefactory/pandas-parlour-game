@@ -115,6 +115,15 @@ export const VARIANTS = [
 export const DEFAULT_RULES = Object.fromEntries(VARIANTS.map((v) => [v.name, v.default]));
 
 /**
+ * PANDA_TRUMPS and CURIO are switches of the earlier game only, so setting either away from its default means that game:
+ * { PANDA_ROW: 'on', CURIO: '3' } is the earlier game with curios worth 3. Returns the rules with PANDA_ROW put right.
+ */
+export function settleVersion(rules) {
+  const switched = VARIANTS.some((v) => (v.name === 'PANDA_TRUMPS' || v.name === 'CURIO') && rules[v.name] !== undefined && String(rules[v.name]) !== v.default);
+  return switched && rules.PANDA_ROW !== 'off' ? { ...rules, PANDA_ROW: 'off' } : rules;
+}
+
+/**
  * Merges overrides onto DEFAULT_RULES and validates the result.
  * Numbers are accepted (a switch value 3 -> '3'). Throws on an unknown name, a value that is not
  * allowed, or a value that is not implemented.
@@ -142,19 +151,20 @@ export function resolveVariants(overrides = {}, table = VARIANTS) {
     }
     rules[def.name] = value;
   }
-  return rules;
+  return table === VARIANTS ? settleVersion(rules) : rules;
 }
 
 /**
  * The short rules code for stats and analytics: 'std' when every switch is at its
  * default; otherwise the non-default values as `code-value` joined with '+', in table order, e.g.
  * 'row-off+pt-off+cur-3'. With the panda's cards in a row only FIVES matters, so the code is 'std' or 'fives-all'; the
- * earlier game is 'row-off', with its own switches before it.
+ * earlier game is 'row-off', with its own switches after it.
  * @param {object} rules  a resolved rules object
  * @param {number} [n]    player count (unused: kept for the shared signature)
  */
 // eslint-disable-next-line no-unused-vars
 export function rulesCode(rules, n) {
+  rules = settleVersion(rules);
   if (rules.PANDA_ROW === 'on') return rules.FIVES === 'all' ? 'fives-all' : 'std';
   const parts = [];
   for (const def of VARIANTS) {

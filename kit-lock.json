@@ -1,5 +1,5 @@
 {
-  "kit": "2.5.2",
+  "kit": "2.5.3",
   "files": {
     "kit.css": "c1612356d6cad2e46001904c1ee517bfb4f9e161cbd401e9f0d30de6693992fb",
     "src/kit/adapter.js": "af214a8bea3a91abdb9585275334a1afc78ac7da2580a76a24b9f4eb4a0f9b09",
@@ -21,7 +21,7 @@
     "src/kit/stats-fields.js": "2d8fa4be4d45d9522a2976ccddbf6b7098664aa2099f71573ef75c5d11789781",
     "src/kit/stats-store.js": "37317aeeb1891cfaace7b4656064a22149b458a5ebd7391831a4a62f4d25f3f1",
     "src/kit/stats-view.js": "7cf568f29845cef14a6a8893a8fe8cf4628ef8096de165fff56ac384a78216bc",
-    "src/kit/version.js": "b2e3068863ce9ff87de45e7c030998d4cb933022a1a46ff9788faa1da14897ec",
+    "src/kit/version.js": "83530ca0686460415f7fd7c1ec4f273f3923640f4a10faa15f6f55a2cb5f1d31",
     "src/kit/viewmodel.js": "0837e4e1d697c86d14cbb684a78fad01adc2bdf38681bfce03787f3ccf2258b5",
     "tests/kit/bot-driver.mjs": "e056b4a87c13e681831f1f972f5562e6b79da370c634e0545a04ebf8e5f3ef1e",
     "tests/kit/browser-lib.mjs": "9503dd8aea8f57fe1fd235014c168630bf0d1a030b82ecdab2004394c4bd7bed",
@@ -55,7 +55,7 @@
     "tests/kit/startparams.mjs": "4cfe52a3f8ecc2521f51b5bd5934e225b42cfae6d421024e4787846b724d0eb4",
     "tests/kit/stats-browser.mjs": "7e7a57aeb00e7401079d7dc0d95a75321f6a4432fa32eb9f5d399a54950184e2",
     "tests/kit/stats-node.mjs": "32d2cbf1ab307d6f246c4669e1d7f6752e6757076e5ca360d033a40f28817e6f",
-    "tests/kit/ui-browser.mjs": "6555fa60364eb47a139cde66454db4eee2ec696d6e13f59d9c77d25fe2e53963",
+    "tests/kit/ui-browser.mjs": "9e33ccdc3624216483cb5f2e888cc8c0d808db278f9d61d8d5fef0a996ee2019",
     "tests/kit/ui-node.mjs": "6b67de87cc8baca98093522e8f03c5da060e7283f03ae83c07cd2739a5be35a0"
   }
 }

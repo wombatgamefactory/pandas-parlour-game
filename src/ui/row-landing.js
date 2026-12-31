@@ -1,6 +1,6 @@
 // row-landing.js - the setup choice (which panda) and the How to play for the panda's cards in a row, the standard game (PANDA_ROW on).
 
-import { DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS, cardName } from '../engine/index.js';
+import { VARIANTS, DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS, cardName } from '../engine/index.js';
 import { RULEBOOK_URL } from '../game-config.js';
 import { badgeImg, cardImg, esc } from './assets.js';
 import { ptsHtml, ptsSr } from './row-view.js';
@@ -15,16 +15,24 @@ export function pandaChoiceHtml(setup) {
         </fieldset>`;
 }
 
-/** Keeps the choice and the Playtest switch the same, whichever of the two was changed. */
+/**
+ * Keeps the choice and the Playtest switch the same, whichever of the two was changed. The two switches of the earlier version
+ * choose it (settleVersion in the engine), so changing one moves the choice, and going back to the row puts both back.
+ */
 export function syncPandaChoice(form) {
   const select = form.elements['rule-PANDA_ROW'];
   const radios = [...form.querySelectorAll('input[name="which-panda"]')];
   const picked = radios.find((r) => r.checked);
   if (!select || !picked) return;
   const before = form.dataset.panda || 'on';
-  if (select.value !== before) radios.forEach((r) => { r.checked = r.value === select.value; });
-  else if (picked.value !== before) select.value = picked.value;
-  form.dataset.panda = select.value;
+  const now = select.value !== before ? select.value : picked.value;
+  const own = ['PANDA_TRUMPS', 'CURIO'].map((name) => ({ el: form.elements[`rule-${name}`], std: VARIANTS.find((v) => v.name === name).default })).filter((x) => x.el);
+  let value = now;
+  if (now === 'on' && before === 'off') own.forEach((x) => { x.el.value = x.std; });
+  else if (own.some((x) => x.el.value !== x.std)) value = 'off';
+  select.value = value;
+  radios.forEach((r) => { r.checked = r.value === value; });
+  form.dataset.panda = value;
 }
 
 /** The example: the first three tricks of a three-player round, and the scores if it stopped there. tests/row.mjs checks it against the engine. */

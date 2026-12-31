@@ -5,7 +5,7 @@
 // the panda's trump when PANDA_TRUMPS is off and gives the hand sizes of the deck (1 to 12). Words are the rule
 // book's (rule book v8): round, the counter, the stock, the back room, curio, your suit, the Trump card.
 
-import { DEFAULT_RULES, DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS, cardName, rulesCode } from '../engine/index.js';
+import { DEFAULT_RULES, settleVersion, DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_ANIMALS, CONSTANTS, cardName, rulesCode } from '../engine/index.js';
 import { GAME_NAME, RULEBOOK_URL, AT_A_GLANCE } from '../game-config.js';
 import { assetUrl, img, badgeImg, cardImg, cardBackImg, trumpCardImg, esc } from './assets.js';
 import { variantNote } from './text.js';
@@ -94,7 +94,7 @@ function exampleHtml(cv, pandaTrumps = true) {
 
 /** The rules in plain steps, as a new player needs them; generated from the switches (Q6). */
 export function howToPlayHtml(rules = DEFAULT_RULES) {
-  const r = { ...DEFAULT_RULES, ...rules };
+  const r = settleVersion({ ...DEFAULT_RULES, ...rules });
   if (r.PANDA_ROW === 'on') return rowHowToPlayHtml(r);
   const top = CONSTANTS.DECK_RANKS;
   const deck = top * DISPLAY_SUIT_ORDER.length;

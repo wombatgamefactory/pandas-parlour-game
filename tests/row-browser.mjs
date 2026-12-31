@@ -51,6 +51,13 @@ if (part('choice')) {
   check('choice: Standard rules puts both back', c.radio === 'on' && c.select === 'on' && /whole hand is face up/.test(c.how), JSON.stringify({ ...c, how: '' }));
   await page.selectOption('#rule-PANDA_ROW', 'off');
   check('choice: the Playtest switch moves the choice too', (await read()).radio === 'off');
+  await page.check('input[name="which-panda"][value="on"]');
+  await page.selectOption('#rule-CURIO', '3');
+  const d = await read();
+  check('choice: changing a switch of the earlier version chooses that version, and says so', d.radio === 'off' && d.select === 'off' && /worth 3 points/.test(d.how) && /earlier version.*curios are worth 3/.test(d.summary), d.summary);
+  await page.check('input[name="which-panda"][value="on"]');
+  const e = await read();
+  check('choice: going back to the row puts that switch back', e.select === 'on' && e.summary === 'standard' && (await page.inputValue('#rule-CURIO')) === '2' && /whole hand is face up/.test(e.how), e.summary);
   check('choice: no sideways scroll, no errors', (await overflow(page)) <= 0 && page.problems.length === 0, page.problems.join('; '));
   await page.context().close();
 }

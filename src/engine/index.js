@@ -2,7 +2,7 @@
 
 export {
   SUITS, SUIT_ORDER, DISPLAY_SUIT_ORDER, SUIT_NAMES, SUIT_SINGULAR, SUIT_ANIMALS, SUIT_ICONS,
-  CONSTANTS, VARIANTS, DEFAULT_RULES, resolveVariants, rulesCode, deriveParams,
+  CONSTANTS, VARIANTS, DEFAULT_RULES, settleVersion, resolveVariants, rulesCode, deriveParams,
 } from './rules.js';
 export { makeRng, deriveSeed, hashSeed, cloneRng, rngNext, rngInt, rngPick, shuffle, forkRng } from './rng.js';
 export { cardSuit, cardValue, makeCard, isCard, fullDeck, deckOf, compareCards, sortCards, cardInt, cardName, listCardNames, cardFace } from './cards.js';
